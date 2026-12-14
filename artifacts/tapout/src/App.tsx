@@ -5,7 +5,7 @@ import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import { arSA } from '@clerk/localizations';
 import {
-  ArrowLeft, ArrowRight, BadgeCheck, Check, Clock3, Heart, MapPin, Menu, Minus, Moon,
+  ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Check, Clock3, Heart, MapPin, Menu, Minus, Moon,
   PackageCheck, Plus, Search, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Sun, X,
   LogOut, ReceiptText, UserRound, QrCode, Activity, CheckCircle2,
 } from 'lucide-react';
@@ -48,7 +48,7 @@ function ThemeToggle() {
       window.removeEventListener('storage', syncTheme);
     };
   }, []);
-  return <button className="grid size-10 place-items-center rounded-full border border-border bg-card text-foreground transition hover:border-primary/40" onClick={() => setDark(!dark)} aria-label={t("Toggle theme")} data-testid="button-theme-toggle">{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>;
+  return <button className="grid size-9 place-items-center rounded-full text-foreground/80 transition hover:bg-muted hover:text-primary" onClick={() => setDark(!dark)} aria-label={t("Toggle theme")} data-testid="button-theme-toggle">{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>;
 }
 
 function LanguageToggle() {
@@ -57,27 +57,30 @@ function LanguageToggle() {
   return <button
     type="button"
     onClick={()=>setLanguage(nextLanguage)}
-    className="min-w-10 rounded-full border border-border bg-card px-2.5 py-2 text-[11px] font-extrabold text-foreground transition hover:border-primary/50"
+    className="px-2 py-1 text-[13px] font-semibold text-foreground/80 transition hover:text-primary"
     aria-label={t(nextLanguage==='ar'?'Switch language to Arabic':'Switch language to English')}
     data-testid="button-language-toggle"
   >
-    {nextLanguage==='ar'?'عربي':'EN'}
+    {nextLanguage==='ar'?'العربية':'EN'}
   </button>;
 }
 
 function Brand() {
-  return <Link href="/" className="flex items-center gap-2.5" data-testid="link-tapout-home"><span className="tapout-mark" aria-hidden="true"/><span className="text-[17px] font-extrabold tracking-[-.06em]">TAPOUT<span className="ml-1 text-primary">.</span></span></Link>;
+  const {t}=useLanguage();
+  return <Link href="/" className="flex flex-col leading-none" data-testid="link-tapout-home"><span className="text-[18px] font-extrabold tracking-[.16em] text-foreground">TAPOUT</span><span className="mt-1 text-[9px] font-medium tracking-[.03em] text-muted-foreground">{t('Shop. Pay. Go.')}</span></Link>;
 }
 
 function ProtectedCartBadge() {
   const summary = useGetShoppingSummary();
-  return <span className="absolute -right-1 -top-1 grid min-w-[17px] h-[17px] place-items-center rounded-full bg-cyan-400 px-1 text-[9px] font-bold text-slate-950" data-testid="text-cart-count">{summary.data?.cartCount ?? 0}</span>;
+  const count = summary.data?.cartCount ?? 0;
+  if (count === 0) return null;
+  return <span className="absolute -right-1 -top-1 grid min-w-[16px] h-[16px] place-items-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground" data-testid="text-cart-count">{count}</span>;
 }
 
 function GuestCartBadge() {
   const { cart } = useGuestStore();
   if (cart.itemCount === 0) return null;
-  return <span className="absolute -right-1 -top-1 grid min-w-[17px] h-[17px] place-items-center rounded-full bg-cyan-400 px-1 text-[9px] font-bold text-slate-950" data-testid="text-guest-cart-count">{cart.itemCount}</span>;
+  return <span className="absolute -right-1 -top-1 grid min-w-[16px] h-[16px] place-items-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground" data-testid="text-guest-cart-count">{cart.itemCount}</span>;
 }
 
 function Header() {
@@ -85,7 +88,10 @@ function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [location] = useLocation();
   useEffect(()=>setMenuOpen(false),[location]);
-  const navItems = [
+  const primaryNav = [
+    ['Home', '/'], ['Stores', '/stores'], ['Scan', '/scan'], ['Bags', '/bags'], ['Purchases', '/purchases'], ['Business', '/business'],
+  ];
+  const allNavItems = [
     ['Home', '/'], ['Stores', '/stores'], ['Scan', '/scan'], ['Bags', '/bags'],
     ['Cart', '/cart'], ['Purchases', '/purchases'], ['Saved', '/favorites'],
     ['Profile', '/profile'], ['Business', '/business'], ['Business admin', '/business/admin'],
@@ -98,25 +104,30 @@ function Header() {
     if(targetPath==='/purchases') return currentPath.startsWith('/purchases/');
     return false;
   };
-  const linkClass = (path:string, extra='') => `nav-link rounded-full px-3 py-2 text-[12px] font-bold ${isActive(path)?'text-primary':'text-muted-foreground hover:bg-muted hover:text-foreground'} ${extra}`;
+  const linkClass = (path:string) => `nav-link text-[13px] font-medium ${isActive(path)?'font-semibold text-primary':'text-muted-foreground hover:text-foreground'}`;
   return <>
-    <header className="sticky top-0 z-30 border-b border-border/70 bg-background/95 backdrop-blur-xl">
-      <div className="shell flex h-[66px] items-center justify-between">
-        <div className="flex items-center gap-4"><Brand/><span className="hidden h-7 w-px bg-border sm:block"/><span className="hidden text-[9px] font-extrabold uppercase tracking-[.17em] text-muted-foreground sm:block">{t('Shop. Pay. Go.')}</span></div>
-        <div className="flex items-center gap-1.5 sm:gap-2.5">
+    <div className="bg-[#102b4a] px-4 py-2 text-center text-[11px] font-medium tracking-[.02em] text-blue-100/90 dark:bg-[#0b1f36]">
+      {t("Fast cashierless fashion & sneaker shopping across Kuwait — skip the line")}
+    </div>
+    <header className="sticky top-0 z-30 border-b border-border/80 bg-background/95 backdrop-blur-xl">
+      <div className="shell flex h-[72px] items-center justify-between gap-4">
+        <Brand/>
+        <nav className="hidden items-center gap-7 lg:flex" aria-label={t('Main navigation')}>
+          {primaryNav.map(([name,path])=><Link key={path} href={path} aria-current={isActive(path)?'page':undefined} className={linkClass(path)} data-testid={`link-nav-${name.toLowerCase().replaceAll(' ','-')}`}>{t(name)}</Link>)}
+          <Show when="signed-out"><Link href="/sign-in" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground transition hover:text-foreground" data-testid="link-sign-in"><UserRound size={15}/>{t('Sign in')}</Link></Show>
+          <Show when="signed-in"><Link href="/profile" aria-current={isActive('/profile')?'page':undefined} className={`inline-flex items-center gap-1.5 ${linkClass('/profile')}`} data-testid="link-profile-header"><UserRound size={15}/>{t('Profile')}</Link></Show>
+        </nav>
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <LanguageToggle/>
           <ThemeToggle/>
-          <Show when="signed-out"><Link href="/cart" className={`relative grid size-10 place-items-center rounded-full transition ${isActive('/cart')?'bg-primary text-white':'border border-border bg-card text-foreground hover:border-primary/40 hover:text-primary'}`} aria-label={t('Open cart')} data-testid="link-guest-cart-header"><ShoppingBag size={17}/><GuestCartBadge/></Link><Link href="/sign-in" className="hidden rounded-full px-4 py-2 text-[13px] font-bold text-foreground hover:bg-muted sm:inline-flex" data-testid="link-sign-in">{t('Sign in')}</Link><Link href="/sign-up" aria-label={t('Get started')} className="rounded-full bg-primary px-3 py-2.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-blue-700 sm:px-4" data-testid="link-create-account"><span className="hidden sm:inline">{t('Get started')}</span><span className="sm:hidden">{t('Join')}</span></Link></Show>
-          <Show when="signed-in"><Link href="/cart" className={`relative grid size-10 place-items-center rounded-full transition ${isActive('/cart')?'bg-primary text-white':'border border-border bg-card text-foreground hover:border-primary/40 hover:text-primary'}`} aria-label={t('Open cart')} data-testid="link-cart-header"><ShoppingBag size={17}/><ProtectedCartBadge/></Link><Link href="/profile" className={`ml-1 grid size-9 place-items-center rounded-full border border-border bg-card ${isActive('/profile')?'text-primary':'text-muted-foreground'}`} aria-label={t('Profile')} data-testid="link-profile-header"><UserRound size={17}/></Link></Show>
-          <button onClick={()=>setMenuOpen(!menuOpen)} aria-expanded={menuOpen} className="grid size-10 place-items-center rounded-full border border-border lg:hidden" aria-label={t(menuOpen?"Close navigation":"Open navigation")} data-testid="button-mobile-menu">{menuOpen?<X size={18}/>:<Menu size={18}/>}</button>
+          <Link href="/favorites" className={`grid size-9 place-items-center rounded-full transition hover:bg-muted ${isActive('/favorites')?'text-primary':'text-foreground/80 hover:text-primary'}`} aria-label={t('Open favorites')} data-testid="link-favorites-header"><Heart size={17}/></Link>
+          <Link href="/cart" className={`relative grid size-9 place-items-center rounded-full transition hover:bg-muted ${isActive('/cart')?'text-primary':'text-foreground/80 hover:text-primary'}`} aria-label={t('Open cart')} data-testid="link-cart-header"><ShoppingBag size={17}/><Show when="signed-in"><ProtectedCartBadge/></Show><Show when="signed-out"><GuestCartBadge/></Show></Link>
+          <button onClick={()=>setMenuOpen(!menuOpen)} aria-expanded={menuOpen} className="grid size-9 place-items-center rounded-full border border-border lg:hidden" aria-label={t(menuOpen?"Close navigation":"Open navigation")} data-testid="button-mobile-menu">{menuOpen?<X size={17}/>:<Menu size={17}/>}</button>
         </div>
       </div>
-      <nav className="shell hidden items-center justify-between gap-1 border-t border-border/70 py-1.5 lg:flex" aria-label={t('Main navigation')}>
-        {navItems.map(([name,path])=><Link key={path} href={path} aria-current={isActive(path)?'page':undefined} className={linkClass(path)} data-testid={`link-nav-${name.toLowerCase().replaceAll(' ','-')}`}>{t(name)}</Link>)}
-      </nav>
       {menuOpen&&<nav className="shell grid grid-cols-2 gap-2 border-t border-border py-3 lg:hidden" aria-label={t('Main navigation')}>
-        {navItems.map(([name,path])=><Link key={path} href={path} aria-current={isActive(path)?'page':undefined} onClick={()=>setMenuOpen(false)} className={`rounded-xl border px-3 py-3 text-sm font-bold transition ${isActive(path)?'border-primary/25 bg-primary/[.07] text-primary':'border-border bg-card text-foreground hover:border-primary/30'}`} data-testid={`link-mobile-${name.toLowerCase().replaceAll(' ','-')}`}>{t(name)}</Link>)}
-        <Show when="signed-out"><Link href="/sign-in" onClick={()=>setMenuOpen(false)} className="rounded-xl border border-border px-3 py-3 text-sm font-bold text-foreground" data-testid="link-mobile-sign-in">{t('Sign in')}</Link><Link href="/sign-up" onClick={()=>setMenuOpen(false)} className="rounded-xl bg-primary px-3 py-3 text-sm font-bold text-white" data-testid="link-mobile-sign-up">{t('Create account')}</Link></Show>
+        {allNavItems.map(([name,path])=><Link key={path} href={path} aria-current={isActive(path)?'page':undefined} onClick={()=>setMenuOpen(false)} className={`rounded-lg border px-3 py-3 text-sm font-semibold transition ${isActive(path)?'border-primary/30 bg-primary/[.07] text-primary':'border-border bg-card text-foreground hover:border-primary/30'}`} data-testid={`link-mobile-${name.toLowerCase().replaceAll(' ','-')}`}>{t(name)}</Link>)}
+        <Show when="signed-out"><Link href="/sign-in" onClick={()=>setMenuOpen(false)} className="rounded-lg border border-border px-3 py-3 text-sm font-semibold text-foreground" data-testid="link-mobile-sign-in">{t('Sign in')}</Link><Link href="/sign-up" onClick={()=>setMenuOpen(false)} className="rounded-lg bg-primary px-3 py-3 text-sm font-semibold text-primary-foreground" data-testid="link-mobile-sign-up">{t('Create account')}</Link></Show>
       </nav>}
     </header>
     <div className="mobile-bottom-dock border-t border-border bg-background/95 px-4 pb-[env(safe-area-inset-bottom)] pt-2 backdrop-blur-lg">
@@ -205,29 +216,58 @@ function HomePage() {
   const best=[...clothingStores.slice(0,2),...sneakerStores.slice(0,1),...clothingStores.slice(2)].slice(0,3);
   const storeCategories=[...new Set((stores.data??[]).filter(s=>s.status==='supported').map(s=>s.category))];
   return <PageFrame>
-    <section className="hero-grid relative mb-16 grid gap-10 overflow-hidden rounded-[32px] border border-border bg-[#edf5ff] px-6 py-9 dark:bg-[#102238] sm:px-10 md:mb-20 md:grid-cols-[minmax(0,1.2fr)_minmax(250px,.8fr)] md:items-center md:gap-8 md:px-12 md:py-12 lg:gap-12 lg:px-14">
-      <div className="hero-orbit hero-orbit-large" aria-hidden="true"/>
-      <div className="hero-orbit hero-orbit-small" aria-hidden="true"/>
-      <div className="relative z-10 max-w-[620px] reveal">
-        <div className="mb-6 inline-flex max-w-full items-center gap-2 rounded-full border border-primary/15 bg-background/80 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-primary"><span className="size-1.5 shrink-0 rounded-full bg-cyan-400"/>{t("Fashion, made easy to shop")}</div>
-        <h1 className={`text-[clamp(2.65rem,6.6vw,5rem)] font-extrabold leading-[1.08] ${language==='ar'?'tracking-normal':'tracking-[-.075em]'}`}>{language==='ar'?<>تسوّق الأزياء<br/><span className="text-primary">بلا طوابير.</span></>:<>Fashion<br/><span className="text-primary">Without the Line.</span></>}</h1>
-        <p className="mt-6 max-w-xl text-sm leading-7 text-muted-foreground md:text-base">{t("Discover clothing and sneaker stores, browse their collections, build a store-specific basket, and keep every order and digital receipt in TAPOUT.")}</p>
-        <div className="mt-7 flex flex-wrap gap-3">
-          <Link href="/stores" className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-bold text-white shadow-md shadow-blue-700/15 transition hover:-translate-y-0.5 hover:bg-blue-700" data-testid="link-explore-stores">{t("Explore")}<ArrowRight size={16}/></Link>
-          <Show when="signed-out"><Link href="/stores" className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-background/90 px-6 py-3.5 text-sm font-bold text-primary transition hover:border-primary/60" data-testid="link-continue-guest-hero">{t("Continue as a guest")}</Link></Show>
-          <Link href="/#how-it-works" className="rounded-full border border-border bg-background/80 px-6 py-3.5 text-sm font-bold hover:border-primary/50" data-testid="link-how-it-works-hero">{t("How It Works")}</Link>
+    <section className="mb-20 grid items-center gap-12 pt-4 md:mb-28 md:grid-cols-[1.08fr_.92fr] lg:gap-16">
+      <div className="max-w-[560px] reveal">
+        <div className="mb-5 font-mono text-[11px] font-medium uppercase tracking-[.2em] text-muted-foreground">
+          {t("A better way to shop")}
+        </div>
+        <h1 className={`text-[clamp(2.85rem,6.2vw,4.75rem)] font-extrabold leading-[1.04] text-foreground ${language==='ar'?'tracking-normal':'tracking-[-.05em]'}`}>
+          {language==='ar'?<>تسوّق الأزياء<br/>والأحذية<br/>بلا طوابير.</>:<>Fashion<br/>Without the<br/>Cashier Line.</>}
+        </h1>
+        <p className="mt-6 max-w-md text-[15px] leading-7 text-muted-foreground">
+          {t("Discover clothing and sneaker stores, browse their collections, build a store-specific basket, and keep every order and digital receipt in TAPOUT.")}
+        </p>
+        <div className="mt-8 flex flex-wrap items-center gap-5">
+          <Link href="/stores" className="inline-flex items-center gap-2.5 rounded-[4px] bg-primary px-6 py-3.5 text-[13px] font-semibold text-primary-foreground transition hover:opacity-90" data-testid="link-explore-stores">
+            {t("Explore")}
+            <ArrowUpRight size={15}/>
+          </Link>
+          <span className="inline-flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
+            <CheckCircle2 size={14} className="text-primary"/>
+            {t("Men & Women sections · Instant digital receipt")}
+          </span>
+        </div>
+        <Show when="signed-out">
+          <div className="mt-7 flex flex-wrap items-center gap-4 border-t border-border/80 pt-5 text-xs text-muted-foreground">
+            <Link href="/sign-in" className="font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline" data-testid="link-hero-sign-in">{t("Sign in")}</Link>
+            <span aria-hidden="true">·</span>
+            <Link href="/sign-up" className="font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline" data-testid="link-hero-create-account">{t("Create account")}</Link>
+            <span aria-hidden="true">·</span>
+            <Link href="/stores" className="font-semibold text-primary underline-offset-4 hover:underline" data-testid="link-continue-guest-hero">{t("Continue as a guest")}</Link>
+          </div>
+        </Show>
+      </div>
+      <div className="relative reveal reveal-delay-2">
+        <div className="relative aspect-[4/3.6] overflow-hidden bg-[#eaf3ff] dark:bg-[#102238]">
+          <img src="/images/catalog/hero-editorial-menswear_2.jpg" alt={t("Fashion, made easy to shop")} className="h-full w-full object-cover"/>
+          <div className="absolute bottom-5 start-5 bg-card/95 px-4 py-2.5 font-mono text-[11px] font-medium text-foreground shadow-sm backdrop-blur-sm">
+            {t("Men & Women sections in every shop")}
+          </div>
         </div>
       </div>
-      <div className="relative z-10 grid content-center gap-3 reveal reveal-delay-2 md:justify-self-end">
-        <div className="mb-1 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.17em] text-muted-foreground"><span className="size-1.5 rounded-full bg-cyan-400"/>{t("Built for the real world")}</div>
-        {[['01','Find your boutique'],['02','Build your outfit basket'],['03','Keep your digital receipt']].map(([number,label])=><div key={number} className="flex min-h-[68px] items-center gap-4 rounded-2xl border border-border/80 bg-background/85 px-4 py-3 backdrop-blur"><span className="font-mono text-xs text-primary">{number}</span><p className="text-sm font-bold leading-5">{t(label)}</p></div>)}
-      </div>
     </section>
-    <section className="mb-12 flex flex-wrap items-end justify-between gap-4"><div><div className="mb-2 text-[10px] font-bold uppercase tracking-[.18em] text-primary">{t("Find your next stop")}</div><h2 className="text-2xl font-extrabold tracking-[-.05em] md:text-3xl">{t("Clothing and sneaker stores, ready when you are.")}</h2></div><Link href="/stores" className="inline-flex items-center gap-2 text-xs font-bold text-primary" data-testid="link-view-all-stores">{t("All stores")}<ArrowRight size={14}/></Link></section>
+
+    <section className="mb-10 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <div className="mb-2 font-mono text-[11px] uppercase tracking-[.18em] text-muted-foreground">{t("Curated shops, ready now")}</div>
+        <h2 className="text-3xl font-extrabold tracking-[-.04em] text-foreground md:text-4xl">{t("The shops to know")}</h2>
+      </div>
+      <Link href="/stores" className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline" data-testid="link-view-all-stores">{t("All stores")}<ArrowUpRight size={14}/></Link>
+    </section>
     {stores.isLoading?<LoadingGrid/>:stores.isError?<ErrorState retry={()=>void stores.refetch()}/>:best.length?<div className="grid gap-5 md:grid-cols-3">{best.map(s=><StoreCard key={s.id} store={s} featured/>)}</div>:<EmptyState title={t("Your neighborhood is next")} text={t("Participating shops will appear here as they join TAPOUT.")} action={t("Browse directory")}/>}
-    {storeCategories.length>0&&<section className="my-14"><div className="mb-4 text-[10px] font-bold uppercase tracking-[.18em] text-primary">{t("Explore by category")}</div><div className="flex flex-wrap gap-3">{storeCategories.map(category=><Link key={category} href={`/stores?category=${encodeURIComponent(category)}`} className="rounded-full border border-border bg-card px-5 py-3 text-sm font-bold transition hover:border-primary/50 hover:text-primary" data-testid={`link-store-category-${category.toLowerCase().replaceAll(' ','-')}`}>{t(category)}<ArrowRight className="ml-2 inline" size={14}/></Link>)}</div></section>}
-    <section id="how-it-works" className="my-16 scroll-mt-28 md:my-24"><div className="mb-7"><div className="mb-2 text-[10px] font-bold uppercase tracking-[.18em] text-primary">{t("How it works")}</div><h2 className="text-3xl font-extrabold tracking-[-.055em] md:text-4xl">{t("Three steps. No queue.")}</h2></div><div className="grid gap-4 md:grid-cols-3">{[['01','Choose an apparel store','Find a clothing or sneaker shop and open its collection directly in TAPOUT.'],['02','Build your outfit basket','Add clothes or sneakers from one store at a time and review the total.'],['03','Keep your fashion receipt','Submit your order in-app and find its digital invoice in Purchases.']].map(([number,title,copy])=><article key={number} className="rounded-[24px] border border-border bg-card p-6"><span className="font-mono text-xs font-bold text-primary">{number}</span><h3 className="mt-5 text-lg font-extrabold">{t(title)}</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">{t(copy)}</p></article>)}</div></section>
-    <section id="businesses" className="my-16 scroll-mt-28 grid gap-5 md:my-24 md:grid-cols-[1.1fr_.9fr]"><div className="rounded-[28px] bg-[#102b4a] p-7 text-white md:p-10"><div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.2em] text-cyan-300"><ShieldCheck size={15}/>{t("Why choose TAPOUT")}</div><h2 className="mt-5 max-w-md text-3xl font-extrabold leading-tight tracking-[-.055em] md:text-4xl">{t("Know what’s happening at every step.")}</h2><p className="mt-4 max-w-md text-sm leading-6 text-blue-100/75">{t("One store per basket, clear totals before checkout, and order history with a digital invoice. Payments remain pending until a future payment integration is added.")}</p><Link href="/stores" className="mt-7 inline-flex items-center gap-2 text-sm font-bold text-cyan-300" data-testid="link-why-stores">{t("See participating shops")}<ArrowRight size={15}/></Link></div><div className="flex flex-col justify-between rounded-[28px] border border-border bg-card p-7 md:p-9"><Sparkles className="text-primary" size={22}/><div><div className="font-mono text-[10px] tracking-[.16em] text-muted-foreground">TAPOUT / 001</div><h3 className="mt-3 text-2xl font-extrabold tracking-tight">{t("For stores ready")}<br/>{t("to move forward.")}</h3><p className="mt-3 text-sm leading-6 text-muted-foreground">{t("Bring your shop into a faster, more connected customer experience.")}</p><a href="mailto:partners@tapout.app?subject=Join%20TAPOUT" className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white transition hover:bg-blue-700" data-testid="link-join-tapout">{t("Join TAPOUT")}<ArrowRight size={15}/></a></div></div></section>
+    {storeCategories.length>0&&<section className="my-14"><div className="mb-4 font-mono text-[11px] uppercase tracking-[.18em] text-muted-foreground">{t("Explore by category")}</div><div className="flex flex-wrap gap-3">{storeCategories.map(category=><Link key={category} href={`/stores?category=${encodeURIComponent(category)}`} className="rounded-[4px] border border-border bg-card px-5 py-3 text-sm font-semibold text-foreground transition hover:border-primary/60 hover:text-primary" data-testid={`link-store-category-${category.toLowerCase().replaceAll(' ','-')}`}>{t(category)}<ArrowUpRight className="ms-2 inline" size={14}/></Link>)}</div></section>}
+    <section id="how-it-works" className="my-16 scroll-mt-28 md:my-24"><div className="mb-7"><div className="mb-2 font-mono text-[11px] uppercase tracking-[.18em] text-muted-foreground">{t("How it works")}</div><h2 className="text-3xl font-extrabold tracking-[-.045em] md:text-4xl">{t("Three steps. No queue.")}</h2></div><div className="grid gap-4 md:grid-cols-3">{[['01','Choose an apparel store','Find a clothing or sneaker shop and open its collection directly in TAPOUT.'],['02','Build your outfit basket','Add clothes or sneakers from one store at a time and review the total.'],['03','Keep your fashion receipt','Submit your order in-app and find its digital invoice in Purchases.']].map(([number,title,copy])=><article key={number} className="rounded-xl border border-border bg-card p-6"><span className="font-mono text-xs font-bold text-primary">{number}</span><h3 className="mt-5 text-lg font-extrabold">{t(title)}</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">{t(copy)}</p></article>)}</div></section>
+    <section id="businesses" className="my-16 scroll-mt-28 grid gap-5 md:my-24 md:grid-cols-[1.1fr_.9fr]"><div className="rounded-xl bg-[#102b4a] p-7 text-white md:p-10"><div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-cyan-300"><ShieldCheck size={15}/>{t("Why choose TAPOUT")}</div><h2 className="mt-5 max-w-md text-3xl font-extrabold leading-tight tracking-[-.045em] md:text-4xl">{t("Know what’s happening at every step.")}</h2><p className="mt-4 max-w-md text-sm leading-6 text-blue-100/75">{t("One store per basket, clear totals before checkout, and order history with a digital invoice. Payments remain pending until a future payment integration is added.")}</p><Link href="/stores" className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-cyan-300" data-testid="link-why-stores">{t("See participating shops")}<ArrowUpRight size={15}/></Link></div><div className="flex flex-col justify-between rounded-xl border border-border bg-card p-7 md:p-9"><Sparkles className="text-primary" size={22}/><div><div className="font-mono text-[10px] tracking-[.16em] text-muted-foreground">TAPOUT / 001</div><h3 className="mt-3 text-2xl font-extrabold tracking-tight">{t("For stores ready")}<br/>{t("to move forward.")}</h3><p className="mt-3 text-sm leading-6 text-muted-foreground">{t("Bring your shop into a faster, more connected customer experience.")}</p><a href="mailto:partners@tapout.app?subject=Join%20TAPOUT" className="mt-5 inline-flex items-center gap-2 rounded-[4px] bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90" data-testid="link-join-tapout">{t("Join TAPOUT")}<ArrowUpRight size={15}/></a></div></div></section>
   </PageFrame>;
 }
 
@@ -989,10 +1029,10 @@ function BusinessAdminRoute(){return <PageFrame><BusinessAdminPage/></PageFrame>
 function ClerkRoutes() {
   const {language}=useLanguage();
   const [location,setLocation]=useLocation();
-  return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={{theme:shadcn,cssLayerName:'clerk',options:{logoPlacement:'inside',logoLinkUrl:basePath||'/',logoImageUrl:`${window.location.origin}${basePath}/logo.svg`},variables:{colorPrimary:'#2563EB',colorForeground:'#102b4a',colorMutedForeground:'#63758a',colorDanger:'#dc2626',colorBackground:'#ffffff',colorInput:'#f5f8fc',colorInputForeground:'#102b4a',colorNeutral:'#102b4a',fontFamily:language==='ar'?'Noto Sans Arabic, Manrope, sans-serif':'Manrope, sans-serif',borderRadius:'1rem'},elements:{rootBox:'w-full flex justify-center',cardBox:'bg-white rounded-3xl w-[440px] max-w-full overflow-hidden shadow-xl',card:'!shadow-none !border-0 !bg-transparent !rounded-none',footer:'!shadow-none !border-0 !bg-transparent !rounded-none',headerTitle:'text-[#102b4a] font-extrabold tracking-tight',headerSubtitle:'text-[#63758a]',socialButtonsBlockButtonText:'text-[#102b4a] font-semibold',formFieldLabel:'text-[#102b4a] font-semibold',footerActionLink:'text-[#2563EB] font-bold',footerActionText:'text-[#63758a]',dividerText:'text-[#63758a]',identityPreviewEditButton:'text-[#2563EB]',formFieldSuccessText:'text-emerald-700',alertText:'text-red-700',logoBox:'mb-2',logoImage:'rounded-xl',socialButtonsBlockButton:'border-[#dbe4ee] hover:bg-[#f2f7fd]',formButtonPrimary:'bg-[#2563EB] hover:bg-[#1d4ed8] font-bold',formFieldInput:'bg-[#f5f8fc] border-[#dbe4ee] text-[#102b4a]',footerAction:'bg-transparent',dividerLine:'bg-[#dbe4ee]',alert:'bg-red-50 border-red-200',otpCodeFieldInput:'border-[#dbe4ee] text-[#102b4a]',formFieldRow:'mb-4',main:'gap-5'}}} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={language==='ar'?arSA:{signIn:{start:{title:'Welcome back',subtitle:'Sign in to get back to your shops'}},signUp:{start:{title:'Make room for better shopping',subtitle:'Create your TAPOUT account'}}}} routerPush={to=>setLocation(stripBase(to))} routerReplace={to=>setLocation(stripBase(to),{replace:true})}>
+  return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={{theme:shadcn,cssLayerName:'clerk',options:{logoPlacement:'inside',logoLinkUrl:basePath||'/',logoImageUrl:`${window.location.origin}${basePath}/logo.svg`},variables:{colorPrimary:'#2563EB',colorForeground:'#102b4a',colorMutedForeground:'#63758a',colorDanger:'#dc2626',colorBackground:'#ffffff',colorInput:'#f5f8fc',colorInputForeground:'#102b4a',colorNeutral:'#102b4a',fontFamily:language==='ar'?'Noto Sans Arabic, Manrope, sans-serif':'Manrope, sans-serif',borderRadius:'0.75rem'},elements:{rootBox:'w-full flex justify-center',cardBox:'bg-white rounded-2xl w-[440px] max-w-full overflow-hidden shadow-xl',card:'!shadow-none !border-0 !bg-transparent !rounded-none',footer:'!shadow-none !border-0 !bg-transparent !rounded-none',headerTitle:'text-[#102b4a] font-extrabold tracking-tight',headerSubtitle:'text-[#63758a]',socialButtonsBlockButtonText:'text-[#102b4a] font-semibold',formFieldLabel:'text-[#102b4a] font-semibold',footerActionLink:'text-[#2563EB] font-bold',footerActionText:'text-[#63758a]',dividerText:'text-[#63758a]',identityPreviewEditButton:'text-[#2563EB]',formFieldSuccessText:'text-emerald-700',alertText:'text-red-700',logoBox:'mb-2',logoImage:'rounded-xl',socialButtonsBlockButton:'border-[#dbe4ee] hover:bg-[#f2f7fd]',formButtonPrimary:'bg-[#2563EB] hover:bg-[#1d4ed8] font-bold',formFieldInput:'bg-[#f5f8fc] border-[#dbe4ee] text-[#102b4a]',footerAction:'bg-transparent',dividerLine:'bg-[#dbe4ee]',alert:'bg-red-50 border-red-200',otpCodeFieldInput:'border-[#dbe4ee] text-[#102b4a]',formFieldRow:'mb-4',main:'gap-5'}}} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={language==='ar'?arSA:{signIn:{start:{title:'Welcome back',subtitle:'Sign in to get back to your shops'}},signUp:{start:{title:'Make room for better shopping',subtitle:'Create your TAPOUT account'}}}} routerPush={to=>setLocation(stripBase(to))} routerReplace={to=>setLocation(stripBase(to),{replace:true})}>
      <QueryClientProvider client={queryClient}><ClerkQueryCacheInvalidator/><div key={location} className="route-transition">
        <Switch>
-         <Route path="/" component={HomeRoute}/><Route path="/stores" component={StoresPage}/><Route path="/stores/:storeId" component={StorePage}/><Route path="/products/:productId" component={ProductPage}/>
+         <Route path="/" component={HomePage}/><Route path="/stores" component={StoresPage}/><Route path="/stores/:storeId" component={StorePage}/><Route path="/products/:productId" component={ProductPage}/>
          <Route path="/scan" component={QRScannerPage}/><Route path="/bags" component={ShoppingBagsPage}/><Route path="/cart" component={CartPage}/>
          <Route path="/business/admin" component={BusinessAdminRoute}/><Route path="/business" component={BusinessDashboardRoute}/>
          <Route path="/verification/:orderId" component={ExitVerificationPage}/><Route path="/purchases/:orderId" component={PurchaseDetailPage}/><Route path="/purchases" component={PurchasesPage}/><Route path="/favorites" component={FavoritesPage}/><Route path="/profile" component={ProfilePage}/>

@@ -665,6 +665,12 @@ const arabic: Record<string, string> = {
   "When you check out at a participating shop as a guest, your order and digital invoice will show up here.": "عند إتمام الطلب في أي متجر مشارك كضيف، سيظهر طلبك وإيصالك الرقمي هنا.",
   "Sign in to sync your saved shops, active basket, and purchase history across devices, or keep shopping as a guest.": "سجّل الدخول لمزامنة متاجرك المحفوظة وسلتك وطلباتك بين أجهزتك، أو تابع التسوّق كضيف.",
   "Choose how you want to start shopping. You can sign in, create an account, or browse and shop right away as a guest.": "اختر كيف تريد بدء التسوّق. يمكنك تسجيل الدخول، أو إنشاء حساب، أو التصفّح والتسوّق فورًا كضيف.",
+  "Fast cashierless fashion & sneaker shopping across Kuwait — skip the line": "تسوّق الأزياء والأحذية الرياضية بلا طوابير في الكويت — تجربة أسرع داخل المتجر",
+  "A better way to shop": "طريقة أفضل للتسوّق",
+  "Men & Women sections · Instant digital receipt": "أقسام للرجال والنساء · إيصال رقمي فوري",
+  "Men & Women sections in every shop": "أقسام للرجال والنساء في كل متجر",
+  "Curated shops, ready now": "متاجر مختارة، جاهزة الآن",
+  "The shops to know": "متاجر تستحق الزيارة",
 };
 
 type Values = Record<string, string | number>;
