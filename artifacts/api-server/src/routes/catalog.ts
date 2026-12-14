@@ -1,0 +1,138 @@
+import { and, asc, desc, eq, ilike, or } from "drizzle-orm";
+import { Router, type IRouter } from "express";
+import {
+  GetProductParams,
+  GetProductResponse,
+  GetStoreParams,
+  GetStoreResponse,
+  ListProductsQueryParams,
+  ListProductsResponse,
+  ListStoresQueryParams,
+  ListStoresResponse,
+} from "@workspace/api-zod";
+import { db, productsTable, storesTable } from "@workspace/db";
+
+const router: IRouter = Router();
+
+function publicProduct(
+  product: typeof productsTable.$inferSelect,
+) {
+  return {
+    id: product.id,
+    storeId: product.storeId,
+    name: product.name,
+    category: product.category,
+    description: product.description,
+    imageUrl: product.imageUrl,
+    price: product.priceCents / 100,
+    unit: product.unit,
+    featured: product.featured,
+    inStock: product.inStock,
+    specifications: product.specifications,
+  };
+}
+
+router.get("/stores", async (req, res): Promise<void> => {
+  const parsed = ListStoresQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const { search, category } = parsed.data;
+  const clauses = [];
+  if (search) {
+    clauses.push(
+      or(
+        ilike(storesTable.name, `%${search}%`),
+        ilike(storesTable.category, `%${search}%`),
+        ilike(storesTable.description, `%${search}%`),
+      )!,
+    );
+  }
+  if (category && category !== "All") {
+    clauses.push(eq(storesTable.category, category));
+  }
+
+  const stores = await db
+    .select()
+    .from(storesTable)
+    .where(clauses.length ? and(...clauses) : undefined)
+    .orderBy(asc(storesTable.name));
+  res.json(ListStoresResponse.parse(stores));
+});
+
+router.get("/stores/:storeId", async (req, res): Promise<void> => {
+  const params = GetStoreParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const [store] = await db
+    .select()
+    .from(storesTable)
+    .where(eq(storesTable.id, params.data.storeId))
+    .limit(1);
+  if (!store) {
+    res.status(404).json({ error: "Store not found" });
+    return;
+  }
+  res.json(GetStoreResponse.parse(store));
+});
+
+router.get("/products", async (req, res): Promise<void> => {
+  const parsed = ListProductsQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const { storeId, search, category, sort } = parsed.data;
+  const clauses = [eq(productsTable.storeId, storeId)];
+  if (search) {
+    clauses.push(
+      or(
+        ilike(productsTable.name, `%${search}%`),
+        ilike(productsTable.category, `%${search}%`),
+        ilike(productsTable.description, `%${search}%`),
+      )!,
+    );
+  }
+  if (category && category !== "All") {
+    clauses.push(eq(productsTable.category, category));
+  }
+
+  const ordering =
+    sort === "price-asc"
+      ? asc(productsTable.priceCents)
+      : sort === "price-desc"
+        ? desc(productsTable.priceCents)
+        : sort === "name"
+          ? asc(productsTable.name)
+          : desc(productsTable.featured);
+  const products = await db
+    .select()
+    .from(productsTable)
+    .where(and(...clauses))
+    .orderBy(ordering);
+  res.json(ListProductsResponse.parse(products.map(publicProduct)));
+});
+
+router.get("/products/:productId", async (req, res): Promise<void> => {
+  const params = GetProductParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const [product] = await db
+    .select()
+    .from(productsTable)
+    .where(eq(productsTable.id, params.data.productId))
+    .limit(1);
+  if (!product) {
+    res.status(404).json({ error: "Product not found" });
+    return;
+  }
+  res.json(GetProductResponse.parse(publicProduct(product)));
+});
+
+export default router;

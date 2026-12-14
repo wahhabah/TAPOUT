@@ -1,0 +1,185 @@
+Act as a senior software engineer and professional UI/UX designer with 10+ years of experience.
+
+Build a modern, premium, fully responsive cashierless shopping platform called TAPOUT.
+
+1. Brand Identity
+
+Name: TAPOUT
+
+Slogan: Shop. Pay. Go.
+
+Personality: Futuristic, Innovative, Efficient.
+
+Colors:
+
+* Navy Blue: Primary brand color.
+* Electric Blue: #2563EB
+* Cyan: #22D3EE
+* White: #FFFFFF
+
+Create a distinctive, minimalist, futuristic logo combining the letter T with the concept of digital payments and technology.
+
+The overall identity should feel like a premium international FinTech startup.
+
+Support both Light Mode (white) and Dark Mode (deep navy), with a functional theme switcher.
+
+2. Platform Concept
+
+TAPOUT is a cashierless shopping platform connecting customers with participating retail stores.
+
+Customers can discover stores, select a store, browse its products, add items to their cart, save favorites, and complete their shopping checkout directly inside TAPOUT without traditional cashier queues.
+
+The platform serves two audiences:
+
+* Customers: People who want a faster and easier shopping experience.
+* Businesses: Retail stores that want to join TAPOUT and offer a modern shopping experience.
+
+Target Audience: All shoppers and consumers.
+
+Main Benefits:
+
+* Save time and avoid checkout queues.
+* Discover participating stores in one platform.
+* Shop directly through the application.
+* Complete the shopping journey inside TAPOUT.
+* Access digital invoices and purchase history.
+
+3. Website Design
+
+Create a beautiful, modern homepage with:
+
+* Premium navigation bar.
+* Hero section with headline: “Shopping Has a New Way.”
+* Supporting text explaining the cashierless shopping experience.
+* Primary CTA: “Start Shopping”.
+* Secondary CTA: “How It Works”.
+* Featured stores section.
+* Store categories.
+* How It Works section.
+* Why Choose TAPOUT section.
+* For Businesses section with a “Join TAPOUT” CTA.
+* Professional footer.
+
+Main Navigation:
+Home, Stores, How It Works, For Businesses, My Purchases, Profile.
+
+Place Cart and Favorites icons separately in the upper corner of the navigation bar, with a live cart counter.
+
+4. Stores & Shopping
+
+Create a professional Stores directory where customers can discover and select participating stores.
+
+Include:
+
+* Store logos and images.
+* Store names and categories.
+* Search functionality.
+* Category filters.
+* Supported and Coming Soon labels.
+* Individual store pages.
+
+Important: Customers must be able to select a store directly from the application without requiring a QR code. QR scanning can be an optional alternative.
+
+Each store page should include:
+
+* Store information and branding.
+* Product categories.
+* Product images.
+* Product names and prices.
+* Product descriptions and specifications.
+* Product search and filters.
+* Add to Cart buttons.
+* Add to Favorites buttons.
+
+Use realistic sample stores and products for the initial experience. Organize store and product data properly so it can be managed through a database rather than hardcoded into frontend components.
+
+5. Features
+
+Implement fully functional:
+
+* Shopping Cart with quantity controls and automatic price calculations.
+* Favorites for saving products and stores.
+* Functional search for stores and products.
+* Product category filters and sorting.
+* Individual product detail pages.
+* Store selection without QR scanning.
+* Checkout entirely inside TAPOUT.
+* Unique order numbers.
+* Digital invoices.
+* My Purchases with order history and statuses.
+* Light and Dark mode.
+* Smooth hover effects and animations.
+* Responsive mobile navigation.
+
+Keep each shopping cart associated with its selected store to prevent mixing products from different stores in one checkout.
+
+6. Checkout & Order Management
+
+Create a complete checkout experience inside TAPOUT without redirecting customers to external websites or applications.
+
+The checkout should display:
+
+* Selected store.
+* Products and quantities.
+* Individual prices.
+* Subtotal and total.
+* Order confirmation.
+
+After checkout, generate a unique Order ID and digital invoice containing all order details.
+
+Save orders and display them in the customer’s purchase history.
+
+Important: Do not integrate real payment gateways at this stage. Do not claim that Visa, Mastercard, Apple Pay, or Google Pay payments are active. Clearly distinguish pending payment from successfully paid orders.
+
+Build the architecture so real payment processing and store POS integration can be added in the future.
+
+7. UI/UX
+
+Create a premium, clean, futuristic design inspired by Apple’s product presentation and modern FinTech startups.
+
+Use:
+
+* Elegant typography.
+* Consistent spacing.
+* Professional store and product cards.
+* High-quality retail photography.
+* Subtle gradients and blue/cyan accents.
+* Smooth transitions.
+* Clear visual hierarchy.
+* Intuitive navigation.
+* Attractive empty, loading, and success states.
+
+The entire experience must feel trustworthy, modern, and effortless.
+
+8. Technical Requirements
+
+Use:
+
+* React.
+* TypeScript.
+* Tailwind CSS.
+* Lucide icons.
+
+Build a clean, scalable frontend and backend architecture.
+
+Use a database for stores, products, customers, favorites, shopping carts, and orders.
+
+If Supabase is already connected, use it appropriately without replacing existing integrations.
+
+Use secure authentication architecture, input validation, proper error handling, and loading states.
+
+Use localStorage for theme preferences and appropriate temporary client-side preferences. Persist important customer and order data in the database.
+
+Ensure excellent performance, accessibility, and mobile responsiveness.
+
+9. Final Requirements
+
+Build the complete working application, not just a homepage mockup.
+
+Make all buttons, navigation links, search, filters, cart, favorites, checkout, and theme switching functional.
+
+Test all features and fix errors before completion.
+
+Inspect the existing Replit project before making changes and preserve any working functionality.
+
+Final Goal: TAPOUT should look and feel like a real, premium international FinTech startup that is transforming the traditional shopping and checkout experience.

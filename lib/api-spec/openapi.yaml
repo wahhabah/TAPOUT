@@ -1,0 +1,408 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: TAPOUT shopping API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: stores
+    description: Store discovery and catalog
+  - name: shopping
+    description: Cart and favorites
+  - name: orders
+    description: Checkout and purchase history
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /stores:
+    get:
+      operationId: listStores
+      tags: [stores]
+      summary: Find participating and upcoming stores
+      parameters:
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: category
+          schema: { type: string }
+      responses:
+        "200":
+          description: Store directory
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Store" }
+  /stores/{storeId}:
+    get:
+      operationId: getStore
+      tags: [stores]
+      summary: Get store details
+      parameters:
+        - in: path
+          name: storeId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Store details
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Store" }
+        "404": { description: Store not found }
+  /products:
+    get:
+      operationId: listProducts
+      tags: [stores]
+      summary: Search and filter a store catalog
+      parameters:
+        - in: query
+          name: storeId
+          required: true
+          schema: { type: string }
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: category
+          schema: { type: string }
+        - in: query
+          name: sort
+          schema: { type: string, enum: [featured, price-asc, price-desc, name] }
+      responses:
+        "200":
+          description: Store products
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Product" }
+  /products/{productId}:
+    get:
+      operationId: getProduct
+      tags: [stores]
+      summary: Get product details
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Product details
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "404": { description: Product not found }
+  /shopping/summary:
+    get:
+      operationId: getShoppingSummary
+      tags: [shopping]
+      summary: Get cart and favorite counts
+      responses:
+        "200":
+          description: Shopping summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShoppingSummary" }
+  /shopping/favorites:
+    get:
+      operationId: listFavorites
+      tags: [shopping]
+      summary: List saved stores and products
+      responses:
+        "200":
+          description: Saved items
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Favorites" }
+  /shopping/favorites/toggle:
+    post:
+      operationId: toggleFavorite
+      tags: [shopping]
+      summary: Save or unsave a store or product
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FavoriteInput" }
+      responses:
+        "200":
+          description: Favorite state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FavoriteResult" }
+  /shopping/cart:
+    get:
+      operationId: getCart
+      tags: [shopping]
+      summary: Get the active store cart
+      responses:
+        "200":
+          description: Active cart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cart" }
+    delete:
+      operationId: clearCart
+      tags: [shopping]
+      summary: Remove all items from the active cart
+      responses:
+        "200":
+          description: Cleared cart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cart" }
+  /shopping/cart/store:
+    put:
+      operationId: selectCartStore
+      tags: [shopping]
+      summary: Select the store for the active cart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CartStoreInput" }
+      responses:
+        "200":
+          description: Active cart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cart" }
+  /shopping/cart/items:
+    post:
+      operationId: addCartItem
+      tags: [shopping]
+      summary: Add a product to the active cart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CartItemInput" }
+      responses:
+        "200":
+          description: Updated cart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cart" }
+  /shopping/cart/items/{productId}:
+    patch:
+      operationId: updateCartItem
+      tags: [shopping]
+      summary: Change a cart item quantity
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CartQuantityInput" }
+      responses:
+        "200":
+          description: Updated cart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cart" }
+    delete:
+      operationId: removeCartItem
+      tags: [shopping]
+      summary: Remove a product from the active cart
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Updated cart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cart" }
+  /orders:
+    get:
+      operationId: listOrders
+      tags: [orders]
+      summary: List purchase history
+      responses:
+        "200":
+          description: Customer orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Order" }
+    post:
+      operationId: checkout
+      tags: [orders]
+      summary: Create an order with payment pending
+      responses:
+        "201":
+          description: Order created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+  /orders/{orderId}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      summary: Get an order and digital invoice
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Order and invoice
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "404": { description: Order not found }
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    Store:
+      type: object
+      required: [id, name, category, description, imageUrl, status, location]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        category: { type: string }
+        description: { type: string }
+        imageUrl: { type: string }
+        logoText: { type: string }
+        status: { type: string, enum: [supported, coming-soon] }
+        location: { type: string }
+        rating: { type: number }
+        productCount: { type: integer }
+    Product:
+      type: object
+      required: [id, storeId, name, category, description, imageUrl, price, unit]
+      properties:
+        id: { type: string }
+        storeId: { type: string }
+        name: { type: string }
+        category: { type: string }
+        description: { type: string }
+        imageUrl: { type: string }
+        price: { type: number }
+        unit: { type: string }
+        featured: { type: boolean }
+        inStock: { type: boolean }
+        specifications:
+          type: array
+          items: { type: string }
+    ShoppingSummary:
+      type: object
+      required: [cartCount, favoriteCount, activeStoreId]
+      properties:
+        cartCount: { type: integer }
+        favoriteCount: { type: integer }
+        activeStoreId: { type: ["string", "null"] }
+    FavoriteInput:
+      type: object
+      required: [targetType, targetId]
+      properties:
+        targetType: { type: string, enum: [store, product] }
+        targetId: { type: string }
+    FavoriteResult:
+      type: object
+      required: [saved]
+      properties:
+        saved: { type: boolean }
+    Favorites:
+      type: object
+      required: [stores, products]
+      properties:
+        stores:
+          type: array
+          items: { $ref: "#/components/schemas/Store" }
+        products:
+          type: array
+          items: { $ref: "#/components/schemas/Product" }
+    CartStoreInput:
+      type: object
+      required: [storeId]
+      properties:
+        storeId: { type: string }
+    CartItemInput:
+      type: object
+      required: [productId, quantity]
+      properties:
+        productId: { type: string }
+        quantity: { type: integer, minimum: 1, maximum: 99 }
+    CartQuantityInput:
+      type: object
+      required: [quantity]
+      properties:
+        quantity: { type: integer, minimum: 0, maximum: 99 }
+    Cart:
+      type: object
+      required: [storeId, storeName, items, subtotal, itemCount]
+      properties:
+        storeId: { type: ["string", "null"] }
+        storeName: { type: ["string", "null"] }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CartItem" }
+        subtotal: { type: number }
+        itemCount: { type: integer }
+    CartItem:
+      type: object
+      required: [product, quantity, lineTotal]
+      properties:
+        product: { $ref: "#/components/schemas/Product" }
+        quantity: { type: integer }
+        lineTotal: { type: number }
+    Order:
+      type: object
+      required: [id, orderNumber, store, items, subtotal, total, status, paymentStatus, createdAt]
+      properties:
+        id: { type: string }
+        orderNumber: { type: string }
+        store: { $ref: "#/components/schemas/Store" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/OrderItem" }
+        subtotal: { type: number }
+        total: { type: number }
+        status: { type: string, enum: [received, preparing, ready, completed] }
+        paymentStatus: { type: string, enum: [pending, paid] }
+        createdAt: { type: string, format: date-time }
+    OrderItem:
+      type: object
+      required: [name, imageUrl, unit, price, quantity, lineTotal]
+      properties:
+        name: { type: string }
+        imageUrl: { type: string }
+        unit: { type: string }
+        price: { type: number }
+        quantity: { type: integer }
+        lineTotal: { type: number }
+

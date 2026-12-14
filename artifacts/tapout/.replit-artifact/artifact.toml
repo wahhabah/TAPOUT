@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "TAPOUT"
+description = "A cashierless shopping platform where customers discover participating stores, shop their products, and manage carts, orders, and digital invoices in one place."
+version = "1.0.0"
+id = "artifacts/tapout"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 26213
+
+[services.development]
+run = "pnpm --filter @workspace/tapout run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/tapout", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/tapout/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "26213"
+BASE_PATH = "/"
