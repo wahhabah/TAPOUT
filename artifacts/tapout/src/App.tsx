@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent as ReactMouseEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type MouseEvent as ReactMouseEvent } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ClerkProvider, Show, SignIn, SignUp, useClerk, useUser } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
@@ -6,7 +6,7 @@ import { shadcn } from '@clerk/themes';
 import {
   ArrowLeft, ArrowRight, BadgeCheck, Check, Clock3, Heart, MapPin, Menu, Minus, Moon,
   PackageCheck, Plus, Search, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Sun, X,
-  LogOut, ReceiptText, UserRound,
+  LogOut, ReceiptText, UserRound, QrCode, Activity, CheckCircle2,
 } from 'lucide-react';
 import { Link, Redirect, Route, Router as WouterRouter, Switch, useLocation, useParams } from 'wouter';
 import {
@@ -26,13 +26,24 @@ const clerkPubKey = publishableKeyFromHost(window.location.hostname, import.meta
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 const stripBase = (path: string) => basePath && path.startsWith(basePath) ? path.slice(basePath.length) || '/' : path;
 const money = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+const QrCamera = lazy(() => import('@/components/qr-camera'));
 
 function ThemeToggle() {
   const [dark, setDark] = useState(() => localStorage.getItem('tapout-theme') === 'dark');
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
     localStorage.setItem('tapout-theme', dark ? 'dark' : 'light');
+    window.dispatchEvent(new Event('tapout-theme-change'));
   }, [dark]);
+  useEffect(() => {
+    const syncTheme = () => setDark(localStorage.getItem('tapout-theme') === 'dark');
+    window.addEventListener('tapout-theme-change', syncTheme);
+    window.addEventListener('storage', syncTheme);
+    return () => {
+      window.removeEventListener('tapout-theme-change', syncTheme);
+      window.removeEventListener('storage', syncTheme);
+    };
+  }, []);
   return <button className="grid size-10 place-items-center rounded-full border border-border bg-card text-foreground transition hover:border-primary/40" onClick={() => setDark(!dark)} aria-label="Toggle theme" data-testid="button-theme-toggle">{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>;
 }
 
@@ -47,20 +58,20 @@ function ProtectedCartBadge() {
 
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const navItems = [['Stores', '/stores'], ['How it works', '/#how-it-works'], ['For businesses', '/#businesses'], ['Purchases', '/purchases']];
+  const navItems = [['Stores', '/stores'], ['Scan', '/scan'], ['Bags', '/bags'], ['How it works', '/#how-it-works'], ['For businesses', '/#businesses']];
   return <>
     <header className="sticky top-0 z-30 border-b border-border/70 bg-background/90 backdrop-blur-xl">
       <div className="shell flex h-[72px] items-center justify-between">
-        <div className="flex items-center gap-10"><Brand/><nav className="hidden items-center gap-7 md:flex">{navItems.slice(0,3).map(([name,path])=><Link key={path} href={path} className="text-[13px] font-semibold text-muted-foreground transition hover:text-foreground" data-testid={`link-nav-${name.toLowerCase().replaceAll(' ','-')}`}>{name}</Link>)}</nav></div>
+        <div className="flex items-center gap-7"><Brand/><nav className="hidden items-center gap-5 lg:flex">{navItems.map(([name,path])=><Link key={path} href={path} className="text-[13px] font-semibold text-muted-foreground transition hover:text-foreground" data-testid={`link-nav-${name.toLowerCase().replaceAll(' ','-')}`}>{name}</Link>)}</nav></div>
         <div className="flex items-center gap-2.5">
           <div className="hidden items-center gap-6 md:flex"><Show when="signed-in"><Link href="/purchases" className="text-[13px] font-semibold text-muted-foreground hover:text-foreground" data-testid="link-nav-purchases">Purchases</Link></Show></div>
           <ThemeToggle/>
           <Show when="signed-out"><Link href="/sign-in" className="hidden rounded-full px-4 py-2 text-[13px] font-bold text-foreground hover:bg-muted sm:inline-flex" data-testid="link-sign-in">Sign in</Link><Link href="/sign-up" className="rounded-full bg-primary px-4 py-2.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-blue-700" data-testid="link-create-account">Get started</Link></Show>
           <Show when="signed-in"><Link href="/favorites" className="grid size-10 place-items-center rounded-full border border-border bg-card text-foreground transition hover:border-primary/40 hover:text-primary" aria-label="Open favorites" data-testid="link-favorites-header"><Heart size={17}/></Link><Link href="/cart" className="relative grid size-10 place-items-center rounded-full bg-primary text-white transition hover:bg-blue-700" aria-label="Open cart" data-testid="link-cart-header"><ShoppingBag size={17}/><ProtectedCartBadge/></Link><Link href="/profile" className="ml-1 grid size-9 place-items-center rounded-full border border-border bg-card text-primary" aria-label="Profile" data-testid="link-profile-header"><UserRound size={17}/></Link></Show>
-          <button onClick={()=>setMenuOpen(!menuOpen)} className="grid size-10 place-items-center rounded-full border border-border md:hidden" aria-label="Open navigation" data-testid="button-mobile-menu">{menuOpen?<X size={18}/>:<Menu size={18}/>}</button>
+          <button onClick={()=>setMenuOpen(!menuOpen)} className="grid size-10 place-items-center rounded-full border border-border lg:hidden" aria-label={menuOpen?"Close navigation":"Open navigation"} data-testid="button-mobile-menu">{menuOpen?<X size={18}/>:<Menu size={18}/>}</button>
         </div>
       </div>
-      {menuOpen&&<div className="shell grid gap-1 border-t border-border py-3 md:hidden">{[['Stores','/stores'],['How it works','/#how-it-works'],['For businesses','/#businesses'],['Purchases','/purchases'],['Saved','/favorites'],['Profile','/profile']].map(([n,p])=><Link key={p} href={p} onClick={()=>setMenuOpen(false)} className="rounded-xl px-3 py-3 text-sm font-semibold hover:bg-muted" data-testid={`link-mobile-${n.toLowerCase().replaceAll(' ','-')}`}>{n}</Link>)}</div>}
+      {menuOpen&&<div className="shell grid gap-1 border-t border-border py-3 lg:hidden">{[...navItems,['Purchases','/purchases'],['Saved','/favorites'],['Profile','/profile']].map(([n,p])=><Link key={p} href={p} onClick={()=>setMenuOpen(false)} className="rounded-xl px-3 py-3 text-sm font-semibold hover:bg-muted" data-testid={`link-mobile-${n.toLowerCase().replaceAll(' ','-')}`}>{n}</Link>)}</div>}
     </header>
     <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-4 pb-[env(safe-area-inset-bottom)] pt-2 backdrop-blur-lg md:hidden">
       <nav className="mx-auto flex max-w-xl items-center justify-around">{[['Explore','/','search'],['Stores','/stores','shops'],['Cart','/cart','cart'],['Saved','/favorites','heart'],['Profile','/profile','profile']].map(([n,p,icon])=><Link key={p} href={p} className="flex min-w-14 flex-col items-center gap-1 py-1 text-[10px] font-semibold text-muted-foreground" data-testid={`link-bottom-${n.toLowerCase()}`}><span className="relative">{icon==='cart'?<><ShoppingCart size={19}/><Show when="signed-in"><ProtectedCartBadge/></Show></>:icon==='heart'?<Heart size={19}/>:icon==='profile'?<UserRound size={19}/>:icon==='shops'?<ShoppingBag size={19}/>:<Search size={19}/>}</span>{n}</Link>)}</nav>
@@ -146,13 +157,240 @@ function StoresPage() {
   </PageFrame>;
 }
 
+function findStoreFromQr(value: string, stores: Store[]) {
+  const raw = value.trim();
+  const direct = stores.find((store) => store.id === raw);
+  if (direct) return direct.id;
+  let candidate = "";
+  try {
+    const url = new URL(raw, window.location.origin);
+    candidate =
+      url.searchParams.get("storeId") ??
+      url.searchParams.get("store") ??
+      url.pathname.match(/\/stores\/([^/]+)/)?.[1] ??
+      (url.protocol === "tapout:" && url.hostname === "store"
+        ? url.pathname.split("/").filter(Boolean)[0]
+        : "");
+  } catch {
+    candidate = "";
+  }
+  try {
+    const decoded = decodeURIComponent(candidate || "");
+    return stores.find((store) => store.id === decoded)?.id ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function QRScannerPage() {
+  const stores = useListStores();
+  const [qrValue, setQrValue] = useState("");
+  const [storeId, setStoreId] = useState("");
+  const [message, setMessage] = useState("");
+  const handleScan = useCallback(
+    (value: string) => {
+      setQrValue(value);
+      const match = findStoreFromQr(value, stores.data ?? []);
+      setStoreId(match);
+      setMessage(
+        match
+          ? ""
+          : "That code is not connected to a TAPOUT store. Choose a store manually instead.",
+      );
+    },
+    [stores.data],
+  );
+  const onManualSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    handleScan(qrValue);
+  };
+  const store = stores.data?.find((item) => item.id === storeId);
+
+  return (
+    <PageFrame>
+      <PageTitle
+        eyebrow="Store check-in"
+        title="Scan a store QR code."
+        body="Use a participating store’s TAPOUT code to identify it, or choose a store from the directory without scanning."
+      />
+      {stores.isError ? (
+        <ErrorState retry={() => void stores.refetch()} />
+      ) : stores.isLoading ? (
+        <div className="h-64 animate-pulse rounded-3xl bg-muted" />
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[1.1fr_.9fr]">
+          <section className="space-y-4">
+            {!store && (
+              <Suspense fallback={<div className="aspect-video animate-pulse rounded-[24px] bg-slate-950" />}>
+                <QrCamera onScan={handleScan} />
+              </Suspense>
+            )}
+            <form
+              onSubmit={onManualSubmit}
+              className="rounded-[24px] border border-border bg-card p-5"
+            >
+              <label
+                htmlFor="qr-code-data"
+                className="text-sm font-bold"
+              >
+                Paste QR code data
+              </label>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <input
+                  id="qr-code-data"
+                  value={qrValue}
+                  onChange={(event) => setQrValue(event.target.value)}
+                  placeholder="Store ID or TAPOUT store link"
+                  className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+                  data-testid="input-qr-code-data"
+                />
+                <button
+                  type="submit"
+                  className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white"
+                  data-testid="button-lookup-qr-code"
+                >
+                  Find store
+                </button>
+              </div>
+              {message && (
+                <p
+                  className="mt-3 text-sm text-amber-700 dark:text-amber-300"
+                  role="status"
+                  data-testid="status-qr-lookup"
+                >
+                  {message}
+                </p>
+              )}
+            </form>
+          </section>
+          <aside className="rounded-[24px] border border-border bg-secondary/40 p-6">
+            <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-primary">
+              <QrCode size={15} />
+              Manual alternative
+            </div>
+            <h2 className="mt-4 text-xl font-extrabold">Choose a store directly.</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              QR scanning is optional. Browse participating stores and open a
+              catalog at any time.
+            </p>
+            <Link
+              href="/stores"
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white"
+              data-testid="link-manual-store-directory"
+            >
+              Browse stores <ArrowRight size={15} />
+            </Link>
+          </aside>
+          {store && (
+            <div className="lg:col-span-2">
+              <div className="flex flex-col gap-5 rounded-[26px] border border-border bg-card p-5 sm:flex-row sm:items-center">
+                <img
+                  src={store.imageUrl}
+                  alt=""
+                  className="h-40 w-full rounded-2xl object-cover sm:w-52"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] font-bold uppercase tracking-[.18em] text-primary">
+                    {store.status === "supported" ? "TAPOUT ready" : "Coming soon"}
+                  </div>
+                  <h2 className="mt-2 text-xl font-extrabold">{store.name}</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {store.category} · {store.location}
+                  </p>
+                </div>
+                {store.status === "supported" ? (
+                  <>
+                    <Show when="signed-in">
+                      <SelectStoreAction store={store} />
+                    </Show>
+                    <Show when="signed-out">
+                      <Link
+                        href={`/stores/${store.id}`}
+                        className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white"
+                        data-testid="link-scan-store-browse"
+                      >
+                        Browse this store <ArrowRight size={15} />
+                      </Link>
+                    </Show>
+                  </>
+                ) : (
+                  <span className="rounded-full bg-muted px-4 py-2 text-xs font-bold text-muted-foreground">
+                    Not accepting shopping sessions yet
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </PageFrame>
+  );
+}
+
+function SelectStoreAction({ store }: { store: Store }) {
+  const cart = useGetCart();
+  const select = useSelectCartStore();
+  const clear = useClearCart();
+  const client = useQueryClient();
+  const [, setLocation] = useLocation();
+  const [error, setError] = useState("");
+
+  const selectStore = async () => {
+    setError("");
+    try {
+      const currentCart = cart.data;
+      if (
+        currentCart?.storeId &&
+        currentCart.storeId !== store.id &&
+        currentCart.items.length > 0
+      ) {
+        if (
+          !window.confirm(
+            "Your active bag has items from another store. Clear it and start a bag for this store?",
+          )
+        ) {
+          return;
+        }
+        await clear.mutateAsync();
+      }
+      await select.mutateAsync({ data: { storeId: store.id } });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: getGetCartQueryKey() }),
+        client.invalidateQueries({ queryKey: getGetShoppingSummaryQueryKey() }),
+      ]);
+      setLocation(`/stores/${store.id}`);
+    } catch {
+      setError("The store session could not be selected. Please try again.");
+    }
+  };
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <button
+        onClick={() => void selectStore()}
+        disabled={cart.isLoading || select.isPending || clear.isPending}
+        className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50"
+        data-testid="button-select-store-session"
+      >
+        {select.isPending ? "Starting bag…" : "Start shopping here"}
+        <ArrowRight size={15} />
+      </button>
+      {error && (
+        <p className="text-xs text-red-600" role="status" data-testid="status-scan-select-error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function StorePage() {
   const {storeId=''}=useParams(); const store=useGetStore(storeId,{query:{queryKey:getGetStoreQueryKey(storeId),enabled:!!storeId}});const [search,setSearch]=useState('');const [category,setCategory]=useState('');const [sort,setSort]=useState<'featured'|'price-asc'|'price-desc'|'name'>('featured');
   const catalog=useListProducts({storeId});const categories=[...new Set((catalog.data??[]).map(product=>product.category))];
   const params=useMemo(()=>({storeId,search:search||undefined,category:category||undefined,sort}),[storeId,search,category,sort]);
   const products=useListProducts(params);
   return <PageFrame>{store.isLoading?<div className="h-72 animate-pulse rounded-3xl bg-muted"/>:store.isError||!store.data?<ErrorState retry={()=>void store.refetch()}/>:<>
-    <div className="relative mb-10 overflow-hidden rounded-[30px] border border-border bg-card p-7 md:p-10"><div className="absolute inset-0 opacity-10" style={{backgroundImage:`url("${store.data.imageUrl}")`,backgroundPosition:'center',backgroundSize:'cover'}}/><div className="absolute inset-0 bg-gradient-to-r from-background via-background/90 to-background/35"/><div className="relative max-w-2xl"><Link href="/stores" className="mb-5 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground hover:text-primary" data-testid="link-back-stores"><ArrowLeft size={14}/>All shops</Link><div className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.17em] text-primary">{store.data.category}<span className="size-1 rounded-full bg-cyan-400"/>{store.data.location}</div><h1 className="text-4xl font-extrabold tracking-[-.06em] md:text-5xl">{store.data.name}</h1><p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">{store.data.description}</p><div className="mt-5 flex gap-4 text-xs text-muted-foreground"><span className="flex items-center gap-1"><PackageCheck size={14}/>{store.data.productCount??0} products</span><span className="flex items-center gap-1"><BadgeCheck size={14}/>{store.data.status==='supported'?'TAPOUT ready':'Coming soon'}</span></div></div></div>
+      <div className="relative mb-10 overflow-hidden rounded-[30px] border border-border bg-card p-7 md:p-10"><div className="absolute inset-0 opacity-10" style={{backgroundImage:`url("${store.data.imageUrl}")`,backgroundPosition:'center',backgroundSize:'cover'}}/><div className="absolute inset-0 bg-gradient-to-r from-background via-background/90 to-background/35"/><div className="relative max-w-2xl"><Link href="/stores" className="mb-5 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground hover:text-primary" data-testid="link-back-stores"><ArrowLeft size={14}/>All shops</Link><div className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.17em] text-primary">{store.data.category}<span className="size-1 rounded-full bg-cyan-400"/>{store.data.location}</div><h1 className="text-4xl font-extrabold tracking-[-.06em] md:text-5xl">{store.data.name}</h1><p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">{store.data.description}</p><div className="mt-5 flex gap-4 text-xs text-muted-foreground"><span className="flex items-center gap-1"><PackageCheck size={14}/>{store.data.productCount??0} products</span><span className="flex items-center gap-1"><BadgeCheck size={14}/>{store.data.status==='supported'?'TAPOUT ready':'Coming soon'}</span></div>{store.data.status==='supported'&&<div className="mt-5"><Show when="signed-in"><SelectStoreAction store={store.data}/></Show></div>}</div></div>
      <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><div className="text-[10px] font-bold uppercase tracking-[.18em] text-primary">The catalog</div><h2 className="mt-2 text-2xl font-extrabold tracking-tight">Shop {store.data.name}</h2></div><div className="flex flex-col gap-3 sm:flex-row"><label className="flex items-center gap-2 rounded-xl border border-border bg-card px-3"><Search size={15} className="text-muted-foreground"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a product" className="h-10 w-full bg-transparent text-xs outline-none sm:w-56" data-testid="input-product-search"/></label><label className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs"><span className="text-muted-foreground">Sort</span><select value={sort} onChange={e=>setSort(e.target.value as typeof sort)} className="h-10 bg-transparent font-bold outline-none" data-testid="select-product-sort"><option value="featured">Featured</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="name">Name</option></select></label></div></div>
      {categories.length>0&&<div className="mb-5 flex flex-wrap gap-2"><button onClick={()=>setCategory('')} className={`rounded-full px-4 py-2 text-xs font-bold ${!category?'bg-primary text-white':'border border-border bg-card text-muted-foreground'}`} data-testid="button-product-category-all">All products</button>{categories.map(item=><button key={item} onClick={()=>setCategory(item)} className={`rounded-full px-4 py-2 text-xs font-bold ${category===item?'bg-primary text-white':'border border-border bg-card text-muted-foreground'}`} data-testid={`button-product-category-${item.toLowerCase().replaceAll(' ','-')}`}>{item}</button>)}</div>}
     {products.isLoading?<LoadingGrid/>:products.isError?<ErrorState retry={()=>void products.refetch()}/>:products.data?.length?<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{products.data.map(p=><ProductCard key={p.id} product={p}/>)}</div>:<EmptyState title="Nothing on the shelf yet" text="This shop’s catalog is being refreshed. Check back soon." action="Explore other shops"/>}
@@ -170,16 +408,20 @@ function ProductDetail({product}: {product:Product}) {
 function AuthGate({children}: {children:ReactNode}) { return <><Show when="signed-in">{children}</Show><Show when="signed-out"><div className="mx-auto max-w-xl py-20 text-center"><div className="mx-auto mb-5 grid size-14 place-items-center rounded-2xl bg-secondary text-primary"><ShieldCheck/></div><h1 className="text-3xl font-extrabold tracking-tight">Your TAPOUT, all in one place.</h1><p className="mt-3 text-sm leading-6 text-muted-foreground">Sign in to see your saved shops, active basket, and purchase history.</p><Link href="/sign-in" className="mt-6 inline-flex rounded-full bg-primary px-6 py-3 text-sm font-bold text-white" data-testid="link-gate-sign-in">Sign in to continue</Link></div></Show></>; }
 
 function CartPage() { return <PageFrame><AuthGate><CartContents/></AuthGate></PageFrame>; }
-function CartContents() {
+function ShoppingBagsPage() { return <PageFrame><AuthGate><CartContents bagMode/></AuthGate></PageFrame>; }
+function CartContents({bagMode=false}: {bagMode?:boolean}) {
   const cart=useGetCart();const update=useUpdateCartItem();const remove=useRemoveCartItem();const clear=useClearCart();const checkout=useCheckout();const client=useQueryClient();const [,setLocation]=useLocation();
   const refresh=()=>Promise.all([client.invalidateQueries({queryKey:getGetCartQueryKey()}),client.invalidateQueries({queryKey:getGetShoppingSummaryQueryKey()})]);
   const mutate=(fn:()=>Promise<unknown>)=>void fn().then(()=>refresh());
   const onCheckout=()=>checkout.mutate(undefined,{onSuccess:order=>{void refresh();void client.invalidateQueries({queryKey:getListOrdersQueryKey()});setLocation(`/purchases/${order.id}`);}});
-  if(cart.isLoading) return <><PageTitle eyebrow="Your basket" title="Loading your basket"/><div className="h-64 animate-pulse rounded-3xl bg-muted"/></>;
-  if(cart.isError) return <><PageTitle eyebrow="Your basket" title="Your basket"/><ErrorState retry={()=>void cart.refetch()}/></>;
-  if(!cart.data?.items?.length) return <><PageTitle eyebrow="Your basket" title="Nothing in your basket yet."/><EmptyState title="A good shop is a good start" text="Choose a participating shop and add products to your active basket." action="Discover shops"/></>;
+  if(cart.isLoading) return <><PageTitle eyebrow={bagMode?"Shopping bags":"Your basket"} title={bagMode?"Loading your active bag":"Loading your basket"}/><div className="h-64 animate-pulse rounded-3xl bg-muted"/></>;
+  if(cart.isError) return <><PageTitle eyebrow={bagMode?"Shopping bags":"Your basket"} title={bagMode?"Your active bag":"Your basket"}/><ErrorState retry={()=>void cart.refetch()}/></>;
+  if(!cart.data?.items?.length) {
+    if(bagMode&&cart.data?.storeId) return <><PageTitle eyebrow="Shopping bags" title="Your active store session." body="This bag is reserved for one store. Add products from its catalog to continue."/><div className="flex flex-col gap-5 rounded-[26px] border border-border bg-card p-6 sm:flex-row sm:items-center"><div className="grid size-14 place-items-center rounded-2xl bg-secondary text-primary"><ShoppingBag size={23}/></div><div className="flex-1"><div className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">Selected store</div><h2 className="mt-1 text-lg font-extrabold">{cart.data.storeName}</h2><p className="mt-1 text-sm text-muted-foreground">Your store-specific bag is empty.</p></div><Link href={`/stores/${cart.data.storeId}`} className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white" data-testid="link-resume-shopping-session">Resume shopping<ArrowRight size={15}/></Link></div></>;
+    return <><PageTitle eyebrow={bagMode?"Shopping bags":"Your basket"} title={bagMode?"No active shopping bag yet.":"Nothing in your basket yet."}/><EmptyState title={bagMode?"Choose a store to start a bag":"A good shop is a good start"} text="Choose a participating shop and add products to its store-specific bag." action="Discover shops"/></>;
+  }
   const c=cart.data;
-  return <><PageTitle eyebrow="Your basket" title="Ready when you are." body="This basket belongs to one shop at a time. Checkout submits an order with payment still pending."/><div className="grid gap-7 lg:grid-cols-[1fr_340px]"><section className="overflow-hidden rounded-[26px] border border-border bg-card"><div className="flex items-center justify-between border-b border-border px-5 py-4"><div><div className="text-[10px] font-bold uppercase tracking-[.15em] text-primary">Active shop</div><div className="mt-1 font-extrabold">{c.storeName}</div></div><button onClick={()=>window.confirm('Remove every item from this basket?')&&clear.mutate(undefined,{onSuccess:()=>void refresh()})} className="text-xs font-bold text-muted-foreground hover:text-red-500" data-testid="button-clear-cart">Clear basket</button></div>{c.items.map(({product,quantity,lineTotal})=><div key={product.id} className="flex items-center gap-4 border-b border-border px-4 py-4 last:border-0 sm:px-5" data-testid={`row-cart-item-${product.id}`}><div className="product-image size-[68px] shrink-0 overflow-hidden rounded-2xl"><img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover"/></div><div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{product.name}</div><div className="mt-1 text-xs text-muted-foreground">{money(product.price)} / {product.unit}</div><div className="mt-3 flex items-center gap-2"><button onClick={()=>mutate(()=>update.mutateAsync({productId:product.id,data:{quantity:Math.max(0,quantity-1)}}))} className="grid size-7 place-items-center rounded-full border border-border" aria-label="Decrease quantity" data-testid={`button-decrease-${product.id}`}><Minus size={13}/></button><span className="w-5 text-center text-xs font-bold">{quantity}</span><button onClick={()=>mutate(()=>update.mutateAsync({productId:product.id,data:{quantity:quantity+1}}))} className="grid size-7 place-items-center rounded-full border border-border" aria-label="Increase quantity" data-testid={`button-increase-${product.id}`}><Plus size={13}/></button><button onClick={()=>mutate(()=>remove.mutateAsync({productId:product.id}))} className="ml-2 text-[10px] font-bold text-muted-foreground hover:text-red-500" data-testid={`button-remove-${product.id}`}>Remove</button></div></div><div className="font-bold">{money(lineTotal)}</div></div>)}</section><aside className="h-fit rounded-[26px] border border-border bg-card p-5"><div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">Items</span><span className="font-bold">{c.itemCount}</span></div><div className="mt-3 flex items-center justify-between text-sm"><span className="text-muted-foreground">Subtotal</span><span className="font-bold">{money(c.subtotal)}</span></div><div className="my-5 border-t border-border"/><div className="flex items-end justify-between"><span className="text-sm font-bold">Order total</span><span className="text-2xl font-extrabold">{money(c.subtotal)}</span></div><p className="mt-4 rounded-xl bg-secondary/60 p-3 text-[11px] leading-5 text-secondary-foreground">Payment is pending. This checkout submits your order; it does not process a payment.</p><button onClick={onCheckout} disabled={checkout.isPending} className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-50" data-testid="button-checkout">{checkout.isPending?'Submitting order':'Continue to checkout'}<ArrowRight size={15}/></button>{checkout.isError&&<p className="mt-3 text-xs text-red-500" data-testid="status-checkout-error">We couldn’t submit the order. Please try again.</p>}<div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground"><ShieldCheck size={13}/>Secure order details</div></aside></div></>;
+  return <><PageTitle eyebrow={bagMode?"Shopping bags":"Your basket"} title={bagMode?"Your active store bag.":"Ready when you are."} body="Each bag stays with one store. Checkout submits an order with payment still pending."/><div className="grid gap-7 lg:grid-cols-[1fr_340px]"><section className="overflow-hidden rounded-[26px] border border-border bg-card"><div className="flex items-center justify-between border-b border-border px-5 py-4"><div><div className="text-[10px] font-bold uppercase tracking-[.15em] text-primary">Active store bag</div><div className="mt-1 font-extrabold">{c.storeName}</div></div><button onClick={()=>window.confirm('Remove every item from this bag?')&&clear.mutate(undefined,{onSuccess:()=>void refresh()})} className="text-xs font-bold text-muted-foreground hover:text-red-500" data-testid="button-clear-cart">Clear bag</button></div>{c.items.map(({product,quantity,lineTotal})=><div key={product.id} className="flex items-center gap-4 border-b border-border px-4 py-4 last:border-0 sm:px-5" data-testid={`row-cart-item-${product.id}`}><div className="product-image size-[68px] shrink-0 overflow-hidden rounded-2xl"><img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover"/></div><div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{product.name}</div><div className="mt-1 text-xs text-muted-foreground">{money(product.price)} / {product.unit}</div><div className="mt-3 flex items-center gap-2"><button onClick={()=>mutate(()=>update.mutateAsync({productId:product.id,data:{quantity:Math.max(0,quantity-1)}}))} className="grid size-7 place-items-center rounded-full border border-border" aria-label="Decrease quantity" data-testid={`button-decrease-${product.id}`}><Minus size={13}/></button><span className="w-5 text-center text-xs font-bold">{quantity}</span><button onClick={()=>mutate(()=>update.mutateAsync({productId:product.id,data:{quantity:quantity+1}}))} className="grid size-7 place-items-center rounded-full border border-border" aria-label="Increase quantity" data-testid={`button-increase-${product.id}`}><Plus size={13}/></button><button onClick={()=>mutate(()=>remove.mutateAsync({productId:product.id}))} className="ml-2 text-[10px] font-bold text-muted-foreground hover:text-red-500" data-testid={`button-remove-${product.id}`}>Remove</button></div></div><div className="font-bold">{money(lineTotal)}</div></div>)}</section><aside className="h-fit rounded-[26px] border border-border bg-card p-5"><div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">Items</span><span className="font-bold">{c.itemCount}</span></div><div className="mt-3 flex items-center justify-between text-sm"><span className="text-muted-foreground">Subtotal</span><span className="font-bold">{money(c.subtotal)}</span></div><div className="my-5 border-t border-border"/><div className="flex items-end justify-between"><span className="text-sm font-bold">Order total</span><span className="text-2xl font-extrabold">{money(c.subtotal)}</span></div><p className="mt-4 rounded-xl bg-secondary/60 p-3 text-[11px] leading-5 text-secondary-foreground">Payment is pending. This checkout submits your order; it does not process a payment.</p><button onClick={onCheckout} disabled={checkout.isPending} className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-50" data-testid="button-checkout">{checkout.isPending?'Submitting order':'Continue to checkout'}<ArrowRight size={15}/></button>{checkout.isError&&<p className="mt-3 text-xs text-red-500" data-testid="status-checkout-error">We couldn’t submit the order. Please try again.</p>}<div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground"><ShieldCheck size={13}/>Secure order details</div></aside></div></>;
 }
 
 function FavoritesPage() {return <PageFrame><AuthGate><FavoritesContents/></AuthGate></PageFrame>}
@@ -197,14 +439,92 @@ function PurchasesContents() {
   </>;
 }
 function PurchaseDetailPage() {
-  const {orderId=''}=useParams();const order=useGetOrder(orderId,{query:{queryKey:getGetOrderQueryKey(orderId),enabled:!!orderId}});
-  return <PageFrame><AuthGate>{order.isLoading?<div className="h-72 animate-pulse rounded-3xl bg-muted"/>:order.isError||!order.data?<ErrorState retry={()=>void order.refetch()}/>:<><Link href="/purchases" className="mb-7 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground" data-testid="link-orders-back"><ArrowLeft size={14}/>Purchase history</Link><PageTitle eyebrow="Digital invoice" title={`Order ${order.data.orderNumber}`} body={`${order.data.store.name} · ${new Date(order.data.createdAt).toLocaleString()}`}/><div className="max-w-3xl rounded-[26px] border border-border bg-card p-5 md:p-7">{order.data.items.map((item,i)=><div key={i} className="flex items-center justify-between border-b border-border py-4 first:pt-0"><div className="flex items-center gap-3"><img src={item.imageUrl} alt="" className="size-14 rounded-xl object-cover"/><div><div className="text-sm font-bold">{item.name}</div><div className="mt-1 text-xs text-muted-foreground">{item.quantity} × {money(item.price)} / {item.unit}</div></div></div><span className="font-bold">{money(item.lineTotal)}</span></div>)}<div className="mt-5 flex justify-between text-sm"><span className="text-muted-foreground">Subtotal</span><span>{money(order.data.subtotal)}</span></div><div className="mt-3 flex justify-between text-lg font-extrabold"><span>Total</span><span>{money(order.data.total)}</span></div><div className="mt-5 flex items-center gap-2 rounded-xl bg-secondary/70 p-3 text-xs font-semibold text-secondary-foreground"><Clock3 size={15}/>Payment status: {order.data.paymentStatus==='paid'?'Paid':'Pending payment'}</div></div></>}</AuthGate></PageFrame>;
+  const {orderId=''}=useParams();
+  const order=useGetOrder(orderId,{query:{queryKey:getGetOrderQueryKey(orderId),enabled:!!orderId}});
+  return <PageFrame><AuthGate>{order.isLoading?<div className="h-72 animate-pulse rounded-3xl bg-muted"/>:order.isError||!order.data?<ErrorState retry={()=>void order.refetch()}/>:<>
+    <Link href="/purchases" className="mb-7 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground" data-testid="link-orders-back"><ArrowLeft size={14}/>Purchase history</Link>
+    <PageTitle eyebrow="Digital invoice" title={`Order ${order.data.orderNumber}`} body={`${order.data.store.name} · ${new Date(order.data.createdAt).toLocaleString()}`}/>
+    <div className="max-w-3xl rounded-[26px] border border-border bg-card p-5 md:p-7">
+      {order.data.items.map((item,i)=><div key={i} className="flex items-center justify-between border-b border-border py-4 first:pt-0"><div className="flex items-center gap-3"><img src={item.imageUrl} alt="" className="size-14 rounded-xl object-cover"/><div><div className="text-sm font-bold">{item.name}</div><div className="mt-1 text-xs text-muted-foreground">{item.quantity} × {money(item.price)} / {item.unit}</div></div></div><span className="font-bold">{money(item.lineTotal)}</span></div>)}
+      <div className="mt-5 flex justify-between text-sm"><span className="text-muted-foreground">Subtotal</span><span>{money(order.data.subtotal)}</span></div>
+      <div className="mt-3 flex justify-between text-lg font-extrabold"><span>Total</span><span>{money(order.data.total)}</span></div>
+      <div className="mt-5 flex items-center gap-2 rounded-xl bg-secondary/70 p-3 text-xs font-semibold text-secondary-foreground"><Clock3 size={15}/>Payment status: {order.data.paymentStatus==='paid'?'Paid':'Pending payment'}</div>
+      <Link href={`/verification/${order.data.id}`} className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white" data-testid="link-exit-verification"><ShieldCheck size={15}/>Check exit status<ArrowRight size={15}/></Link>
+    </div>
+  </>}</AuthGate></PageFrame>;
 }
+
+function ExitVerificationPage() {
+  const {orderId=''}=useParams();
+  const order=useGetOrder(orderId,{query:{queryKey:getGetOrderQueryKey(orderId),enabled:!!orderId}});
+  const isReady=order.data?.paymentStatus==='paid'&&order.data?.status==='completed';
+  return <PageFrame><AuthGate>
+    {order.isLoading?<div className="h-72 animate-pulse rounded-3xl bg-muted"/>:order.isError||!order.data?<ErrorState retry={()=>void order.refetch()}/>:<>
+      <PageTitle eyebrow="Smart exit verification" title={isReady?"Order status is complete.":"Order is not ready for exit."} body={`Order ${order.data.orderNumber} · ${order.data.store.name}`}/>
+      <div className="max-w-2xl rounded-[26px] border border-border bg-card p-6">
+        <div className={`flex items-start gap-4 rounded-2xl p-5 ${isReady?'bg-emerald-50 text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-100':'bg-amber-50 text-amber-950 dark:bg-amber-950/50 dark:text-amber-100'}`}>
+          {isReady?<CheckCircle2 className="mt-0.5 shrink-0" size={22}/>:<Clock3 className="mt-0.5 shrink-0" size={22}/>}
+          <div><h2 className="font-extrabold">{isReady?"Payment and order are complete":"Payment or order completion is still pending"}</h2><p className="mt-1 text-sm leading-6">{isReady?"The order record is complete.":"Complete payment and wait for the order to be marked complete before relying on this status."}</p></div>
+        </div>
+        <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
+          <div><dt className="text-xs font-semibold text-muted-foreground">Payment status</dt><dd className="mt-1 font-bold">{order.data.paymentStatus==='paid'?'Paid':'Pending payment'}</dd></div>
+          <div><dt className="text-xs font-semibold text-muted-foreground">Order status</dt><dd className="mt-1 font-bold capitalize">{order.data.status}</dd></div>
+        </dl>
+        <p className="mt-5 rounded-xl border border-border bg-secondary/40 p-4 text-xs leading-5 text-muted-foreground" data-testid="notice-exit-verification-limit">
+          This is a demo status check based on the TAPOUT order record. No store POS, payment gateway, exit sensor, or physical security verification is connected.
+        </p>
+        <Link href={`/purchases/${order.data.id}`} className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-primary" data-testid="link-verification-receipt"><ReceiptText size={16}/>Return to digital receipt<ArrowRight size={15}/></Link>
+      </div>
+    </>}
+  </AuthGate></PageFrame>;
+}
+
 function ProfilePage() { return <PageFrame><AuthGate><ProfileContents/></AuthGate></PageFrame>; }
 function ProfileContents() {
-  const {user,isLoaded}=useUser();const {signOut}=useClerk();const [,setLocation]=useLocation();
+  const {user,isLoaded}=useUser();const {signOut}=useClerk();
+  const summary=useGetShoppingSummary();
+  const cart=useGetCart();
+  const orders=useListOrders();
   if(!isLoaded)return <div className="h-64 animate-pulse rounded-3xl bg-muted"/>;
-  return <><PageTitle eyebrow="Account" title="Your TAPOUT profile." body="A clear view of your account and shopping activity."/><div className="max-w-2xl rounded-[26px] border border-border bg-card p-6"><div className="flex items-center gap-4 border-b border-border pb-6"><div className="grid size-16 place-items-center rounded-full bg-primary text-xl font-extrabold text-white">{user?.firstName?.[0]??'T'}{user?.lastName?.[0]??''}</div><div><h2 className="font-extrabold">{user?.fullName??'TAPOUT shopper'}</h2><p className="mt-1 text-sm text-muted-foreground">{user?.primaryEmailAddress?.emailAddress}</p></div></div><div className="grid gap-3 py-5 sm:grid-cols-2"><Link href="/purchases" className="flex items-center gap-3 rounded-2xl border border-border p-4 hover:border-primary/50" data-testid="link-profile-purchases"><ReceiptText className="text-primary" size={18}/><span className="text-sm font-bold">Purchase history</span><ArrowRight className="ml-auto text-muted-foreground" size={15}/></Link><Link href="/favorites" className="flex items-center gap-3 rounded-2xl border border-border p-4 hover:border-primary/50" data-testid="link-profile-favorites"><Heart className="text-primary" size={18}/><span className="text-sm font-bold">Saved items</span><ArrowRight className="ml-auto text-muted-foreground" size={15}/></Link></div><button onClick={()=>signOut({redirectUrl:basePath||'/'})} className="mt-2 inline-flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-xs font-bold text-muted-foreground hover:text-foreground" data-testid="button-sign-out"><LogOut size={14}/>Sign out</button></div></>;
+  const recentOrder=orders.data?.[0];
+  return <><PageTitle eyebrow="My account" title="Your TAPOUT profile." body="Personal information, account settings, and a summary of your shopping activity."/>
+    <div className="grid gap-6 lg:grid-cols-[1.1fr_.9fr]">
+      <section className="rounded-[26px] border border-border bg-card p-6">
+        <div className="flex items-center gap-4 border-b border-border pb-6">
+          <div className="grid size-16 place-items-center rounded-full bg-primary text-xl font-extrabold text-white">{user?.firstName?.[0]??'T'}{user?.lastName?.[0]??''}</div>
+          <div><h2 className="font-extrabold">{user?.fullName??'TAPOUT shopper'}</h2><p className="mt-1 text-sm text-muted-foreground">{user?.primaryEmailAddress?.emailAddress}</p></div>
+        </div>
+        <h3 className="mt-5 text-[10px] font-bold uppercase tracking-[.16em] text-muted-foreground">Personal information</h3>
+        <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl bg-secondary/50 p-3"><dt className="text-[10px] font-semibold text-muted-foreground">First name</dt><dd className="mt-1 text-sm font-bold">{user?.firstName||'Not provided'}</dd></div>
+          <div className="rounded-xl bg-secondary/50 p-3"><dt className="text-[10px] font-semibold text-muted-foreground">Last name</dt><dd className="mt-1 text-sm font-bold">{user?.lastName||'Not provided'}</dd></div>
+          <div className="rounded-xl bg-secondary/50 p-3 sm:col-span-2"><dt className="text-[10px] font-semibold text-muted-foreground">Email address</dt><dd className="mt-1 break-all text-sm font-bold">{user?.primaryEmailAddress?.emailAddress||'Not provided'}</dd></div>
+        </dl>
+      </section>
+      <section className="rounded-[26px] border border-border bg-card p-6">
+        <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em] text-primary"><Activity size={14}/>Shopping activity</div>
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <div className="rounded-xl bg-secondary/50 p-3"><div className="text-xl font-extrabold">{orders.data?.length??0}</div><div className="mt-1 text-[10px] text-muted-foreground">Orders</div></div>
+          <div className="rounded-xl bg-secondary/50 p-3"><div className="text-xl font-extrabold">{summary.data?.favoriteCount??0}</div><div className="mt-1 text-[10px] text-muted-foreground">Saved</div></div>
+          <div className="rounded-xl bg-secondary/50 p-3"><div className="text-xl font-extrabold">{cart.data?.itemCount??0}</div><div className="mt-1 text-[10px] text-muted-foreground">Bag items</div></div>
+        </div>
+        {recentOrder&&<Link href={`/purchases/${recentOrder.id}`} className="mt-4 flex items-center gap-3 rounded-xl border border-border p-3 hover:border-primary/40" data-testid="link-profile-recent-order"><ReceiptText className="shrink-0 text-primary" size={17}/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">Latest: {recentOrder.store.name}</span><span className="mt-1 block text-[10px] text-muted-foreground">Order {recentOrder.orderNumber} · {new Date(recentOrder.createdAt).toLocaleDateString()}</span></span><ArrowRight size={14}/></Link>}
+      </section>
+    </div>
+    <section className="mt-6 rounded-[26px] border border-border bg-card p-6">
+      <h3 className="text-lg font-extrabold">Account settings</h3>
+      <p className="mt-1 text-sm text-muted-foreground">Choose your appearance and manage your TAPOUT account.</p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="flex items-center justify-between rounded-2xl border border-border p-4"><div><div className="text-sm font-bold">Appearance</div><div className="mt-1 text-xs text-muted-foreground">Switch between light and dark mode</div></div><ThemeToggle/></div>
+        <button onClick={()=>void signOut({redirectUrl:basePath||'/'})} className="flex items-center gap-3 rounded-2xl border border-border p-4 text-left hover:border-primary/50" data-testid="button-sign-out"><LogOut className="text-primary" size={18}/><span className="text-sm font-bold">Sign out</span><ArrowRight className="ml-auto text-muted-foreground" size={15}/></button>
+      </div>
+    </section>
+    <div className="mt-6 grid gap-3 sm:grid-cols-3">
+      <Link href="/purchases" className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 hover:border-primary/50" data-testid="link-profile-purchases"><ReceiptText className="text-primary" size={18}/><span className="text-sm font-bold">Purchase history</span><ArrowRight className="ml-auto text-muted-foreground" size={15}/></Link>
+      <Link href="/favorites" className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 hover:border-primary/50" data-testid="link-profile-favorites"><Heart className="text-primary" size={18}/><span className="text-sm font-bold">Saved items</span><ArrowRight className="ml-auto text-muted-foreground" size={15}/></Link>
+      <Link href="/bags" className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 hover:border-primary/50" data-testid="link-profile-bags"><ShoppingBag className="text-primary" size={18}/><span className="text-sm font-bold">Shopping bags</span><ArrowRight className="ml-auto text-muted-foreground" size={15}/></Link>
+    </div>
+  </>;
 }
 
 function SignInPage() {return <AuthPage><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`}/></AuthPage>}
@@ -232,7 +552,8 @@ function ClerkRoutes() {
   return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={{theme:shadcn,cssLayerName:'clerk',options:{logoPlacement:'inside',logoLinkUrl:basePath||'/',logoImageUrl:`${window.location.origin}${basePath}/logo.svg`},variables:{colorPrimary:'#2563EB',colorForeground:'#102b4a',colorMutedForeground:'#63758a',colorDanger:'#dc2626',colorBackground:'#ffffff',colorInput:'#f5f8fc',colorInputForeground:'#102b4a',colorNeutral:'#102b4a',fontFamily:'Manrope, sans-serif',borderRadius:'1rem'},elements:{rootBox:'w-full flex justify-center',cardBox:'bg-white rounded-3xl w-[440px] max-w-full overflow-hidden shadow-xl',card:'!shadow-none !border-0 !bg-transparent !rounded-none',footer:'!shadow-none !border-0 !bg-transparent !rounded-none',headerTitle:'text-[#102b4a] font-extrabold tracking-tight',headerSubtitle:'text-[#63758a]',socialButtonsBlockButtonText:'text-[#102b4a] font-semibold',formFieldLabel:'text-[#102b4a] font-semibold',footerActionLink:'text-[#2563EB] font-bold',footerActionText:'text-[#63758a]',dividerText:'text-[#63758a]',identityPreviewEditButton:'text-[#2563EB]',formFieldSuccessText:'text-emerald-700',alertText:'text-red-700',logoBox:'mb-2',logoImage:'rounded-xl',socialButtonsBlockButton:'border-[#dbe4ee] hover:bg-[#f2f7fd]',formButtonPrimary:'bg-[#2563EB] hover:bg-[#1d4ed8] font-bold',formFieldInput:'bg-[#f5f8fc] border-[#dbe4ee] text-[#102b4a]',footerAction:'bg-transparent',dividerLine:'bg-[#dbe4ee]',alert:'bg-red-50 border-red-200',otpCodeFieldInput:'border-[#dbe4ee] text-[#102b4a]',formFieldRow:'mb-4',main:'gap-5'}}} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={{signIn:{start:{title:'Welcome back',subtitle:'Sign in to get back to your shops'}},signUp:{start:{title:'Make room for better shopping',subtitle:'Create your TAPOUT account'}}}} routerPush={to=>setLocation(stripBase(to))} routerReplace={to=>setLocation(stripBase(to),{replace:true})}>
     <QueryClientProvider client={queryClient}><ClerkQueryCacheInvalidator/><Switch>
       <Route path="/" component={LandingRoute}/><Route path="/stores" component={StoresPage}/><Route path="/stores/:storeId" component={StorePage}/><Route path="/products/:productId" component={ProductPage}/>
-      <Route path="/cart" component={CartPage}/><Route path="/purchases/:orderId" component={PurchaseDetailPage}/><Route path="/purchases" component={PurchasesPage}/><Route path="/favorites" component={FavoritesPage}/><Route path="/profile" component={ProfilePage}/>
+      <Route path="/scan" component={QRScannerPage}/><Route path="/bags" component={ShoppingBagsPage}/><Route path="/cart" component={CartPage}/>
+      <Route path="/verification/:orderId" component={ExitVerificationPage}/><Route path="/purchases/:orderId" component={PurchaseDetailPage}/><Route path="/purchases" component={PurchasesPage}/><Route path="/favorites" component={FavoritesPage}/><Route path="/profile" component={ProfilePage}/>
       <Route path="/sign-in/*?" component={SignInPage}/><Route path="/sign-up/*?" component={SignUpPage}/><Route component={NotFound}/>
     </Switch></QueryClientProvider>
   </ClerkProvider>;

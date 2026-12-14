@@ -39,12 +39,15 @@ A cashierless shopping platform where customers discover stores, browse products
 
 - Public store discovery, search, and category filters
 - Store-specific catalogs, product details, and favorites
-- Authenticated carts, in-app order submission, purchase history, and digital invoices
+- QR store check-in with manual store selection as an alternative
+- Authenticated store-specific shopping bags, in-app order submission, purchase history, and digital invoices
+- Customer account details, shopping activity, and order/payment status checks
 - Light/dark theme, responsive navigation, and a store partner inquiry link
 
 ## User preferences
 
 - Do not claim that card, wallet, or other online payments are active; checkout must stay clearly pending payment until a gateway is added.
+- Exit verification only checks TAPOUT order/payment status; do not claim that physical store exit or POS/security checks are active.
 
 ## Gotchas
 
