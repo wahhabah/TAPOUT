@@ -648,6 +648,22 @@ const arabic: Record<string, string> = {
   "Women's Streetline Chunky Sneaker": "حذاء رياضي نسائي عصري بتصميم سميك",
   "Women's Off-White Leather High-Top": "حذاء جلدي نسائي برقبة عالية بلون أوف وايت",
   "Women's Everyday Court Low": "حذاء ملعب نسائي يومي منخفض",
+  "Home": "الرئيسية",
+  "Continue as a guest": "المتابعة كضيف",
+  "Guest mode": "وضع الضيف",
+  "Shopping as a guest.": "التسوّق كضيف.",
+  "No account required. Your basket, saved items, and receipts stay right here on this device.": "لا حاجة لحساب. تبقى سلتك ومحفوظاتك وإيصالاتك هنا على هذا الجهاز.",
+  "Guest shopper": "متسوّق ضيف",
+  "Sign in any time if you want to sync across devices.": "يمكنك تسجيل الدخول في أي وقت لمزامنة بياناتك بين أجهزتك.",
+  "Shopping as a guest — add items from any store without signing in.": "التسوّق كضيف — أضف منتجات من أي متجر دون تسجيل الدخول.",
+  "Shopping as a guest. Each bag stays with one store and saves your receipt on this device.": "التسوّق كضيف. تبقى كل حقيبة لمتجر واحد ويُحفظ إيصالك على هذا الجهاز.",
+  "Payment is pending. This checkout submits your guest order; it does not process a payment.": "الدفع معلّق. يُرسل هذا الإجراء طلبك كضيف ولا يقوم بمعالجة الدفع.",
+  "Guest checkout active": "إتمام الطلب كضيف متاح",
+  "Shops and products saved on this device as a guest.": "المتاجر والمنتجات المحفوظة على هذا الجهاز كضيف.",
+  "Tap the heart on any shop or product and it’ll be waiting here.": "اضغط على رمز القلب في أي متجر أو منتج وستجده هنا.",
+  "Guest orders and digital receipts saved on this device.": "طلبات الضيف والإيصالات الرقمية المحفوظة على هذا الجهاز.",
+  "When you check out at a participating shop as a guest, your order and digital invoice will show up here.": "عند إتمام الطلب في أي متجر مشارك كضيف، سيظهر طلبك وإيصالك الرقمي هنا.",
+  "Sign in to sync your saved shops, active basket, and purchase history across devices, or keep shopping as a guest.": "سجّل الدخول لمزامنة متاجرك المحفوظة وسلتك وطلباتك بين أجهزتك، أو تابع التسوّق كضيف.",
 };
 
 type Values = Record<string, string | number>;

@@ -9,7 +9,7 @@ import {
   PackageCheck, Plus, Search, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Sun, X,
   LogOut, ReceiptText, UserRound, QrCode, Activity, CheckCircle2,
 } from 'lucide-react';
-import { Link, Redirect, Route, Router as WouterRouter, Switch, useLocation, useParams } from 'wouter';
+import { Link, Route, Router as WouterRouter, Switch, useLocation, useParams } from 'wouter';
 import {
   useAddCartItem, useCheckout, useClearCart, useCreateExitVerification, useGetCart, useGetOrder, useGetProduct,
   useGetLatestExitVerification, useGetShoppingSummary, useGetStore, useListFavorites, useListOrders, useListProducts, useListShoppingSessions,
@@ -19,6 +19,7 @@ import {
 } from '@workspace/api-client-react';
 import type { Product, Store } from '@workspace/api-client-react';
 import { LanguageProvider, useLanguage } from '@/lib/i18n';
+import { GuestStoreProvider, useGuestStore } from '@/lib/guest-store';
 import { BusinessAdminPage, BusinessDashboardPage } from '@/components/business-dashboard';
 import NotFound from '@/pages/not-found';
 import './index.css';
@@ -73,13 +74,19 @@ function ProtectedCartBadge() {
   return <span className="absolute -right-1 -top-1 grid min-w-[17px] h-[17px] place-items-center rounded-full bg-cyan-400 px-1 text-[9px] font-bold text-slate-950" data-testid="text-cart-count">{summary.data?.cartCount ?? 0}</span>;
 }
 
+function GuestCartBadge() {
+  const { cart } = useGuestStore();
+  if (cart.itemCount === 0) return null;
+  return <span className="absolute -right-1 -top-1 grid min-w-[17px] h-[17px] place-items-center rounded-full bg-cyan-400 px-1 text-[9px] font-bold text-slate-950" data-testid="text-guest-cart-count">{cart.itemCount}</span>;
+}
+
 function Header() {
   const {t}=useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const [location] = useLocation();
   useEffect(()=>setMenuOpen(false),[location]);
   const navItems = [
-    ['Explore', '/'], ['Stores', '/stores'], ['Scan', '/scan'], ['Bags', '/bags'],
+    ['Home', '/'], ['Stores', '/stores'], ['Scan', '/scan'], ['Bags', '/bags'],
     ['Cart', '/cart'], ['Purchases', '/purchases'], ['Saved', '/favorites'],
     ['Profile', '/profile'], ['Business', '/business'], ['Business admin', '/business/admin'],
   ];
@@ -99,7 +106,7 @@ function Header() {
         <div className="flex items-center gap-1.5 sm:gap-2.5">
           <LanguageToggle/>
           <ThemeToggle/>
-          <Show when="signed-out"><Link href="/sign-in" className="hidden rounded-full px-4 py-2 text-[13px] font-bold text-foreground hover:bg-muted sm:inline-flex" data-testid="link-sign-in">{t('Sign in')}</Link><Link href="/sign-up" aria-label={t('Get started')} className="rounded-full bg-primary px-3 py-2.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-blue-700 sm:px-4" data-testid="link-create-account"><span className="hidden sm:inline">{t('Get started')}</span><span className="sm:hidden">{t('Join')}</span></Link></Show>
+          <Show when="signed-out"><Link href="/cart" className={`relative grid size-10 place-items-center rounded-full transition ${isActive('/cart')?'bg-primary text-white':'border border-border bg-card text-foreground hover:border-primary/40 hover:text-primary'}`} aria-label={t('Open cart')} data-testid="link-guest-cart-header"><ShoppingBag size={17}/><GuestCartBadge/></Link><Link href="/sign-in" className="hidden rounded-full px-4 py-2 text-[13px] font-bold text-foreground hover:bg-muted sm:inline-flex" data-testid="link-sign-in">{t('Sign in')}</Link><Link href="/sign-up" aria-label={t('Get started')} className="rounded-full bg-primary px-3 py-2.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-blue-700 sm:px-4" data-testid="link-create-account"><span className="hidden sm:inline">{t('Get started')}</span><span className="sm:hidden">{t('Join')}</span></Link></Show>
           <Show when="signed-in"><Link href="/cart" className={`relative grid size-10 place-items-center rounded-full transition ${isActive('/cart')?'bg-primary text-white':'border border-border bg-card text-foreground hover:border-primary/40 hover:text-primary'}`} aria-label={t('Open cart')} data-testid="link-cart-header"><ShoppingBag size={17}/><ProtectedCartBadge/></Link><Link href="/profile" className={`ml-1 grid size-9 place-items-center rounded-full border border-border bg-card ${isActive('/profile')?'text-primary':'text-muted-foreground'}`} aria-label={t('Profile')} data-testid="link-profile-header"><UserRound size={17}/></Link></Show>
           <button onClick={()=>setMenuOpen(!menuOpen)} aria-expanded={menuOpen} className="grid size-10 place-items-center rounded-full border border-border lg:hidden" aria-label={t(menuOpen?"Close navigation":"Open navigation")} data-testid="button-mobile-menu">{menuOpen?<X size={18}/>:<Menu size={18}/>}</button>
         </div>
@@ -113,7 +120,7 @@ function Header() {
       </nav>}
     </header>
     <div className="mobile-bottom-dock border-t border-border bg-background/95 px-4 pb-[env(safe-area-inset-bottom)] pt-2 backdrop-blur-lg">
-       <nav className="mx-auto flex max-w-xl items-center justify-around" aria-label={t('Quick navigation')}>{[['Stores','/stores','shops'],['Scan','/scan','scan'],['Cart','/cart','cart'],['Saved','/favorites','heart'],['Profile','/profile','profile']].map(([n,p,icon])=><Link key={p} href={p} aria-current={isActive(p)?'page':undefined} className={`mobile-dock-link flex min-w-14 flex-col items-center gap-1 py-1 text-[10px] font-bold ${isActive(p)?'text-primary':'text-muted-foreground'}`} data-testid={`link-bottom-${n.toLowerCase()}`}><span className="relative">{icon==='cart'?<><ShoppingCart size={19}/><Show when="signed-in"><ProtectedCartBadge/></Show></>:icon==='heart'?<Heart size={19}/>:icon==='profile'?<UserRound size={19}/>:icon==='scan'?<QrCode size={19}/>:<ShoppingBag size={19}/>}</span>{t(n)}</Link>)}</nav>
+       <nav className="mx-auto flex max-w-xl items-center justify-around" aria-label={t('Quick navigation')}>{[['Home','/','home'],['Stores','/stores','shops'],['Scan','/scan','scan'],['Cart','/cart','cart'],['Profile','/profile','profile']].map(([n,p,icon])=><Link key={p} href={p} aria-current={isActive(p)?'page':undefined} className={`mobile-dock-link flex min-w-14 flex-col items-center gap-1 py-1 text-[10px] font-bold ${isActive(p)?'text-primary':'text-muted-foreground'}`} data-testid={`link-bottom-${n.toLowerCase()}`}><span className="relative">{icon==='cart'?<><ShoppingCart size={19}/><Show when="signed-in"><ProtectedCartBadge/></Show><Show when="signed-out"><GuestCartBadge/></Show></>:icon==='home'?<Sparkles size={19}/>:icon==='profile'?<UserRound size={19}/>:icon==='scan'?<QrCode size={19}/>:<ShoppingBag size={19}/>}</span>{t(n)}</Link>)}</nav>
     </div>
   </>;
 }
@@ -128,30 +135,48 @@ function EmptyState({ title, text, action, href='/stores' }: {title:string;text:
 function StoreCard({ store, featured=false }: {store:Store;featured?:boolean}) {
   const {t}=useLanguage();
   const toggle=useToggleFavorite();const client=useQueryClient();
+  const guest=useGuestStore();
+  const isGuestSaved=guest.favoriteStoreIds.includes(store.id);
   const onSave=(event:ReactMouseEvent)=>{event.preventDefault();event.stopPropagation();toggle.mutate({data:{targetType:'store',targetId:store.id}},{onSuccess:()=>{client.invalidateQueries({queryKey:getListFavoritesQueryKey()});client.invalidateQueries({queryKey:getGetShoppingSummaryQueryKey()});}});};
+  const onGuestSave=(event:ReactMouseEvent)=>{event.preventDefault();event.stopPropagation();guest.toggleFavoriteStore(store.id);};
   return <article className={`group relative flex min-h-[245px] flex-col justify-between overflow-hidden rounded-[26px] border border-border bg-card p-5 card-lift ${featured?'md:min-h-[300px]':''}`} data-testid={`card-store-${store.id}`}>
     <div className="absolute inset-0 opacity-[.28] transition group-hover:opacity-[.38]" style={{backgroundImage:`linear-gradient(135deg, transparent 20%, #22d3ee 100%), url("${store.imageUrl}")`,backgroundSize:'cover',backgroundPosition:'center'}}/>
     <div className="absolute inset-0 bg-gradient-to-t from-background via-background/55 to-background/10"/>
      <Link href={`/stores/${store.id}`} className="absolute inset-0 z-10 rounded-[inherit]" aria-label={t("Browse {store}",{store:t(store.name)})} data-testid={`link-store-${store.id}`}/>
-    <div className="pointer-events-none relative z-20 flex items-start justify-between"><span className="grid size-12 place-items-center rounded-2xl border border-white/50 bg-white/80 text-sm font-extrabold text-primary shadow-sm dark:border-white/10 dark:bg-slate-900/70">{store.logoText||store.name.slice(0,2).toUpperCase()}</span><div className="flex items-center gap-2"><span className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${store.status==='supported'?'bg-cyan-100 text-cyan-900 dark:bg-cyan-950 dark:text-cyan-200':'bg-muted text-muted-foreground'}`}>{t(store.status==='supported'?'TAPOUT READY':'COMING SOON')}</span><Show when="signed-in"><button onClick={onSave} className="pointer-events-auto grid size-9 place-items-center rounded-full border border-border bg-background/90 text-muted-foreground hover:text-primary" aria-label={t("Save shop")} data-testid={`button-favorite-store-${store.id}`}><Heart size={15}/></button></Show></div></div>
+    <div className="pointer-events-none relative z-20 flex items-start justify-between"><span className="grid size-12 place-items-center rounded-2xl border border-white/50 bg-white/80 text-sm font-extrabold text-primary shadow-sm dark:border-white/10 dark:bg-slate-900/70">{store.logoText||store.name.slice(0,2).toUpperCase()}</span><div className="flex items-center gap-2"><span className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${store.status==='supported'?'bg-cyan-100 text-cyan-900 dark:bg-cyan-950 dark:text-cyan-200':'bg-muted text-muted-foreground'}`}>{t(store.status==='supported'?'TAPOUT READY':'COMING SOON')}</span><Show when="signed-in"><button onClick={onSave} className="pointer-events-auto grid size-9 place-items-center rounded-full border border-border bg-background/90 text-muted-foreground hover:text-primary" aria-label={t("Save shop")} data-testid={`button-favorite-store-${store.id}`}><Heart size={15}/></button></Show><Show when="signed-out"><button onClick={onGuestSave} className={`pointer-events-auto grid size-9 place-items-center rounded-full border border-border bg-background/90 transition hover:text-primary ${isGuestSaved?'text-primary':'text-muted-foreground'}`} aria-label={t("Save shop")} data-testid={`button-favorite-store-${store.id}`}><Heart size={15} className={isGuestSaved?'fill-current':''}/></button></Show></div></div>
     <div className="relative z-20 pointer-events-none"><div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.15em] text-primary">{t(store.category)}<span className="h-1 w-1 rounded-full bg-cyan-400"/>{store.rating?`★ ${store.rating}`:t('Neighborhood pick')}</div><h3 className="text-xl font-extrabold tracking-tight">{t(store.name)}</h3><p className="mt-2 line-clamp-2 max-w-sm text-xs leading-5 text-muted-foreground">{t(store.description)}</p><div className="mt-4 flex items-center justify-between border-t border-border/70 pt-3 text-[11px] text-muted-foreground"><span className="flex items-center gap-1"><MapPin size={12}/>{t(store.location)}</span><span>{t('{count} products',{count:store.productCount??0})} <ArrowRight className="ml-1 inline transition group-hover:translate-x-1" size={13}/></span></div></div>
   </article>;
 }
 
-function ProductCard({ product }: {product:Product}) {
+function ProductCard({ product, storeName }: {product:Product; storeName?:string}) {
   const {t,formatMoney}=useLanguage();
   const toggle = useToggleFavorite();
   const client = useQueryClient();
+  const guest = useGuestStore();
+  const isGuestSaved = guest.favoriteProductIds.includes(product.id);
   const updateFavorite = () => toggle.mutate({data:{targetType:'product',targetId:product.id}},{onSuccess:()=>{client.invalidateQueries({queryKey:getListFavoritesQueryKey()});client.invalidateQueries({queryKey:getGetShoppingSummaryQueryKey()});}});
   return <article className="group overflow-hidden rounded-[24px] border border-border bg-card card-lift" data-testid={`card-product-${product.id}`}>
      <Link href={`/products/${product.id}`} className="product-image relative flex h-60 items-center justify-center overflow-hidden" data-testid={`link-product-${product.id}`}><img src={product.imageUrl} alt={t(product.name)} className="h-full w-full object-cover object-[50%_22%] transition duration-500 group-hover:scale-[1.04]" onError={e=>{(e.currentTarget as HTMLImageElement).style.display='none'}}/><span className="absolute left-3 top-3 rounded-full bg-background/90 px-3 py-1 text-[10px] font-bold text-muted-foreground">{t(product.category)}</span>{product.featured&&<span className="absolute right-3 top-3 rounded-full bg-cyan-300 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wide text-slate-950">{t("Staff pick")}</span>}</Link>
-     <div className="p-4"><div className="flex items-start justify-between gap-2"><Link href={`/products/${product.id}`} className="font-bold leading-5 tracking-tight hover:text-primary" data-testid={`text-product-name-${product.id}`}>{t(product.name)}</Link><Show when="signed-in"><button onClick={updateFavorite} disabled={toggle.isPending} className="grid size-8 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition hover:border-primary hover:text-primary" aria-label={t("Save product")} data-testid={`button-favorite-product-${product.id}`}><Heart size={15}/></button></Show><Show when="signed-out"><Link href="/sign-in" className="grid size-8 shrink-0 place-items-center rounded-full border border-border text-muted-foreground" aria-label={t("Sign in to save product")} data-testid={`link-favorite-product-${product.id}`}><Heart size={15}/></Link></Show></div><p className="mt-1 text-xs text-muted-foreground">{t(product.unit)}</p><div className="mt-4 flex items-center justify-between"><span className="text-lg font-extrabold tracking-tight" data-testid={`text-price-${product.id}`}>{formatMoney(product.price)}</span><AddButton product={product}/></div></div>
+     <div className="p-4"><div className="flex items-start justify-between gap-2"><Link href={`/products/${product.id}`} className="font-bold leading-5 tracking-tight hover:text-primary" data-testid={`text-product-name-${product.id}`}>{t(product.name)}</Link><Show when="signed-in"><button onClick={updateFavorite} disabled={toggle.isPending} className="grid size-8 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition hover:border-primary hover:text-primary" aria-label={t("Save product")} data-testid={`button-favorite-product-${product.id}`}><Heart size={15}/></button></Show><Show when="signed-out"><button onClick={()=>guest.toggleFavoriteProduct(product.id)} className={`grid size-8 shrink-0 place-items-center rounded-full border border-border transition hover:border-primary hover:text-primary ${isGuestSaved?'text-primary':'text-muted-foreground'}`} aria-label={t("Save product")} data-testid={`button-favorite-product-${product.id}`}><Heart size={15} className={isGuestSaved?'fill-current':''}/></button></Show></div><p className="mt-1 text-xs text-muted-foreground">{t(product.unit)}</p><div className="mt-4 flex items-center justify-between"><span className="text-lg font-extrabold tracking-tight" data-testid={`text-price-${product.id}`}>{formatMoney(product.price)}</span><AddButton product={product} storeName={storeName}/></div></div>
   </article>;
 }
 
-function AddButton({product}: {product:Product}) {
+function AddButton({product, storeName}: {product:Product; storeName?:string}) {
+  return <><Show when="signed-in"><CartAddAction product={product}/></Show><Show when="signed-out"><GuestCartAddAction product={product} storeName={storeName}/></Show></>;
+}
+function GuestCartAddAction({product, storeName}: {product:Product; storeName?:string}) {
   const {t}=useLanguage();
-  return <><Show when="signed-in"><CartAddAction product={product}/></Show><Show when="signed-out"><Link href="/sign-in" className="grid size-9 place-items-center rounded-full bg-primary text-white transition hover:bg-blue-700" aria-label={t("Sign in to add to cart")} data-testid={`button-add-product-${product.id}`}><Plus size={17}/></Link></Show></>;
+  const guest=useGuestStore();
+  const [added,setAdded]=useState(false);
+  const addItem=()=>{
+    if(guest.cart.storeId && guest.cart.storeId!==product.storeId && guest.cart.items.length>0) {
+      if(!window.confirm(t('Your cart contains items from another shop. Replace that cart with this shop?'))) return;
+    }
+    guest.addToCart(product, storeName);
+    setAdded(true);
+    window.setTimeout(()=>setAdded(false),1300);
+  };
+  return <button onClick={addItem} disabled={product.inStock===false} className="grid size-9 place-items-center rounded-full bg-primary text-white transition hover:bg-blue-700 disabled:opacity-50" aria-label={t("Add to cart")} data-testid={`button-add-product-${product.id}`}>{added?<Check size={16}/>:<Plus size={17}/>}</button>;
 }
 function CartAddAction({product}: {product:Product}) {
   const {t}=useLanguage();
@@ -188,7 +213,8 @@ function HomePage() {
         <h1 className={`text-[clamp(2.65rem,6.6vw,5rem)] font-extrabold leading-[1.08] ${language==='ar'?'tracking-normal':'tracking-[-.075em]'}`}>{language==='ar'?<>تسوّق الأزياء<br/><span className="text-primary">بلا طوابير.</span></>:<>Fashion<br/><span className="text-primary">Without the Line.</span></>}</h1>
         <p className="mt-6 max-w-xl text-sm leading-7 text-muted-foreground md:text-base">{t("Discover clothing and sneaker stores, browse their collections, build a store-specific basket, and keep every order and digital receipt in TAPOUT.")}</p>
         <div className="mt-7 flex flex-wrap gap-3">
-          <Link href="/stores" className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-bold text-white shadow-md shadow-blue-700/15 transition hover:-translate-y-0.5 hover:bg-blue-700" data-testid="link-explore-stores">{t("Start Shopping")}<ArrowRight size={16}/></Link>
+          <Link href="/stores" className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-bold text-white shadow-md shadow-blue-700/15 transition hover:-translate-y-0.5 hover:bg-blue-700" data-testid="link-explore-stores">{t("Explore")}<ArrowRight size={16}/></Link>
+          <Show when="signed-out"><Link href="/stores" className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-background/90 px-6 py-3.5 text-sm font-bold text-primary transition hover:border-primary/60" data-testid="link-continue-guest-hero">{t("Continue as a guest")}</Link></Show>
           <Link href="/#how-it-works" className="rounded-full border border-border bg-background/80 px-6 py-3.5 text-sm font-bold hover:border-primary/50" data-testid="link-how-it-works-hero">{t("How It Works")}</Link>
         </div>
       </div>
@@ -466,7 +492,7 @@ function StorePage() {
         <button role="tab" aria-selected={gender==='women'} onClick={()=>{setGender('women');setCategory('');}} className={`inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-bold transition ${gender==='women'?'bg-primary text-white shadow-sm':'border border-border bg-card text-muted-foreground hover:text-foreground'}`} data-testid="button-section-women">{t("Women")}<span className="text-xs opacity-80">{womenCount}</span></button>
       </div>
       {categories.length>0&&<div className="mb-5 flex flex-wrap gap-2"><button onClick={()=>setCategory('')} className={`rounded-full px-4 py-2 text-xs font-bold ${!activeCategory?'bg-primary text-white':'border border-border bg-card text-muted-foreground'}`} data-testid="button-product-category-all">{t("All products")}</button>{categories.map(item=><button key={item} onClick={()=>setCategory(item)} className={`rounded-full px-4 py-2 text-xs font-bold ${activeCategory===item?'bg-primary text-white':'border border-border bg-card text-muted-foreground'}`} data-testid={`button-product-category-${item.toLowerCase().replaceAll(' ','-')}`}>{t(item)}</button>)}</div>}
-     {products.isLoading?<LoadingGrid/>:products.isError?<ErrorState retry={()=>void products.refetch()}/>:products.data?.length?<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{products.data.map(p=><ProductCard key={p.id} product={p}/>)}</div>:<EmptyState title={t("Nothing on the shelf yet")} text={t("This shop’s catalog is being refreshed. Check back soon.")} action={t("Explore other shops")}/>}
+     {products.isLoading?<LoadingGrid/>:products.isError?<ErrorState retry={()=>void products.refetch()}/>:products.data?.length?<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{products.data.map(p=><ProductCard key={p.id} product={p} storeName={store.data.name}/>)}</div>:<EmptyState title={t("Nothing on the shelf yet")} text={t("This shop’s catalog is being refreshed. Check back soon.")} action={t("Explore other shops")}/>}
   </>}</PageFrame>;
 }
 
@@ -480,10 +506,51 @@ function ProductDetail({product}: {product:Product}) {
   return <><Link href={`/stores/${product.storeId}`} className="mb-7 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground hover:text-primary" data-testid="link-product-store"><ArrowLeft size={14}/>{t("Back to shop")}</Link><div className="grid gap-8 md:grid-cols-[1.08fr_.92fr]"><div className="product-image overflow-hidden rounded-[30px] border border-border"><img src={product.imageUrl} alt={t(product.name)} className="h-full min-h-[320px] w-full object-cover md:min-h-[490px]" data-testid={`img-product-${product.id}`}/></div><div className="flex flex-col justify-center"><div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-primary"><span>{t(sectionLabel)}</span><span className="size-1 rounded-full bg-cyan-400"/><span>{t(product.category)}</span></div><h1 className="mt-3 text-4xl font-extrabold tracking-[-.06em] md:text-5xl" data-testid={`text-product-title-${product.id}`}>{t(product.name)}</h1><p className="mt-3 text-sm text-muted-foreground">{t(product.unit)}</p><div className="mt-7 text-3xl font-extrabold">{formatMoney(product.price)}</div><p className="mt-6 max-w-lg text-sm leading-7 text-muted-foreground">{t(product.description)}</p><div className="mt-8 flex items-center gap-2 text-xs text-muted-foreground"><span className={`size-2 rounded-full ${product.inStock===false?'bg-amber-500':'bg-emerald-500'}`}/>{t(product.inStock===false?'Currently unavailable':'Available at this shop')}</div><div className="mt-7 flex gap-3"><AddButton product={product}/><span className="self-center text-xs text-muted-foreground">{t("Add to your active shop basket")}</span></div>{product.specifications?.length? <div className="mt-9 border-t border-border pt-5"><h2 className="mb-3 text-xs font-bold uppercase tracking-[.14em]">{t("Details")}</h2><ul className="space-y-2">{product.specifications.map((s,i)=><li key={i} className="flex gap-2 text-xs text-muted-foreground"><Check size={14} className="text-primary"/>{t(s)}</li>)}</ul></div>:null}</div></div></>;
 }
 
-function AuthGate({children}: {children:ReactNode}) { const {t}=useLanguage(); return <><Show when="signed-in">{children}</Show><Show when="signed-out"><div className="mx-auto max-w-xl py-20 text-center"><div className="mx-auto mb-5 grid size-14 place-items-center rounded-2xl bg-secondary text-primary"><ShieldCheck/></div><h1 className="text-3xl font-extrabold tracking-tight">{t("Your TAPOUT, all in one place.")}</h1><p className="mt-3 text-sm leading-6 text-muted-foreground">{t("Sign in to see your saved shops, active basket, and purchase history.")}</p><Link href="/sign-in" className="mt-6 inline-flex rounded-full bg-primary px-6 py-3 text-sm font-bold text-white" data-testid="link-gate-sign-in">{t("Sign in to continue")}</Link></div></Show></>; }
+function AuthGate({children}: {children:ReactNode}) { const {t}=useLanguage(); return <><Show when="signed-in">{children}</Show><Show when="signed-out"><div className="mx-auto max-w-xl py-20 text-center"><div className="mx-auto mb-5 grid size-14 place-items-center rounded-2xl bg-secondary text-primary"><ShieldCheck/></div><h1 className="text-3xl font-extrabold tracking-tight">{t("Your TAPOUT, all in one place.")}</h1><p className="mt-3 text-sm leading-6 text-muted-foreground">{t("Sign in to sync your saved shops, active basket, and purchase history across devices, or keep shopping as a guest.")}</p><div className="mt-6 flex flex-wrap items-center justify-center gap-3"><Link href="/sign-in" className="inline-flex rounded-full bg-primary px-6 py-3 text-sm font-bold text-white" data-testid="link-gate-sign-in">{t("Sign in to continue")}</Link><Link href="/stores" className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-6 py-3 text-sm font-bold text-foreground hover:border-primary/50" data-testid="link-gate-guest">{t("Continue as a guest")}<ArrowRight size={15}/></Link></div></div></Show></>; }
 
-function CartPage() { return <PageFrame><AuthGate><CartContents/></AuthGate></PageFrame>; }
-function ShoppingBagsPage() { return <PageFrame><AuthGate><CartContents bagMode/></AuthGate></PageFrame>; }
+function CartPage() { return <PageFrame><Show when="signed-in"><CartContents/></Show><Show when="signed-out"><GuestCartContents/></Show></PageFrame>; }
+function ShoppingBagsPage() { return <PageFrame><Show when="signed-in"><CartContents bagMode/></Show><Show when="signed-out"><GuestCartContents bagMode/></Show></PageFrame>; }
+
+function GuestCartContents({bagMode=false}: {bagMode?:boolean}) {
+  const {t,formatMoney}=useLanguage();
+  const guest=useGuestStore();
+  const [,setLocation]=useLocation();
+  const c=guest.cart;
+  const onCheckout=()=>{
+    const order=guest.checkoutGuest();
+    if(order) setLocation(`/purchases/${order.id}`);
+  };
+  if(!c.items.length) {
+    return <><PageTitle eyebrow={t(bagMode?"Shopping bags":"Your basket")} title={t(bagMode?"No active shopping bag yet.":"Nothing in your basket yet.")} body={t("Shopping as a guest — add items from any store without signing in.")}/><EmptyState title={t(bagMode?"Choose a store to start a bag":"A good shop is a good start")} text={t("Choose a store and add products to its store-specific bag.")} action={t("Explore")}/></>;
+  }
+  return <>
+    <PageTitle eyebrow={t(bagMode?"Shopping bags":"Your basket")} title={t(bagMode?"Your active store bag.":"Ready when you are.")} body={t("Shopping as a guest. Each bag stays with one store and saves your receipt on this device.")}/>
+    <div className="grid gap-7 lg:grid-cols-[1fr_340px]">
+      <section className="overflow-hidden rounded-[26px] border border-border bg-card">
+        <div className="flex items-center justify-between border-b border-border px-5 py-4">
+          <div><div className="text-[10px] font-bold uppercase tracking-[.15em] text-primary">{t("Active store bag")}</div><div className="mt-1 font-extrabold">{t(c.storeName ?? "Selected store")}</div></div>
+          <button onClick={()=>window.confirm(t("Remove every item from this bag?"))&&guest.clearCart()} className="text-xs font-bold text-muted-foreground hover:text-red-500" data-testid="button-clear-cart">{t("Clear bag")}</button>
+        </div>
+        {c.items.map(({product,quantity})=><div key={product.id} className="flex items-center gap-4 border-b border-border px-4 py-4 last:border-0 sm:px-5" data-testid={`row-cart-item-${product.id}`}>
+          <div className="product-image size-[68px] shrink-0 overflow-hidden rounded-2xl"><img src={product.imageUrl} alt={t(product.name)} className="h-full w-full object-cover"/></div>
+          <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{t(product.name)}</div><div className="mt-1 text-xs text-muted-foreground">{formatMoney(product.price)} / {t(product.unit)}</div>
+            <div className="mt-3 flex items-center gap-2"><button onClick={()=>guest.updateQuantity(product.id,quantity-1)} className="grid size-7 place-items-center rounded-full border border-border" aria-label={t("Decrease quantity")} data-testid={`button-decrease-${product.id}`}><Minus size={13}/></button><span className="w-5 text-center text-xs font-bold">{quantity}</span><button onClick={()=>guest.updateQuantity(product.id,quantity+1)} className="grid size-7 place-items-center rounded-full border border-border" aria-label={t("Increase quantity")} data-testid={`button-increase-${product.id}`}><Plus size={13}/></button><button onClick={()=>guest.removeFromCart(product.id)} className="ms-2 text-[10px] font-bold text-muted-foreground hover:text-red-500" data-testid={`button-remove-${product.id}`}>{t("Remove")}</button></div>
+          </div>
+          <div className="font-bold">{formatMoney(product.price*quantity)}</div>
+        </div>)}
+      </section>
+      <aside className="h-fit rounded-[26px] border border-border bg-card p-5">
+        <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">{t("Items")}</span><span className="font-bold">{c.itemCount}</span></div>
+        <div className="mt-3 flex items-center justify-between text-sm"><span className="text-muted-foreground">{t("Subtotal")}</span><span className="font-bold">{formatMoney(c.subtotal)}</span></div>
+        <div className="my-5 border-t border-border"/>
+        <div className="flex items-end justify-between"><span className="text-sm font-bold">{t("Order total")}</span><span className="text-2xl font-extrabold">{formatMoney(c.subtotal)}</span></div>
+        <p className="mt-4 rounded-xl bg-secondary/60 p-3 text-[11px] leading-5 text-secondary-foreground">{t("Payment is pending. This checkout submits your guest order; it does not process a payment.")}</p>
+        <button onClick={onCheckout} className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700" data-testid="button-checkout">{t("Continue to checkout")}<ArrowRight size={15}/></button>
+        <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground"><ShieldCheck size={13}/>{t("Guest checkout active")}</div>
+      </aside>
+    </div>
+  </>;
+}
 function CartContents({bagMode=false}: {bagMode?:boolean}) {
   const {t,formatMoney}=useLanguage();
   const cart=useGetCart();const update=useUpdateCartItem();const remove=useRemoveCartItem();const clear=useClearCart();const checkout=useCheckout();const client=useQueryClient();const [,setLocation]=useLocation();
@@ -527,7 +594,19 @@ function CartContents({bagMode=false}: {bagMode?:boolean}) {
   </>;
 }
 
-function FavoritesPage() {return <PageFrame><AuthGate><FavoritesContents/></AuthGate></PageFrame>}
+function FavoritesPage() {return <PageFrame><Show when="signed-in"><FavoritesContents/></Show><Show when="signed-out"><GuestFavoritesContents/></Show></PageFrame>}
+function GuestFavoritesContents() {
+  const {t}=useLanguage();
+  const guest=useGuestStore();
+  const stores=useListStores();
+  const savedStores=(stores.data??[]).filter(s=>guest.favoriteStoreIds.includes(s.id));
+  return <><PageTitle eyebrow={t("Saved for later")} title={t("Your shortlist.")} body={t("Shops and products saved on this device as a guest.")}/>
+    {!savedStores.length && !guest.favoriteProductIds.length ? <EmptyState title={t("Keep the good ones close")} text={t("Tap the heart on any shop or product and it’ll be waiting here.")} action={t("Explore")}/> : <div className="space-y-8">
+      {savedStores.length>0&&<section><h2 className="mb-4 text-lg font-extrabold">{t("Saved shops")}</h2><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{savedStores.map(s=><StoreCard key={s.id} store={s}/>)}</div></section>}
+      {guest.favoriteProductIds.length>0&&<section><h2 className="mb-4 text-lg font-extrabold">{t("Saved products")} ({guest.favoriteProductIds.length})</h2><div className="flex flex-wrap gap-3">{guest.favoriteProductIds.map(id=><Link key={id} href={`/products/${id}`} className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-bold hover:border-primary/50 hover:text-primary">{id}<ArrowRight size={14}/></Link>)}</div></section>}
+    </div>}
+  </>;
+}
 function FavoritesContents() {
   const {t}=useLanguage();
   const fav=useListFavorites();
@@ -535,7 +614,14 @@ function FavoritesContents() {
     {fav.isLoading?<LoadingGrid/>:fav.isError?<ErrorState retry={()=>void fav.refetch()}/>:!fav.data?.stores.length&&!fav.data?.products.length?<EmptyState title={t("Keep the good ones close")} text={t("Save a shop or product and it’ll be waiting here.")} action={t("Find a shop")}/>:<div className="space-y-10">{fav.data.stores.length>0&&<section><h2 className="mb-4 text-lg font-extrabold">{t("Saved shops")}</h2><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{fav.data.stores.map(s=><StoreCard key={s.id} store={s}/>)}</div></section>}{fav.data.products.length>0&&<section><h2 className="mb-4 text-lg font-extrabold">{t("Saved products")}</h2><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{fav.data.products.map(p=><ProductCard key={p.id} product={p}/>)}</div></section>}</div>}
   </>;
 }
-function PurchasesPage() {return <PageFrame><AuthGate><PurchasesContents/></AuthGate></PageFrame>}
+function PurchasesPage() {return <PageFrame><Show when="signed-in"><PurchasesContents/></Show><Show when="signed-out"><GuestPurchasesContents/></Show></PageFrame>}
+function GuestPurchasesContents() {
+  const {t,formatDate,formatMoney}=useLanguage();
+  const guest=useGuestStore();
+  return <><PageTitle eyebrow={t("Your orders")} title={t("Every trip, accounted for.")} body={t("Guest orders and digital receipts saved on this device.")}/>
+    {!guest.orders.length?<EmptyState title={t("Your first order is still ahead")} text={t("When you check out at a participating shop as a guest, your order and digital invoice will show up here.")} action={t("Explore")}/>:<div className="space-y-3">{guest.orders.map(o=><Link href={`/purchases/${o.id}`} key={o.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 transition hover:border-primary/40" data-testid={`card-order-${o.id}`}><div className="flex items-center gap-4"><div className="grid size-12 place-items-center rounded-2xl bg-secondary text-primary"><ReceiptText size={20}/></div><div><div className="font-bold">{t(o.store.name)}</div><div className="mt-1 text-xs text-muted-foreground">{t("Order {number}",{number:o.orderNumber})} · {formatDate(o.createdAt)}</div></div></div><div className="flex items-center gap-4"><span className="rounded-full bg-amber-100 px-3 py-1.5 text-[10px] font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-200">{t("Pending payment")}</span><span className="font-extrabold">{formatMoney(o.total)}</span><ArrowRight size={16} className="text-muted-foreground"/></div></Link>)}</div>}
+  </>;
+}
 function PurchasesContents() {
   const {t,formatDate,formatMoney}=useLanguage();
   const orders=useListOrders();
@@ -546,8 +632,22 @@ function PurchasesContents() {
 function PurchaseDetailPage() {
   const {t,formatDate,formatMoney}=useLanguage();
   const {isSignedIn}=useUser();
+  const guest=useGuestStore();
   const {orderId=''}=useParams();
-  const order=useGetOrder(orderId,{query:{queryKey:getGetOrderQueryKey(orderId),enabled:!!orderId&&Boolean(isSignedIn)}});
+  const guestOrder=guest.orders.find(o=>o.id===orderId);
+  const order=useGetOrder(orderId,{query:{queryKey:getGetOrderQueryKey(orderId),enabled:!!orderId&&Boolean(isSignedIn)&&!guestOrder}});
+  if(guestOrder) {
+    return <PageFrame>
+      <Link href="/purchases" className="mb-7 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground" data-testid="link-orders-back"><ArrowLeft size={14}/>{t("Purchase history")}</Link>
+      <PageTitle eyebrow={t("Digital invoice")} title={t("Order {number}",{number:guestOrder.orderNumber})} body={`${t(guestOrder.store.name)} · ${formatDate(guestOrder.createdAt,{dateStyle:'medium',timeStyle:'short'})}`}/>
+      <div className="max-w-3xl rounded-[26px] border border-border bg-card p-5 md:p-7">
+        {guestOrder.items.map((item,i)=><div key={i} className="flex items-center justify-between border-b border-border py-4 first:pt-0"><div className="flex items-center gap-3"><img src={item.imageUrl} alt="" className="size-14 rounded-xl object-cover"/><div><div className="text-sm font-bold">{t(item.name)}</div><div className="mt-1 text-xs text-muted-foreground">{item.quantity} × {formatMoney(item.price)} / {t(item.unit)}</div></div></div><span className="font-bold">{formatMoney(item.lineTotal)}</span></div>)}
+        <div className="mt-5 flex justify-between text-sm"><span className="text-muted-foreground">{t("Subtotal")}</span><span>{formatMoney(guestOrder.subtotal)}</span></div>
+        <div className="mt-3 flex justify-between text-lg font-extrabold"><span>{t("Order total")}</span><span>{formatMoney(guestOrder.total)}</span></div>
+        <div className="mt-5 flex items-center gap-2 rounded-xl bg-secondary/70 p-3 text-xs font-semibold text-secondary-foreground"><Clock3 size={15}/>{t("Payment status:")} {t("Pending payment")}</div>
+      </div>
+    </PageFrame>;
+  }
   return <PageFrame><AuthGate>{order.isLoading?<div className="h-72 animate-pulse rounded-3xl bg-muted"/>:order.isError||!order.data?<ErrorState retry={()=>void order.refetch()}/>:<>
     <Link href="/purchases" className="mb-7 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground" data-testid="link-orders-back"><ArrowLeft size={14}/>{t("Purchase history")}</Link>
     <PageTitle eyebrow={t("Digital invoice")} title={t("Order {number}",{number:order.data.orderNumber})} body={`${t(order.data.store.name)} · ${formatDate(order.data.createdAt,{dateStyle:'medium',timeStyle:'short'})}${order.data.sessionNumber?` · ${order.data.sessionNumber}`:''}`}/>
@@ -604,7 +704,35 @@ function ExitVerificationPage() {
   </AuthGate></PageFrame>;
 }
 
-function ProfilePage() { return <PageFrame><AuthGate><ProfileContents/></AuthGate></PageFrame>; }
+function ProfilePage() { return <PageFrame><Show when="signed-in"><ProfileContents/></Show><Show when="signed-out"><GuestProfileContents/></Show></PageFrame>; }
+function GuestProfileContents() {
+  const {t}=useLanguage();
+  const guest=useGuestStore();
+  return <><PageTitle eyebrow={t("Guest mode")} title={t("Shopping as a guest.")} body={t("No account required. Your basket, saved items, and receipts stay right here on this device.")}/>
+    <div className="grid gap-6 lg:grid-cols-[1.1fr_.9fr]">
+      <section className="rounded-[26px] border border-border bg-card p-6">
+        <div className="flex items-center gap-4 border-b border-border pb-6">
+          <div className="grid size-16 place-items-center rounded-full bg-secondary text-xl font-extrabold text-primary"><UserRound size={26}/></div>
+          <div><h2 className="font-extrabold">{t("Guest shopper")}</h2><p className="mt-1 text-sm text-muted-foreground">{t("Sign in any time if you want to sync across devices.")}</p></div>
+        </div>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href="/stores" className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white transition hover:bg-blue-700" data-testid="link-guest-explore">{t("Explore")}<ArrowRight size={15}/></Link>
+          <Link href="/sign-in" className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-5 py-3 text-sm font-bold text-foreground hover:border-primary/50" data-testid="link-guest-sign-in">{t("Sign in")}</Link>
+          <Link href="/sign-up" className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-5 py-3 text-sm font-bold text-foreground hover:border-primary/50" data-testid="link-guest-sign-up">{t("Create account")}</Link>
+        </div>
+      </section>
+      <section className="rounded-[26px] border border-border bg-card p-6">
+        <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em] text-primary"><Activity size={14}/>{t("Shopping activity")}</div>
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <div className="rounded-xl bg-secondary/50 p-3"><div className="text-xl font-extrabold">{guest.orders.length}</div><div className="mt-1 text-[10px] text-muted-foreground">{t("Orders")}</div></div>
+          <div className="rounded-xl bg-secondary/50 p-3"><div className="text-xl font-extrabold">{guest.favoriteStoreIds.length+guest.favoriteProductIds.length}</div><div className="mt-1 text-[10px] text-muted-foreground">{t("Saved")}</div></div>
+          <div className="rounded-xl bg-secondary/50 p-3"><div className="text-xl font-extrabold">{guest.cart.itemCount}</div><div className="mt-1 text-[10px] text-muted-foreground">{t("Bag items")}</div></div>
+        </div>
+        <div className="mt-5 flex items-center justify-between rounded-2xl border border-border p-4"><div><div className="text-sm font-bold">{t("Appearance")}</div><div className="mt-1 text-xs text-muted-foreground">{t("Switch between light and dark mode")}</div></div><ThemeToggle/></div>
+      </section>
+    </div>
+  </>;
+}
 function ProfileContents() {
   const {t,formatDate}=useLanguage();
   const {user,isLoaded}=useUser();const {signOut}=useClerk();
@@ -684,7 +812,10 @@ function AuthPage({children}: {children:ReactNode}) {
         <div className="mb-8 flex items-center justify-between lg:hidden"><Brand/><div className="flex items-center gap-2"><LanguageToggle/><ThemeToggle/></div></div>
         <div className="mb-8 hidden lg:block"><div className="text-[10px] font-bold uppercase tracking-[.18em] text-primary">{t("Welcome to TAPOUT")}</div><h2 className="mt-2 text-2xl font-extrabold tracking-tight">{t("A faster way to shop.")}</h2></div>
         {children}
-        <div className="mt-7 text-center text-xs text-muted-foreground">{t("By continuing, you agree to shop with clarity.")}</div>
+        <div className="mt-6 flex flex-col items-center gap-3">
+          <Link href="/stores" className="inline-flex w-full max-w-[440px] items-center justify-center gap-2 rounded-full border border-border bg-card px-5 py-3 text-sm font-bold text-foreground transition hover:border-primary/50 hover:text-primary" data-testid="link-continue-as-guest">{t("Continue as a guest")}<ArrowRight size={15}/></Link>
+          <div className="text-center text-xs text-muted-foreground">{t("By continuing, you agree to shop with clarity.")}</div>
+        </div>
       </div>
     </div>
   </div>;
@@ -705,7 +836,6 @@ function ClerkQueryCacheInvalidator() {
   return null;
 }
 
-function LandingRoute(){return <><Show when="signed-in"><Redirect to="/stores"/></Show><Show when="signed-out"><HomePage/></Show></>}
 function BusinessDashboardRoute(){return <PageFrame><BusinessDashboardPage/></PageFrame>}
 function BusinessAdminRoute(){return <PageFrame><BusinessAdminPage/></PageFrame>}
 function ClerkRoutes() {
@@ -714,7 +844,7 @@ function ClerkRoutes() {
   return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={{theme:shadcn,cssLayerName:'clerk',options:{logoPlacement:'inside',logoLinkUrl:basePath||'/',logoImageUrl:`${window.location.origin}${basePath}/logo.svg`},variables:{colorPrimary:'#2563EB',colorForeground:'#102b4a',colorMutedForeground:'#63758a',colorDanger:'#dc2626',colorBackground:'#ffffff',colorInput:'#f5f8fc',colorInputForeground:'#102b4a',colorNeutral:'#102b4a',fontFamily:language==='ar'?'Noto Sans Arabic, Manrope, sans-serif':'Manrope, sans-serif',borderRadius:'1rem'},elements:{rootBox:'w-full flex justify-center',cardBox:'bg-white rounded-3xl w-[440px] max-w-full overflow-hidden shadow-xl',card:'!shadow-none !border-0 !bg-transparent !rounded-none',footer:'!shadow-none !border-0 !bg-transparent !rounded-none',headerTitle:'text-[#102b4a] font-extrabold tracking-tight',headerSubtitle:'text-[#63758a]',socialButtonsBlockButtonText:'text-[#102b4a] font-semibold',formFieldLabel:'text-[#102b4a] font-semibold',footerActionLink:'text-[#2563EB] font-bold',footerActionText:'text-[#63758a]',dividerText:'text-[#63758a]',identityPreviewEditButton:'text-[#2563EB]',formFieldSuccessText:'text-emerald-700',alertText:'text-red-700',logoBox:'mb-2',logoImage:'rounded-xl',socialButtonsBlockButton:'border-[#dbe4ee] hover:bg-[#f2f7fd]',formButtonPrimary:'bg-[#2563EB] hover:bg-[#1d4ed8] font-bold',formFieldInput:'bg-[#f5f8fc] border-[#dbe4ee] text-[#102b4a]',footerAction:'bg-transparent',dividerLine:'bg-[#dbe4ee]',alert:'bg-red-50 border-red-200',otpCodeFieldInput:'border-[#dbe4ee] text-[#102b4a]',formFieldRow:'mb-4',main:'gap-5'}}} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={language==='ar'?arSA:{signIn:{start:{title:'Welcome back',subtitle:'Sign in to get back to your shops'}},signUp:{start:{title:'Make room for better shopping',subtitle:'Create your TAPOUT account'}}}} routerPush={to=>setLocation(stripBase(to))} routerReplace={to=>setLocation(stripBase(to),{replace:true})}>
      <QueryClientProvider client={queryClient}><ClerkQueryCacheInvalidator/><div key={location} className="route-transition">
        <Switch>
-         <Route path="/" component={LandingRoute}/><Route path="/stores" component={StoresPage}/><Route path="/stores/:storeId" component={StorePage}/><Route path="/products/:productId" component={ProductPage}/>
+         <Route path="/" component={HomePage}/><Route path="/stores" component={StoresPage}/><Route path="/stores/:storeId" component={StorePage}/><Route path="/products/:productId" component={ProductPage}/>
          <Route path="/scan" component={QRScannerPage}/><Route path="/bags" component={ShoppingBagsPage}/><Route path="/cart" component={CartPage}/>
          <Route path="/business/admin" component={BusinessAdminRoute}/><Route path="/business" component={BusinessDashboardRoute}/>
          <Route path="/verification/:orderId" component={ExitVerificationPage}/><Route path="/purchases/:orderId" component={PurchaseDetailPage}/><Route path="/purchases" component={PurchasesPage}/><Route path="/favorites" component={FavoritesPage}/><Route path="/profile" component={ProfilePage}/>
@@ -723,5 +853,5 @@ function ClerkRoutes() {
      </div></QueryClientProvider>
   </ClerkProvider>;
 }
-function App() { if(!clerkPubKey) throw new Error('Missing VITE_CLERK_PUBLISHABLE_KEY in .env file'); return <LanguageProvider><WouterRouter base={basePath}><ClerkRoutes/></WouterRouter></LanguageProvider>; }
+function App() { if(!clerkPubKey) throw new Error('Missing VITE_CLERK_PUBLISHABLE_KEY in .env file'); return <LanguageProvider><GuestStoreProvider><WouterRouter base={basePath}><ClerkRoutes/></WouterRouter></GuestStoreProvider></LanguageProvider>; }
 export default App;
