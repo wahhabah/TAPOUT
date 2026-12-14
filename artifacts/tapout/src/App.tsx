@@ -836,115 +836,152 @@ function ClerkQueryCacheInvalidator() {
   return null;
 }
 
-function WelcomeAccessModal() {
-  const { t } = useLanguage();
+function WelcomeEntryPage({ onContinueGuest }: { onContinueGuest: () => void }) {
+  const { t, language } = useLanguage();
+  const [, setLocation] = useLocation();
+  return (
+    <div className="grid min-h-[100dvh] bg-background lg:grid-cols-[1.05fr_.95fr]">
+      <div className="relative hidden overflow-hidden bg-[#102b4a] p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div className="auth-orbit auth-orbit-large" />
+        <div className="auth-orbit auth-orbit-small" />
+        <Brand />
+        <div className="relative max-w-lg">
+          <div className="mb-4 text-[10px] font-bold uppercase tracking-[.2em] text-cyan-300">
+            {t("Shop. Pay. Go.")}
+          </div>
+          <h1
+            className={`text-6xl font-extrabold leading-[1.04] ${language === "ar" ? "tracking-normal" : "tracking-[-.07em]"}`}
+          >
+            {language === "ar" ? (
+              <>
+                تسوّق الأزياء
+                <br />
+                <span className="text-cyan-300">بلا طوابير.</span>
+              </>
+            ) : (
+              <>
+                Fashion
+                <br />
+                <span className="text-cyan-300">Without the Line.</span>
+              </>
+            )}
+          </h1>
+          <p className="mt-6 max-w-md text-sm leading-7 text-blue-100/75">
+            {t(
+              "Discover clothing and sneaker stores, browse their collections, build a store-specific basket, and keep every order and digital receipt in TAPOUT.",
+            )}
+          </p>
+        </div>
+        <div className="font-mono text-[10px] tracking-[.16em] text-blue-100/50">
+          TAPOUT / {t("SHOPPING, UNCOMPLICATED")}
+        </div>
+      </div>
+
+      <div className="relative flex min-h-[100dvh] flex-col items-center justify-center px-5 py-10 sm:px-8">
+        <div className="absolute end-5 top-5 flex items-center gap-2">
+          <LanguageToggle />
+          <ThemeToggle />
+        </div>
+
+        <div className="w-full max-w-[440px]">
+          <div className="mb-8 flex items-center justify-between lg:hidden">
+            <Brand />
+          </div>
+
+          <div className="rounded-[30px] border border-border bg-card p-7 shadow-xl sm:p-9">
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-secondary/70 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-primary">
+              <span className="size-1.5 rounded-full bg-cyan-400" />
+              {t("Welcome to TAPOUT")}
+            </div>
+
+            <h2 className="mt-5 text-3xl font-extrabold tracking-tight">
+              {t("A faster way to shop.")}
+            </h2>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">
+              {t(
+                "Choose how you want to start shopping. You can sign in, create an account, or browse and shop right away as a guest.",
+              )}
+            </p>
+
+            <div className="mt-7 flex flex-col gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  onContinueGuest();
+                  setLocation("/sign-in");
+                }}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-bold text-white shadow-md shadow-blue-700/15 transition hover:bg-blue-700"
+                data-testid="button-welcome-sign-in"
+              >
+                {t("Sign in")}
+                <ArrowRight size={15} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onContinueGuest();
+                  setLocation("/sign-up");
+                }}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-border bg-background px-6 py-3.5 text-sm font-bold text-foreground transition hover:border-primary/50 hover:text-primary"
+                data-testid="button-welcome-create-account"
+              >
+                {t("Create account")}
+              </button>
+
+              <button
+                type="button"
+                onClick={onContinueGuest}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-secondary px-6 py-3.5 text-sm font-bold text-secondary-foreground transition hover:bg-secondary/80"
+                data-testid="button-welcome-continue-guest"
+              >
+                {t("Continue as a guest")}
+                <ArrowRight size={15} />
+              </button>
+            </div>
+          </div>
+
+          <p className="mt-6 text-center text-xs text-muted-foreground">
+            {t("By continuing, you agree to shop with clarity.")}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HomeRoute() {
   const { isLoaded, isSignedIn } = useUser();
-  const [location, setLocation] = useLocation();
-  const [dismissed, setDismissed] = useState(() => {
+  const [guestEntered, setGuestEntered] = useState(() => {
     try {
-      return sessionStorage.getItem('tapout-guest-dismissed') === '1';
+      return sessionStorage.getItem("tapout-guest-dismissed") === "1";
     } catch {
       return false;
     }
   });
 
-  const onAuthRoute = location.startsWith('/sign-in') || location.startsWith('/sign-up');
-  const open = isLoaded && !isSignedIn && !dismissed && !onAuthRoute;
-
-  const continueAsGuest = useCallback(() => {
+  const handleContinueGuest = useCallback(() => {
     try {
-      sessionStorage.setItem('tapout-guest-dismissed', '1');
+      sessionStorage.setItem("tapout-guest-dismissed", "1");
     } catch {
       // Ignore storage errors
     }
-    setDismissed(true);
+    setGuestEntered(true);
   }, []);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') continueAsGuest();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, continueAsGuest]);
-
-  if (!open) return null;
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="welcome-modal-title"
-      data-testid="modal-welcome-access"
-    >
-      <div className="relative w-full max-w-md overflow-hidden rounded-[28px] border border-border bg-card p-6 shadow-2xl sm:p-8">
-        <button
-          type="button"
-          onClick={continueAsGuest}
-          className="absolute end-4 top-4 grid size-9 place-items-center rounded-full border border-border text-muted-foreground transition hover:border-primary/40 hover:text-foreground"
-          aria-label={t('Continue as a guest')}
-          data-testid="button-welcome-close"
-        >
-          <X size={16} />
-        </button>
-
-        <div className="flex items-center gap-2.5">
-          <span className="tapout-mark" aria-hidden="true" />
-          <span className="text-base font-extrabold tracking-[-.05em]">
-            TAPOUT<span className="ml-0.5 text-primary">.</span>
-          </span>
-        </div>
-
-        <h2
-          id="welcome-modal-title"
-          className="mt-5 text-2xl font-extrabold tracking-tight"
-        >
-          {t('Welcome to TAPOUT')}
-        </h2>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          {t('Choose how you want to start shopping. You can sign in, create an account, or browse and shop right away as a guest.')}
-        </p>
-
-        <div className="mt-6 flex flex-col gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              continueAsGuest();
-              setLocation('/sign-in');
-            }}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700"
-            data-testid="button-welcome-sign-in"
-          >
-            {t('Sign in')}
-            <ArrowRight size={15} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              continueAsGuest();
-              setLocation('/sign-up');
-            }}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-border bg-background px-5 py-3.5 text-sm font-bold text-foreground transition hover:border-primary/50 hover:text-primary"
-            data-testid="button-welcome-create-account"
-          >
-            {t('Create account')}
-          </button>
-
-          <button
-            type="button"
-            onClick={continueAsGuest}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-secondary px-5 py-3.5 text-sm font-bold text-secondary-foreground transition hover:bg-secondary/80"
-            data-testid="button-welcome-continue-guest"
-          >
-            {t('Continue as a guest')}
-          </button>
-        </div>
+  if (!isLoaded) {
+    return (
+      <div className="grid min-h-[100dvh] place-items-center bg-background">
+        <div className="h-10 w-10 animate-pulse rounded-2xl bg-primary/20" />
       </div>
-    </div>
-  );
+    );
+  }
+
+  if (!isSignedIn && !guestEntered) {
+    return <WelcomeEntryPage onContinueGuest={handleContinueGuest} />;
+  }
+
+  return <HomePage />;
 }
 
 function BusinessDashboardRoute(){return <PageFrame><BusinessDashboardPage/></PageFrame>}
@@ -953,9 +990,9 @@ function ClerkRoutes() {
   const {language}=useLanguage();
   const [location,setLocation]=useLocation();
   return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={{theme:shadcn,cssLayerName:'clerk',options:{logoPlacement:'inside',logoLinkUrl:basePath||'/',logoImageUrl:`${window.location.origin}${basePath}/logo.svg`},variables:{colorPrimary:'#2563EB',colorForeground:'#102b4a',colorMutedForeground:'#63758a',colorDanger:'#dc2626',colorBackground:'#ffffff',colorInput:'#f5f8fc',colorInputForeground:'#102b4a',colorNeutral:'#102b4a',fontFamily:language==='ar'?'Noto Sans Arabic, Manrope, sans-serif':'Manrope, sans-serif',borderRadius:'1rem'},elements:{rootBox:'w-full flex justify-center',cardBox:'bg-white rounded-3xl w-[440px] max-w-full overflow-hidden shadow-xl',card:'!shadow-none !border-0 !bg-transparent !rounded-none',footer:'!shadow-none !border-0 !bg-transparent !rounded-none',headerTitle:'text-[#102b4a] font-extrabold tracking-tight',headerSubtitle:'text-[#63758a]',socialButtonsBlockButtonText:'text-[#102b4a] font-semibold',formFieldLabel:'text-[#102b4a] font-semibold',footerActionLink:'text-[#2563EB] font-bold',footerActionText:'text-[#63758a]',dividerText:'text-[#63758a]',identityPreviewEditButton:'text-[#2563EB]',formFieldSuccessText:'text-emerald-700',alertText:'text-red-700',logoBox:'mb-2',logoImage:'rounded-xl',socialButtonsBlockButton:'border-[#dbe4ee] hover:bg-[#f2f7fd]',formButtonPrimary:'bg-[#2563EB] hover:bg-[#1d4ed8] font-bold',formFieldInput:'bg-[#f5f8fc] border-[#dbe4ee] text-[#102b4a]',footerAction:'bg-transparent',dividerLine:'bg-[#dbe4ee]',alert:'bg-red-50 border-red-200',otpCodeFieldInput:'border-[#dbe4ee] text-[#102b4a]',formFieldRow:'mb-4',main:'gap-5'}}} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={language==='ar'?arSA:{signIn:{start:{title:'Welcome back',subtitle:'Sign in to get back to your shops'}},signUp:{start:{title:'Make room for better shopping',subtitle:'Create your TAPOUT account'}}}} routerPush={to=>setLocation(stripBase(to))} routerReplace={to=>setLocation(stripBase(to),{replace:true})}>
-     <QueryClientProvider client={queryClient}><ClerkQueryCacheInvalidator/><WelcomeAccessModal/><div key={location} className="route-transition">
+     <QueryClientProvider client={queryClient}><ClerkQueryCacheInvalidator/><div key={location} className="route-transition">
        <Switch>
-         <Route path="/" component={HomePage}/><Route path="/stores" component={StoresPage}/><Route path="/stores/:storeId" component={StorePage}/><Route path="/products/:productId" component={ProductPage}/>
+         <Route path="/" component={HomeRoute}/><Route path="/stores" component={StoresPage}/><Route path="/stores/:storeId" component={StorePage}/><Route path="/products/:productId" component={ProductPage}/>
          <Route path="/scan" component={QRScannerPage}/><Route path="/bags" component={ShoppingBagsPage}/><Route path="/cart" component={CartPage}/>
          <Route path="/business/admin" component={BusinessAdminRoute}/><Route path="/business" component={BusinessDashboardRoute}/>
          <Route path="/verification/:orderId" component={ExitVerificationPage}/><Route path="/purchases/:orderId" component={PurchaseDetailPage}/><Route path="/purchases" component={PurchasesPage}/><Route path="/favorites" component={FavoritesPage}/><Route path="/profile" component={ProfilePage}/>
