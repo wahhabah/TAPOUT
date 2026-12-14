@@ -5,12 +5,14 @@
  * TAPOUT shopping API
  * OpenAPI spec version: 0.1.0
  */
+import type { ProductGender } from './productGender';
 
 export interface Product {
   id: string;
   storeId: string;
   name: string;
   category: string;
+  gender?: ProductGender;
   description: string;
   imageUrl: string;
   price: number;

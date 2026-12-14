@@ -30,11 +30,21 @@ export interface Store {
   productCount?: number;
 }
 
+export type ProductGender = typeof ProductGender[keyof typeof ProductGender];
+
+
+export const ProductGender = {
+  men: 'men',
+  women: 'women',
+  unisex: 'unisex',
+} as const;
+
 export interface Product {
   id: string;
   storeId: string;
   name: string;
   category: string;
+  gender?: ProductGender;
   description: string;
   imageUrl: string;
   price: number;
@@ -160,6 +170,15 @@ export interface Order {
   createdAt: string;
 }
 
+export type ProductInputGender = typeof ProductInputGender[keyof typeof ProductInputGender];
+
+
+export const ProductInputGender = {
+  men: 'men',
+  women: 'women',
+  unisex: 'unisex',
+} as const;
+
 export interface ProductInput {
   /**
      * @minLength 1
@@ -171,6 +190,7 @@ export interface ProductInput {
      * @maxLength 80
      */
   category: string;
+  gender?: ProductInputGender;
   /** @maxLength 2000 */
   description: string;
   /**
@@ -197,6 +217,15 @@ export interface ProductInput {
   specifications?: string[];
 }
 
+export type ProductUpdateGender = typeof ProductUpdateGender[keyof typeof ProductUpdateGender];
+
+
+export const ProductUpdateGender = {
+  men: 'men',
+  women: 'women',
+  unisex: 'unisex',
+} as const;
+
 export interface ProductUpdate {
   /**
      * @minLength 1
@@ -208,6 +237,7 @@ export interface ProductUpdate {
      * @maxLength 80
      */
   category?: string;
+  gender?: ProductUpdateGender;
   /** @maxLength 2000 */
   description?: string;
   /**
@@ -408,8 +438,17 @@ export type ListProductsParams = {
   storeId: string;
   search?: string;
   category?: string;
+  gender?: ListProductsGender;
   sort?: ListProductsSort;
 };
+
+export type ListProductsGender = typeof ListProductsGender[keyof typeof ListProductsGender];
+
+
+export const ListProductsGender = {
+  men: 'men',
+  women: 'women',
+} as const;
 
 export type ListProductsSort = typeof ListProductsSort[keyof typeof ListProductsSort];
 

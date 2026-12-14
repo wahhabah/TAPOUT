@@ -94,8 +94,10 @@ function BusinessStorePanel({ store, role }: { store: Store; role: "owner" | "st
   const saveProduct = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const genderVal = String(data.get("gender") || "men");
     const input: ProductInput = {
       name: String(data.get("name")).trim(), category: String(data.get("category")).trim(),
+      gender: (genderVal === "women" || genderVal === "unisex" ? genderVal : "men"),
       description: String(data.get("description")).trim(), imageUrl: String(data.get("imageUrl")).trim(),
       price: Number(data.get("price")), unit: String(data.get("unit")).trim(),
       featured: data.get("featured") === "on", inStock: data.get("inStock") === "on",
@@ -159,7 +161,9 @@ function ProductEditor({ initial, pending, onClose, onSubmit }: { initial?: Prod
     <div className="mb-5 flex items-start justify-between"><div><p className="text-[10px] font-extrabold uppercase tracking-[.18em] text-primary">{t("Store catalog")}</p><h3 id="product-editor-title" className="mt-2 text-xl font-extrabold">{t(initial ? "Edit product" : "Add a catalog product")}</h3></div><button onClick={onClose} type="button" className="rounded-full px-3 py-1 text-sm font-bold text-muted-foreground hover:bg-muted" data-testid="button-close-product-editor">{t("Close")}</button></div>
     <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
       <Field label="Product name" name="name" required defaultValue={initial?.name}/><Field label="Category" name="category" required defaultValue={initial?.category}/>
-      <Field label="Price" name="price" type="number" required min="0" step="0.01" defaultValue={initial?.price ?? ""}/><Field label="Unit" name="unit" required defaultValue={initial?.unit}/>
+      <label className="block"><span className="mb-1.5 block text-xs font-bold">{t("Section")}</span><select name="gender" defaultValue={initial?.gender ?? "men"} className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm outline-none focus:border-primary" data-testid="select-product-gender"><option value="men">{t("Men")}</option><option value="women">{t("Women")}</option><option value="unisex">{t("Unisex")}</option></select></label>
+      <Field label="Price" name="price" type="number" required min="0" step="0.01" defaultValue={initial?.price ?? ""}/>
+      <div className="sm:col-span-2"><Field label="Unit" name="unit" required defaultValue={initial?.unit}/></div>
       <div className="sm:col-span-2"><Field label="Image URL" name="imageUrl" type="url" required defaultValue={initial?.imageUrl}/></div>
       <div className="sm:col-span-2"><label className="mb-1.5 block text-xs font-bold">{t("Description")}</label><textarea name="description" defaultValue={initial?.description} rows={3} maxLength={2000} className="w-full rounded-xl border border-input bg-card px-3 py-2.5 text-sm outline-none focus:border-primary" data-testid="input-product-description"/></div>
       <label className="flex items-center gap-2 rounded-xl border border-border p-3 text-xs font-semibold"><input name="inStock" type="checkbox" defaultChecked={initial?.inStock !== false} className="accent-primary"/>{t("In stock")}</label><label className="flex items-center gap-2 rounded-xl border border-border p-3 text-xs font-semibold"><input name="featured" type="checkbox" defaultChecked={initial?.featured} className="accent-primary"/>{t("Featured")}</label>

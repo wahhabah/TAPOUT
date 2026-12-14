@@ -32,6 +32,7 @@ export const productsTable = pgTable("tapout_products", {
     .references(() => storesTable.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   category: text("category").notNull(),
+  gender: text("gender").notNull().default("men"),
   description: text("description").notNull(),
   imageUrl: text("image_url").notNull(),
   priceCents: integer("price_cents").notNull(),

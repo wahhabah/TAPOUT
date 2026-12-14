@@ -13,7 +13,7 @@ import {
 import { db, productsTable, storesTable } from "@workspace/db";
 
 const router: IRouter = Router();
-const apparelStoreFilter = sql`lower(${storesTable.category}) IN ('fashion', 'clothing', 'apparel', 'sneakers')`;
+const apparelStoreFilter = sql`lower(${storesTable.category}) IN ('menswear', 'fashion', 'clothing', 'apparel', 'sneakers')`;
 
 function publicProduct(
   product: typeof productsTable.$inferSelect,
@@ -23,6 +23,7 @@ function publicProduct(
     storeId: product.storeId,
     name: product.name,
     category: product.category,
+    gender: (product.gender === "women" || product.gender === "unisex" ? product.gender : "men") as "men" | "women" | "unisex",
     description: product.description,
     imageUrl: product.imageUrl,
     price: product.priceCents / 100,
@@ -60,7 +61,7 @@ router.get("/stores", async (req, res): Promise<void> => {
     .from(storesTable)
     .where(clauses.length ? and(...clauses) : undefined)
     .orderBy(
-      sql`CASE WHEN lower(${storesTable.category}) IN ('fashion', 'clothing', 'apparel') THEN 0 WHEN lower(${storesTable.category}) = 'sneakers' THEN 1 ELSE 2 END`,
+      sql`CASE WHEN lower(${storesTable.category}) = 'menswear' THEN 0 WHEN lower(${storesTable.category}) IN ('fashion', 'clothing', 'apparel') THEN 1 WHEN lower(${storesTable.category}) = 'sneakers' THEN 2 ELSE 3 END`,
       asc(storesTable.name),
     );
   res.json(ListStoresResponse.parse(stores));
@@ -90,7 +91,7 @@ router.get("/products", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const { storeId, search, category, sort } = parsed.data;
+  const { storeId, search, category, gender, sort } = parsed.data;
   const apparelStoreIds = db
     .select({ id: storesTable.id })
     .from(storesTable)
@@ -110,6 +111,9 @@ router.get("/products", async (req, res): Promise<void> => {
   }
   if (category && category !== "All") {
     clauses.push(eq(productsTable.category, category));
+  }
+  if (gender === "men" || gender === "women") {
+    clauses.push(inArray(productsTable.gender, [gender, "unisex"]));
   }
 
   const ordering =

@@ -88,6 +88,9 @@ paths:
           name: category
           schema: { type: string }
         - in: query
+          name: gender
+          schema: { type: string, enum: [men, women] }
+        - in: query
           name: sort
           schema: { type: string, enum: [featured, price-asc, price-desc, name] }
       responses:
@@ -548,6 +551,7 @@ components:
         storeId: { type: string }
         name: { type: string }
         category: { type: string }
+        gender: { type: string, enum: [men, women, unisex] }
         description: { type: string }
         imageUrl: { type: string }
         price: { type: number }
@@ -656,6 +660,7 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 160 }
         category: { type: string, minLength: 1, maxLength: 80 }
+        gender: { type: string, enum: [men, women, unisex] }
         description: { type: string, maxLength: 2000 }
         imageUrl: { type: string, minLength: 1, maxLength: 2048 }
         price: { type: number, minimum: 0, maximum: 1000000 }
@@ -672,6 +677,7 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 160 }
         category: { type: string, minLength: 1, maxLength: 80 }
+        gender: { type: string, enum: [men, women, unisex] }
         description: { type: string, maxLength: 2000 }
         imageUrl: { type: string, minLength: 1, maxLength: 2048 }
         price: { type: number, minimum: 0, maximum: 1000000 }

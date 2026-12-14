@@ -5,11 +5,13 @@
  * TAPOUT shopping API
  * OpenAPI spec version: 0.1.0
  */
+import type { ListProductsGender } from './listProductsGender';
 import type { ListProductsSort } from './listProductsSort';
 
 export type ListProductsParams = {
   storeId: string;
   search?: string;
   category?: string;
+  gender?: ListProductsGender;
   sort?: ListProductsSort;
 };

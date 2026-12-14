@@ -5,6 +5,7 @@
  * TAPOUT shopping API
  * OpenAPI spec version: 0.1.0
  */
+import type { ProductUpdateGender } from './productUpdateGender';
 
 export interface ProductUpdate {
   /**
@@ -17,6 +18,7 @@ export interface ProductUpdate {
      * @maxLength 80
      */
   category?: string;
+  gender?: ProductUpdateGender;
   /** @maxLength 2000 */
   description?: string;
   /**
