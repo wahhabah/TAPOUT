@@ -836,13 +836,124 @@ function ClerkQueryCacheInvalidator() {
   return null;
 }
 
+function WelcomeAccessModal() {
+  const { t } = useLanguage();
+  const { isLoaded, isSignedIn } = useUser();
+  const [location, setLocation] = useLocation();
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return sessionStorage.getItem('tapout-guest-dismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const onAuthRoute = location.startsWith('/sign-in') || location.startsWith('/sign-up');
+  const open = isLoaded && !isSignedIn && !dismissed && !onAuthRoute;
+
+  const continueAsGuest = useCallback(() => {
+    try {
+      sessionStorage.setItem('tapout-guest-dismissed', '1');
+    } catch {
+      // Ignore storage errors
+    }
+    setDismissed(true);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') continueAsGuest();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, continueAsGuest]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="welcome-modal-title"
+      data-testid="modal-welcome-access"
+    >
+      <div className="relative w-full max-w-md overflow-hidden rounded-[28px] border border-border bg-card p-6 shadow-2xl sm:p-8">
+        <button
+          type="button"
+          onClick={continueAsGuest}
+          className="absolute end-4 top-4 grid size-9 place-items-center rounded-full border border-border text-muted-foreground transition hover:border-primary/40 hover:text-foreground"
+          aria-label={t('Continue as a guest')}
+          data-testid="button-welcome-close"
+        >
+          <X size={16} />
+        </button>
+
+        <div className="flex items-center gap-2.5">
+          <span className="tapout-mark" aria-hidden="true" />
+          <span className="text-base font-extrabold tracking-[-.05em]">
+            TAPOUT<span className="ml-0.5 text-primary">.</span>
+          </span>
+        </div>
+
+        <h2
+          id="welcome-modal-title"
+          className="mt-5 text-2xl font-extrabold tracking-tight"
+        >
+          {t('Welcome to TAPOUT')}
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          {t('Choose how you want to start shopping. You can sign in, create an account, or browse and shop right away as a guest.')}
+        </p>
+
+        <div className="mt-6 flex flex-col gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              continueAsGuest();
+              setLocation('/sign-in');
+            }}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700"
+            data-testid="button-welcome-sign-in"
+          >
+            {t('Sign in')}
+            <ArrowRight size={15} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              continueAsGuest();
+              setLocation('/sign-up');
+            }}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-border bg-background px-5 py-3.5 text-sm font-bold text-foreground transition hover:border-primary/50 hover:text-primary"
+            data-testid="button-welcome-create-account"
+          >
+            {t('Create account')}
+          </button>
+
+          <button
+            type="button"
+            onClick={continueAsGuest}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-secondary px-5 py-3.5 text-sm font-bold text-secondary-foreground transition hover:bg-secondary/80"
+            data-testid="button-welcome-continue-guest"
+          >
+            {t('Continue as a guest')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function BusinessDashboardRoute(){return <PageFrame><BusinessDashboardPage/></PageFrame>}
 function BusinessAdminRoute(){return <PageFrame><BusinessAdminPage/></PageFrame>}
 function ClerkRoutes() {
   const {language}=useLanguage();
   const [location,setLocation]=useLocation();
   return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={{theme:shadcn,cssLayerName:'clerk',options:{logoPlacement:'inside',logoLinkUrl:basePath||'/',logoImageUrl:`${window.location.origin}${basePath}/logo.svg`},variables:{colorPrimary:'#2563EB',colorForeground:'#102b4a',colorMutedForeground:'#63758a',colorDanger:'#dc2626',colorBackground:'#ffffff',colorInput:'#f5f8fc',colorInputForeground:'#102b4a',colorNeutral:'#102b4a',fontFamily:language==='ar'?'Noto Sans Arabic, Manrope, sans-serif':'Manrope, sans-serif',borderRadius:'1rem'},elements:{rootBox:'w-full flex justify-center',cardBox:'bg-white rounded-3xl w-[440px] max-w-full overflow-hidden shadow-xl',card:'!shadow-none !border-0 !bg-transparent !rounded-none',footer:'!shadow-none !border-0 !bg-transparent !rounded-none',headerTitle:'text-[#102b4a] font-extrabold tracking-tight',headerSubtitle:'text-[#63758a]',socialButtonsBlockButtonText:'text-[#102b4a] font-semibold',formFieldLabel:'text-[#102b4a] font-semibold',footerActionLink:'text-[#2563EB] font-bold',footerActionText:'text-[#63758a]',dividerText:'text-[#63758a]',identityPreviewEditButton:'text-[#2563EB]',formFieldSuccessText:'text-emerald-700',alertText:'text-red-700',logoBox:'mb-2',logoImage:'rounded-xl',socialButtonsBlockButton:'border-[#dbe4ee] hover:bg-[#f2f7fd]',formButtonPrimary:'bg-[#2563EB] hover:bg-[#1d4ed8] font-bold',formFieldInput:'bg-[#f5f8fc] border-[#dbe4ee] text-[#102b4a]',footerAction:'bg-transparent',dividerLine:'bg-[#dbe4ee]',alert:'bg-red-50 border-red-200',otpCodeFieldInput:'border-[#dbe4ee] text-[#102b4a]',formFieldRow:'mb-4',main:'gap-5'}}} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={language==='ar'?arSA:{signIn:{start:{title:'Welcome back',subtitle:'Sign in to get back to your shops'}},signUp:{start:{title:'Make room for better shopping',subtitle:'Create your TAPOUT account'}}}} routerPush={to=>setLocation(stripBase(to))} routerReplace={to=>setLocation(stripBase(to),{replace:true})}>
-     <QueryClientProvider client={queryClient}><ClerkQueryCacheInvalidator/><div key={location} className="route-transition">
+     <QueryClientProvider client={queryClient}><ClerkQueryCacheInvalidator/><WelcomeAccessModal/><div key={location} className="route-transition">
        <Switch>
          <Route path="/" component={HomePage}/><Route path="/stores" component={StoresPage}/><Route path="/stores/:storeId" component={StorePage}/><Route path="/products/:productId" component={ProductPage}/>
          <Route path="/scan" component={QRScannerPage}/><Route path="/bags" component={ShoppingBagsPage}/><Route path="/cart" component={CartPage}/>
