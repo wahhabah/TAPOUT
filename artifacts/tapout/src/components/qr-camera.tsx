@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { BrowserQRCodeReader } from "@zxing/browser";
 import { NotFoundException } from "@zxing/library";
+import { useLanguage } from "@/lib/i18n";
 
 type QrCameraProps = {
   onScan: (value: string) => void;
 };
 
 export default function QrCamera({ onScan }: QrCameraProps) {
+  const { t } = useLanguage();
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<{ stop: () => void } | null>(null);
   const scannedRef = useRef(false);
@@ -19,7 +21,7 @@ export default function QrCamera({ onScan }: QrCameraProps) {
     const reader = new BrowserQRCodeReader();
 
     if (!navigator.mediaDevices?.getUserMedia) {
-      setError("Camera scanning is not available in this browser. Use the store directory or paste QR data below.");
+      setError(t("Camera scanning is not available in this browser. Use the store directory or paste QR data below."));
       return;
     }
 
@@ -37,7 +39,7 @@ export default function QrCamera({ onScan }: QrCameraProps) {
           !(scanError instanceof NotFoundException) &&
           !disposed
         ) {
-          setError("The camera could not read that code. Adjust the lighting or use manual store selection.");
+          setError(t("The camera could not read that code. Adjust the lighting or use manual store selection."));
         }
       })
       .then((controls) => {
@@ -46,7 +48,7 @@ export default function QrCamera({ onScan }: QrCameraProps) {
       })
       .catch(() => {
         if (!disposed) {
-          setError("Camera access was blocked or unavailable. Use the store directory or paste QR data below.");
+          setError(t("Camera access was blocked or unavailable. Use the store directory or paste QR data below."));
         }
       });
 
@@ -55,7 +57,7 @@ export default function QrCamera({ onScan }: QrCameraProps) {
       controlsRef.current?.stop();
       controlsRef.current = null;
     };
-  }, [onScan]);
+  }, [onScan, t]);
 
   return (
     <div className="overflow-hidden rounded-[24px] border border-border bg-slate-950">
@@ -64,7 +66,7 @@ export default function QrCamera({ onScan }: QrCameraProps) {
         className="aspect-video w-full object-cover"
         muted
         playsInline
-        aria-label="Live camera preview for scanning a store QR code"
+          aria-label={t("Live camera preview for scanning a store QR code")}
         data-testid="video-qr-camera"
       />
       {error ? (
@@ -77,7 +79,7 @@ export default function QrCamera({ onScan }: QrCameraProps) {
         </p>
       ) : (
         <p className="border-t border-white/10 px-4 py-3 text-sm text-slate-200">
-          Point your camera at a TAPOUT store QR code.
+          {t("Point your camera at a TAPOUT store QR code.")}
         </p>
       )}
     </div>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="30" y1="20" x2="610" y2="390" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#EEE5E6"/><stop offset="1" stop-color="#D7C9D2"/>
+    </linearGradient>
+    <linearGradient id="abaya" x1="257" y1="90" x2="365" y2="344" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#554251"/><stop offset="1" stop-color="#2D2934"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h640v400H0z"/>
+  <circle cx="112" cy="67" r="112" fill="#F7EFF0" fill-opacity=".78"/>
+  <path d="M85 340h470" stroke="#A997A1" stroke-width="4" stroke-linecap="round"/>
+  <path d="M138 340V95h108v245" fill="#E8DCDD"/>
+  <path d="M150 119h84m-84 39h84m-84 39h84m-84 39h84m-84 39h84" stroke="#CBBBC1" stroke-width="3"/>
+  <path d="M350 77c0-24 42-24 42 0" stroke="#8F7885" stroke-width="5"/>
+  <path d="M344 90h54" stroke="#8F7885" stroke-width="5" stroke-linecap="round"/>
+  <path d="m343 102 29-13 30 13 31 24-19 28-19-11 25 190H318l25-190-19 11-19-28 38-24Z" fill="url(#abaya)"/>
+  <path d="m372 92 8 233" stroke="#A88C9D" stroke-opacity=".7" stroke-width="4"/>
+  <path d="M445 140c19 0 35 16 35 35v34h-70v-34c0-19 16-35 35-35Z" fill="#B996A5" fill-opacity=".72"/>
+  <path d="M0 360c104-15 201 5 291 15 131 15 223 10 349-15v40H0v-40Z" fill="#BBA9B3" fill-opacity=".55"/>
+</svg>

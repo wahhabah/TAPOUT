@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="400" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E3ECF1"/><stop offset="1" stop-color="#BACBD5"/>
+    </linearGradient>
+    <linearGradient id="shoe" x1="192" y1="180" x2="454" y2="295" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FCFCF8"/><stop offset="1" stop-color="#A8B8C2"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h640v400H0z"/>
+  <circle cx="528" cy="64" r="123" fill="#F5F8F8" fill-opacity=".55"/>
+  <path d="M72 311h500" stroke="#6F808A" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>
+  <path d="M122 311V116h396v195" stroke="#8799A2" stroke-opacity=".5" stroke-width="4"/>
+  <path d="M122 180h396m-396 65h396" stroke="#8799A2" stroke-opacity=".45" stroke-width="3"/>
+  <path d="M169 279c26-9 49-33 69-70 8-15 22-20 37-8l37 30c30 18 64 18 93 25 24 6 38 17 43 36l4 16H163l6-29Z" fill="url(#shoe)" stroke="#71828C" stroke-width="4"/>
+  <path d="M190 294h249M246 226l19 12m-4-27 23 13m15-21 22 15" stroke="#758995" stroke-width="5" stroke-linecap="round"/>
+  <path d="M254 242c39 10 66 17 95 18" stroke="#63A7B2" stroke-width="6" stroke-linecap="round"/>
+  <path d="M0 358c121-31 244-11 351 7 101 17 182 7 289-15v50H0v-42Z" fill="#7D9AA6" fill-opacity=".42"/>
+</svg>

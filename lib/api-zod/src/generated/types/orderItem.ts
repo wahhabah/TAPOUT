@@ -7,10 +7,13 @@
  */
 
 export interface OrderItem {
+  id: number;
   name: string;
   imageUrl: string;
   unit: string;
   price: number;
   quantity: number;
   lineTotal: number;
+  /** @nullable */
+  verifiedAt: Date | null;
 }

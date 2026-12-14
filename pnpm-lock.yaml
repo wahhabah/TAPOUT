@@ -422,6 +422,10 @@ importers:
         version: 4.6.7
 
   artifacts/tapout:
+    dependencies:
+      '@clerk/localizations':
+        specifier: ^4.29.5
+        version: 4.29.5(react-dom@19.1.4(react@19.1.4))(react@19.1.4)
     devDependencies:
       '@clerk/react':
         specifier: ^6.22.1
@@ -775,6 +779,10 @@ packages:
     engines: {node: '>=20.9.0'}
     peerDependencies:
       express: ^4.17.0 || ^5.0.0
+
+  '@clerk/localizations@4.29.5':
+    resolution: {integrity: sha512-9yuUptU4Az/WHNni+h8qMK1lRk2KBa3z1BH+wDFAWCT5C+fV8hsb4kiZ8kroKS8yAnKdfz7i0HeM2e63Zgg6rA==}
+    engines: {node: '>=20.9.0'}
 
   '@clerk/mosaic@0.21.0':
     resolution: {integrity: sha512-MCe8PmhERN5D/yRWULQMuQ0yo2TpfXJt3RIubPG4dzzrvGQYBatX1GNE0IFzQYrOJ5aWUKiI1fGqROKtWxhOqA==}
@@ -3613,6 +3621,13 @@ snapshots:
       '@clerk/backend': 3.39.0(react-dom@19.1.4(react@19.1.4))(react@19.1.4)
       '@clerk/shared': 4.53.3(react-dom@19.1.4(react@19.1.4))(react@19.1.4)
       express: 5.3.0
+    transitivePeerDependencies:
+      - react
+      - react-dom
+
+  '@clerk/localizations@4.29.5(react-dom@19.1.4(react@19.1.4))(react@19.1.4)':
+    dependencies:
+      '@clerk/shared': 4.53.3(react-dom@19.1.4(react@19.1.4))(react@19.1.4)
     transitivePeerDependencies:
       - react
       - react-dom

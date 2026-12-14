@@ -25,18 +25,30 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  BusinessDashboard,
+  BusinessMembership,
+  BusinessMembershipInput,
+  BusinessOrder,
+  BusinessOrderItem,
+  BusinessOrderItemUpdate,
+  BusinessOrderUpdate,
   Cart,
   CartItemInput,
   CartQuantityInput,
   CartStoreInput,
+  ExitVerification,
   FavoriteInput,
   FavoriteResult,
   Favorites,
   HealthStatus,
+  LatestExitVerification,
   ListProductsParams,
   ListStoresParams,
   Order,
   Product,
+  ProductInput,
+  ProductUpdate,
+  ShoppingSession,
   ShoppingSummary,
   Store
 } from './api.schemas';
@@ -1629,4 +1641,1122 @@ export function useGetOrder<TData = Awaited<ReturnType<typeof getOrder>>, TError
 
 
 
+
+export const getGetLatestExitVerificationUrl = (orderId: string,) => {
+
+
+
+
+  return `/api/orders/${orderId}/exit-verifications`
+}
+
+/**
+ * @summary Get the latest recorded verification for a customer's order
+ */
+export const getLatestExitVerification = async (orderId: string, options?: Parameters<typeof customFetch>[1]): Promise<LatestExitVerification> => {
+
+  return customFetch<LatestExitVerification>(getGetLatestExitVerificationUrl(orderId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLatestExitVerificationQueryKey = (orderId: string,) => {
+    return [
+    `/api/orders/${orderId}/exit-verifications`
+    ] as const;
+    }
+
+
+export const getGetLatestExitVerificationQueryOptions = <TData = Awaited<ReturnType<typeof getLatestExitVerification>>, TError = ErrorType<void>>(orderId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLatestExitVerification>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLatestExitVerificationQueryKey(orderId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLatestExitVerification>>> = ({ signal }) => getLatestExitVerification(orderId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: orderId !== null && orderId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLatestExitVerification>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLatestExitVerificationQueryResult = NonNullable<Awaited<ReturnType<typeof getLatestExitVerification>>>
+export type GetLatestExitVerificationQueryError = ErrorType<void>
+
+
+/** @summary Get the latest recorded verification for a customer's order */
+export function useGetLatestExitVerification<TData = Awaited<ReturnType<typeof getLatestExitVerification>>, TError = ErrorType<void>>(
+ orderId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLatestExitVerification>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLatestExitVerification>>,
+          TError,
+          Awaited<ReturnType<typeof getLatestExitVerification>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get the latest recorded verification for a customer's order */
+export function useGetLatestExitVerification<TData = Awaited<ReturnType<typeof getLatestExitVerification>>, TError = ErrorType<void>>(
+ orderId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLatestExitVerification>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLatestExitVerification>>,
+          TError,
+          Awaited<ReturnType<typeof getLatestExitVerification>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get the latest recorded verification for a customer's order */
+export function useGetLatestExitVerification<TData = Awaited<ReturnType<typeof getLatestExitVerification>>, TError = ErrorType<void>>(
+ orderId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLatestExitVerification>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get the latest recorded verification for a customer's order */
+export function useGetLatestExitVerification<TData = Awaited<ReturnType<typeof getLatestExitVerification>>, TError = ErrorType<void>>(
+ orderId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLatestExitVerification>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLatestExitVerificationQueryOptions(orderId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateExitVerificationUrl = (orderId: string,) => {
+
+
+
+
+  return `/api/orders/${orderId}/exit-verifications`
+}
+
+/**
+ * @summary Record a simulated order and product verification check
+ */
+export const createExitVerification = async (orderId: string, options?: Parameters<typeof customFetch>[1]): Promise<ExitVerification> => {
+
+  return customFetch<ExitVerification>(getCreateExitVerificationUrl(orderId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateExitVerificationMutationKey = () => ['createExitVerification'] as const;
+
+export const getCreateExitVerificationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createExitVerification>>, TError,CreateExitVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createExitVerification>>, TError,CreateExitVerificationMutationVariables, TContext> => {
+
+const mutationKey = getCreateExitVerificationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createExitVerification>>, CreateExitVerificationMutationVariables> = (props) => {
+          const {orderId} = props ?? {};
+
+          return  createExitVerification(orderId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateExitVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof createExitVerification>>>
+
+    export type CreateExitVerificationMutationError = ErrorType<void>
+    export type CreateExitVerificationMutationVariables = {orderId: string}
+
+    /** @summary Record a simulated order and product verification check */
+export const useCreateExitVerification = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createExitVerification>>, TError,CreateExitVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createExitVerification>>,
+        TError,
+        CreateExitVerificationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateExitVerificationMutationOptions(options), queryClient);
+    }
+
+export const getListShoppingSessionsUrl = () => {
+
+
+
+
+  return `/api/shopping/sessions`
+}
+
+/**
+ * @summary List a customer's active and past shopping sessions
+ */
+export const listShoppingSessions = async ( options?: Parameters<typeof customFetch>[1]): Promise<ShoppingSession[]> => {
+
+  return customFetch<ShoppingSession[]>(getListShoppingSessionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListShoppingSessionsQueryKey = () => {
+    return [
+    `/api/shopping/sessions`
+    ] as const;
+    }
+
+
+export const getListShoppingSessionsQueryOptions = <TData = Awaited<ReturnType<typeof listShoppingSessions>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listShoppingSessions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListShoppingSessionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listShoppingSessions>>> = ({ signal }) => listShoppingSessions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listShoppingSessions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListShoppingSessionsQueryResult = NonNullable<Awaited<ReturnType<typeof listShoppingSessions>>>
+export type ListShoppingSessionsQueryError = ErrorType<unknown>
+
+
+/** @summary List a customer's active and past shopping sessions */
+export function useListShoppingSessions<TData = Awaited<ReturnType<typeof listShoppingSessions>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listShoppingSessions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listShoppingSessions>>,
+          TError,
+          Awaited<ReturnType<typeof listShoppingSessions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List a customer's active and past shopping sessions */
+export function useListShoppingSessions<TData = Awaited<ReturnType<typeof listShoppingSessions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listShoppingSessions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listShoppingSessions>>,
+          TError,
+          Awaited<ReturnType<typeof listShoppingSessions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List a customer's active and past shopping sessions */
+export function useListShoppingSessions<TData = Awaited<ReturnType<typeof listShoppingSessions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listShoppingSessions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List a customer's active and past shopping sessions */
+export function useListShoppingSessions<TData = Awaited<ReturnType<typeof listShoppingSessions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listShoppingSessions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListShoppingSessionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetBusinessDashboardUrl = () => {
+
+
+
+
+  return `/api/business/stores`
+}
+
+/**
+ * @summary List stores assigned to the signed-in business user
+ */
+export const getBusinessDashboard = async ( options?: Parameters<typeof customFetch>[1]): Promise<BusinessDashboard> => {
+
+  return customFetch<BusinessDashboard>(getGetBusinessDashboardUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBusinessDashboardQueryKey = () => {
+    return [
+    `/api/business/stores`
+    ] as const;
+    }
+
+
+export const getGetBusinessDashboardQueryOptions = <TData = Awaited<ReturnType<typeof getBusinessDashboard>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBusinessDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBusinessDashboardQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBusinessDashboard>>> = ({ signal }) => getBusinessDashboard({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBusinessDashboard>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBusinessDashboardQueryResult = NonNullable<Awaited<ReturnType<typeof getBusinessDashboard>>>
+export type GetBusinessDashboardQueryError = ErrorType<unknown>
+
+
+/** @summary List stores assigned to the signed-in business user */
+export function useGetBusinessDashboard<TData = Awaited<ReturnType<typeof getBusinessDashboard>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBusinessDashboard>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBusinessDashboard>>,
+          TError,
+          Awaited<ReturnType<typeof getBusinessDashboard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List stores assigned to the signed-in business user */
+export function useGetBusinessDashboard<TData = Awaited<ReturnType<typeof getBusinessDashboard>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBusinessDashboard>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBusinessDashboard>>,
+          TError,
+          Awaited<ReturnType<typeof getBusinessDashboard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List stores assigned to the signed-in business user */
+export function useGetBusinessDashboard<TData = Awaited<ReturnType<typeof getBusinessDashboard>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBusinessDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List stores assigned to the signed-in business user */
+export function useGetBusinessDashboard<TData = Awaited<ReturnType<typeof getBusinessDashboard>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBusinessDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBusinessDashboardQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListBusinessProductsUrl = (storeId: string,) => {
+
+
+
+
+  return `/api/business/stores/${storeId}/products`
+}
+
+/**
+ * @summary List products for an authorized store
+ */
+export const listBusinessProducts = async (storeId: string, options?: Parameters<typeof customFetch>[1]): Promise<Product[]> => {
+
+  return customFetch<Product[]>(getListBusinessProductsUrl(storeId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListBusinessProductsQueryKey = (storeId: string,) => {
+    return [
+    `/api/business/stores/${storeId}/products`
+    ] as const;
+    }
+
+
+export const getListBusinessProductsQueryOptions = <TData = Awaited<ReturnType<typeof listBusinessProducts>>, TError = ErrorType<void>>(storeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBusinessProducts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListBusinessProductsQueryKey(storeId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBusinessProducts>>> = ({ signal }) => listBusinessProducts(storeId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: storeId !== null && storeId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBusinessProducts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListBusinessProductsQueryResult = NonNullable<Awaited<ReturnType<typeof listBusinessProducts>>>
+export type ListBusinessProductsQueryError = ErrorType<void>
+
+
+/** @summary List products for an authorized store */
+export function useListBusinessProducts<TData = Awaited<ReturnType<typeof listBusinessProducts>>, TError = ErrorType<void>>(
+ storeId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBusinessProducts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listBusinessProducts>>,
+          TError,
+          Awaited<ReturnType<typeof listBusinessProducts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List products for an authorized store */
+export function useListBusinessProducts<TData = Awaited<ReturnType<typeof listBusinessProducts>>, TError = ErrorType<void>>(
+ storeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBusinessProducts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listBusinessProducts>>,
+          TError,
+          Awaited<ReturnType<typeof listBusinessProducts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List products for an authorized store */
+export function useListBusinessProducts<TData = Awaited<ReturnType<typeof listBusinessProducts>>, TError = ErrorType<void>>(
+ storeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBusinessProducts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List products for an authorized store */
+export function useListBusinessProducts<TData = Awaited<ReturnType<typeof listBusinessProducts>>, TError = ErrorType<void>>(
+ storeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBusinessProducts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListBusinessProductsQueryOptions(storeId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateBusinessProductUrl = (storeId: string,) => {
+
+
+
+
+  return `/api/business/stores/${storeId}/products`
+}
+
+/**
+ * @summary Add a product to an owned store
+ */
+export const createBusinessProduct = async (storeId: string,
+    productInput: ProductInput, options?: Parameters<typeof customFetch>[1]): Promise<Product> => {
+
+  return customFetch<Product>(getCreateBusinessProductUrl(storeId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(productInput)
+  }
+);}
+
+
+
+
+
+export const getCreateBusinessProductMutationKey = () => ['createBusinessProduct'] as const;
+
+export const getCreateBusinessProductMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBusinessProduct>>, TError,CreateBusinessProductMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createBusinessProduct>>, TError,CreateBusinessProductMutationVariables, TContext> => {
+
+const mutationKey = getCreateBusinessProductMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createBusinessProduct>>, CreateBusinessProductMutationVariables> = (props) => {
+          const {storeId,data} = props ?? {};
+
+          return  createBusinessProduct(storeId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateBusinessProductMutationResult = NonNullable<Awaited<ReturnType<typeof createBusinessProduct>>>
+    export type CreateBusinessProductMutationBody = BodyType<ProductInput>
+    export type CreateBusinessProductMutationError = ErrorType<void>
+    export type CreateBusinessProductMutationVariables = {storeId: string;data: BodyType<ProductInput>}
+
+    /** @summary Add a product to an owned store */
+export const useCreateBusinessProduct = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBusinessProduct>>, TError,CreateBusinessProductMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createBusinessProduct>>,
+        TError,
+        CreateBusinessProductMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateBusinessProductMutationOptions(options), queryClient);
+    }
+
+export const getUpdateBusinessProductUrl = (storeId: string,
+    productId: string,) => {
+
+
+
+
+  return `/api/business/stores/${storeId}/products/${productId}`
+}
+
+/**
+ * @summary Update an owned store product
+ */
+export const updateBusinessProduct = async (storeId: string,
+    productId: string,
+    productUpdate: ProductUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Product> => {
+
+  return customFetch<Product>(getUpdateBusinessProductUrl(storeId,productId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(productUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateBusinessProductMutationKey = () => ['updateBusinessProduct'] as const;
+
+export const getUpdateBusinessProductMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBusinessProduct>>, TError,UpdateBusinessProductMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateBusinessProduct>>, TError,UpdateBusinessProductMutationVariables, TContext> => {
+
+const mutationKey = getUpdateBusinessProductMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateBusinessProduct>>, UpdateBusinessProductMutationVariables> = (props) => {
+          const {storeId,productId,data} = props ?? {};
+
+          return  updateBusinessProduct(storeId,productId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateBusinessProductMutationResult = NonNullable<Awaited<ReturnType<typeof updateBusinessProduct>>>
+    export type UpdateBusinessProductMutationBody = BodyType<ProductUpdate>
+    export type UpdateBusinessProductMutationError = ErrorType<void>
+    export type UpdateBusinessProductMutationVariables = {storeId: string;productId: string;data: BodyType<ProductUpdate>}
+
+    /** @summary Update an owned store product */
+export const useUpdateBusinessProduct = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBusinessProduct>>, TError,UpdateBusinessProductMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateBusinessProduct>>,
+        TError,
+        UpdateBusinessProductMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateBusinessProductMutationOptions(options), queryClient);
+    }
+
+export const getListBusinessOrdersUrl = (storeId: string,) => {
+
+
+
+
+  return `/api/business/stores/${storeId}/orders`
+}
+
+/**
+ * @summary List orders for an authorized store
+ */
+export const listBusinessOrders = async (storeId: string, options?: Parameters<typeof customFetch>[1]): Promise<BusinessOrder[]> => {
+
+  return customFetch<BusinessOrder[]>(getListBusinessOrdersUrl(storeId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListBusinessOrdersQueryKey = (storeId: string,) => {
+    return [
+    `/api/business/stores/${storeId}/orders`
+    ] as const;
+    }
+
+
+export const getListBusinessOrdersQueryOptions = <TData = Awaited<ReturnType<typeof listBusinessOrders>>, TError = ErrorType<void>>(storeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBusinessOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListBusinessOrdersQueryKey(storeId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBusinessOrders>>> = ({ signal }) => listBusinessOrders(storeId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: storeId !== null && storeId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBusinessOrders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListBusinessOrdersQueryResult = NonNullable<Awaited<ReturnType<typeof listBusinessOrders>>>
+export type ListBusinessOrdersQueryError = ErrorType<void>
+
+
+/** @summary List orders for an authorized store */
+export function useListBusinessOrders<TData = Awaited<ReturnType<typeof listBusinessOrders>>, TError = ErrorType<void>>(
+ storeId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBusinessOrders>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listBusinessOrders>>,
+          TError,
+          Awaited<ReturnType<typeof listBusinessOrders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List orders for an authorized store */
+export function useListBusinessOrders<TData = Awaited<ReturnType<typeof listBusinessOrders>>, TError = ErrorType<void>>(
+ storeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBusinessOrders>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listBusinessOrders>>,
+          TError,
+          Awaited<ReturnType<typeof listBusinessOrders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List orders for an authorized store */
+export function useListBusinessOrders<TData = Awaited<ReturnType<typeof listBusinessOrders>>, TError = ErrorType<void>>(
+ storeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBusinessOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List orders for an authorized store */
+export function useListBusinessOrders<TData = Awaited<ReturnType<typeof listBusinessOrders>>, TError = ErrorType<void>>(
+ storeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBusinessOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListBusinessOrdersQueryOptions(storeId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateBusinessOrderUrl = (orderId: string,) => {
+
+
+
+
+  return `/api/business/orders/${orderId}`
+}
+
+/**
+ * @summary Advance an authorized store order
+ */
+export const updateBusinessOrder = async (orderId: string,
+    businessOrderUpdate: BusinessOrderUpdate, options?: Parameters<typeof customFetch>[1]): Promise<BusinessOrder> => {
+
+  return customFetch<BusinessOrder>(getUpdateBusinessOrderUrl(orderId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(businessOrderUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateBusinessOrderMutationKey = () => ['updateBusinessOrder'] as const;
+
+export const getUpdateBusinessOrderMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBusinessOrder>>, TError,UpdateBusinessOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateBusinessOrder>>, TError,UpdateBusinessOrderMutationVariables, TContext> => {
+
+const mutationKey = getUpdateBusinessOrderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateBusinessOrder>>, UpdateBusinessOrderMutationVariables> = (props) => {
+          const {orderId,data} = props ?? {};
+
+          return  updateBusinessOrder(orderId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateBusinessOrderMutationResult = NonNullable<Awaited<ReturnType<typeof updateBusinessOrder>>>
+    export type UpdateBusinessOrderMutationBody = BodyType<BusinessOrderUpdate>
+    export type UpdateBusinessOrderMutationError = ErrorType<void>
+    export type UpdateBusinessOrderMutationVariables = {orderId: string;data: BodyType<BusinessOrderUpdate>}
+
+    /** @summary Advance an authorized store order */
+export const useUpdateBusinessOrder = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBusinessOrder>>, TError,UpdateBusinessOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateBusinessOrder>>,
+        TError,
+        UpdateBusinessOrderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateBusinessOrderMutationOptions(options), queryClient);
+    }
+
+export const getUpdateBusinessOrderItemUrl = (orderId: string,
+    itemId: number,) => {
+
+
+
+
+  return `/api/business/orders/${orderId}/items/${itemId}`
+}
+
+/**
+ * @summary Record a simulated product verification
+ */
+export const updateBusinessOrderItem = async (orderId: string,
+    itemId: number,
+    businessOrderItemUpdate: BusinessOrderItemUpdate, options?: Parameters<typeof customFetch>[1]): Promise<BusinessOrderItem> => {
+
+  return customFetch<BusinessOrderItem>(getUpdateBusinessOrderItemUrl(orderId,itemId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(businessOrderItemUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateBusinessOrderItemMutationKey = () => ['updateBusinessOrderItem'] as const;
+
+export const getUpdateBusinessOrderItemMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBusinessOrderItem>>, TError,UpdateBusinessOrderItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateBusinessOrderItem>>, TError,UpdateBusinessOrderItemMutationVariables, TContext> => {
+
+const mutationKey = getUpdateBusinessOrderItemMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateBusinessOrderItem>>, UpdateBusinessOrderItemMutationVariables> = (props) => {
+          const {orderId,itemId,data} = props ?? {};
+
+          return  updateBusinessOrderItem(orderId,itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateBusinessOrderItemMutationResult = NonNullable<Awaited<ReturnType<typeof updateBusinessOrderItem>>>
+    export type UpdateBusinessOrderItemMutationBody = BodyType<BusinessOrderItemUpdate>
+    export type UpdateBusinessOrderItemMutationError = ErrorType<void>
+    export type UpdateBusinessOrderItemMutationVariables = {orderId: string;itemId: number;data: BodyType<BusinessOrderItemUpdate>}
+
+    /** @summary Record a simulated product verification */
+export const useUpdateBusinessOrderItem = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBusinessOrderItem>>, TError,UpdateBusinessOrderItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateBusinessOrderItem>>,
+        TError,
+        UpdateBusinessOrderItemMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateBusinessOrderItemMutationOptions(options), queryClient);
+    }
+
+export const getListBusinessMembershipsUrl = () => {
+
+
+
+
+  return `/api/business/admin/memberships`
+}
+
+/**
+ * @summary List store memberships as a platform administrator
+ */
+export const listBusinessMemberships = async ( options?: Parameters<typeof customFetch>[1]): Promise<BusinessMembership[]> => {
+
+  return customFetch<BusinessMembership[]>(getListBusinessMembershipsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListBusinessMembershipsQueryKey = () => {
+    return [
+    `/api/business/admin/memberships`
+    ] as const;
+    }
+
+
+export const getListBusinessMembershipsQueryOptions = <TData = Awaited<ReturnType<typeof listBusinessMemberships>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBusinessMemberships>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListBusinessMembershipsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBusinessMemberships>>> = ({ signal }) => listBusinessMemberships({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBusinessMemberships>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListBusinessMembershipsQueryResult = NonNullable<Awaited<ReturnType<typeof listBusinessMemberships>>>
+export type ListBusinessMembershipsQueryError = ErrorType<void>
+
+
+/** @summary List store memberships as a platform administrator */
+export function useListBusinessMemberships<TData = Awaited<ReturnType<typeof listBusinessMemberships>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBusinessMemberships>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listBusinessMemberships>>,
+          TError,
+          Awaited<ReturnType<typeof listBusinessMemberships>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List store memberships as a platform administrator */
+export function useListBusinessMemberships<TData = Awaited<ReturnType<typeof listBusinessMemberships>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBusinessMemberships>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listBusinessMemberships>>,
+          TError,
+          Awaited<ReturnType<typeof listBusinessMemberships>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List store memberships as a platform administrator */
+export function useListBusinessMemberships<TData = Awaited<ReturnType<typeof listBusinessMemberships>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBusinessMemberships>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List store memberships as a platform administrator */
+export function useListBusinessMemberships<TData = Awaited<ReturnType<typeof listBusinessMemberships>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBusinessMemberships>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListBusinessMembershipsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAssignBusinessMembershipUrl = () => {
+
+
+
+
+  return `/api/business/admin/memberships`
+}
+
+/**
+ * @summary Assign a user to a store as owner or staff
+ */
+export const assignBusinessMembership = async (businessMembershipInput: BusinessMembershipInput, options?: Parameters<typeof customFetch>[1]): Promise<BusinessMembership> => {
+
+  return customFetch<BusinessMembership>(getAssignBusinessMembershipUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(businessMembershipInput)
+  }
+);}
+
+
+
+
+
+export const getAssignBusinessMembershipMutationKey = () => ['assignBusinessMembership'] as const;
+
+export const getAssignBusinessMembershipMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignBusinessMembership>>, TError,AssignBusinessMembershipMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof assignBusinessMembership>>, TError,AssignBusinessMembershipMutationVariables, TContext> => {
+
+const mutationKey = getAssignBusinessMembershipMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof assignBusinessMembership>>, AssignBusinessMembershipMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  assignBusinessMembership(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AssignBusinessMembershipMutationResult = NonNullable<Awaited<ReturnType<typeof assignBusinessMembership>>>
+    export type AssignBusinessMembershipMutationBody = BodyType<BusinessMembershipInput>
+    export type AssignBusinessMembershipMutationError = ErrorType<void>
+    export type AssignBusinessMembershipMutationVariables = {data: BodyType<BusinessMembershipInput>}
+
+    /** @summary Assign a user to a store as owner or staff */
+export const useAssignBusinessMembership = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignBusinessMembership>>, TError,AssignBusinessMembershipMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof assignBusinessMembership>>,
+        TError,
+        AssignBusinessMembershipMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAssignBusinessMembershipMutationOptions(options), queryClient);
+    }
+
+export const getRemoveBusinessMembershipUrl = (membershipId: number,) => {
+
+
+
+
+  return `/api/business/admin/memberships/${membershipId}`
+}
+
+/**
+ * @summary Remove a store membership
+ */
+export const removeBusinessMembership = async (membershipId: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRemoveBusinessMembershipUrl(membershipId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveBusinessMembershipMutationKey = () => ['removeBusinessMembership'] as const;
+
+export const getRemoveBusinessMembershipMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeBusinessMembership>>, TError,RemoveBusinessMembershipMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeBusinessMembership>>, TError,RemoveBusinessMembershipMutationVariables, TContext> => {
+
+const mutationKey = getRemoveBusinessMembershipMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeBusinessMembership>>, RemoveBusinessMembershipMutationVariables> = (props) => {
+          const {membershipId} = props ?? {};
+
+          return  removeBusinessMembership(membershipId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveBusinessMembershipMutationResult = NonNullable<Awaited<ReturnType<typeof removeBusinessMembership>>>
+
+    export type RemoveBusinessMembershipMutationError = ErrorType<void>
+    export type RemoveBusinessMembershipMutationVariables = {membershipId: number}
+
+    /** @summary Remove a store membership */
+export const useRemoveBusinessMembership = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeBusinessMembership>>, TError,RemoveBusinessMembershipMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeBusinessMembership>>,
+        TError,
+        RemoveBusinessMembershipMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveBusinessMembershipMutationOptions(options), queryClient);
+    }
 

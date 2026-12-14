@@ -12,6 +12,10 @@ export interface Cart {
   storeId: string | null;
   /** @nullable */
   storeName: string | null;
+  /** @nullable */
+  sessionId: string | null;
+  /** @nullable */
+  sessionNumber: string | null;
   items: CartItem[];
   subtotal: number;
   itemCount: number;

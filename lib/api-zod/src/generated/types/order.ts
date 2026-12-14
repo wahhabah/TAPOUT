@@ -14,6 +14,10 @@ export interface Order {
   id: string;
   orderNumber: string;
   store: Store;
+  /** @nullable */
+  sessionId: string | null;
+  /** @nullable */
+  sessionNumber: string | null;
   items: OrderItem[];
   subtotal: number;
   total: number;

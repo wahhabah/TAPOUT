@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" fill="none">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="600" y2="600" gradientUnits="userSpaceOnUse"><stop stop-color="#F1EADF"/><stop offset="1" stop-color="#D7DFD9"/></linearGradient><linearGradient id="cloth" x1="220" y1="152" x2="378" y2="465" gradientUnits="userSpaceOnUse"><stop stop-color="#FAF8F2"/><stop offset="1" stop-color="#C4CEC5"/></linearGradient></defs>
+  <path fill="url(#bg)" d="M0 0h600v600H0z"/><circle cx="488" cy="111" r="120" fill="#fff" fill-opacity=".28"/>
+  <path d="M191 117c0-34 65-34 65 0" stroke="#6D776E" stroke-width="9" stroke-linecap="round"/><path d="M176 129h95" stroke="#6D776E" stroke-width="9" stroke-linecap="round"/>
+  <path d="m185 158 37-29 38 29 47 18-21 49-21-8v224H179V217l-21 8-20-49 47-18Z" fill="url(#cloth)"/>
+  <path d="M222 130c4 28 25 42 38 42" stroke="#A9B2A9" stroke-width="7" stroke-linecap="round"/>
+  <path d="M300 478h-50" stroke="#A7B1A7" stroke-opacity=".5" stroke-width="5" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="400" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#DDE4E9"/><stop offset="1" stop-color="#B9C7D1"/>
+    </linearGradient>
+    <linearGradient id="hoodie" x1="278" y1="95" x2="390" y2="315" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6B7889"/><stop offset="1" stop-color="#354357"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h640v400H0z"/>
+  <path d="M42 0h164v400H42z" fill="#EDF0F1" fill-opacity=".65"/>
+  <path d="M72 0v400m102-400v400" stroke="#C3CDD2" stroke-width="4"/>
+  <path d="M261 78h255" stroke="#586575" stroke-width="5" stroke-linecap="round"/>
+  <path d="M356 78c0-28 43-28 43 0" stroke="#586575" stroke-width="5"/>
+  <path d="M285 84v47m110-47v47m111-47v47" stroke="#657182" stroke-width="3"/>
+  <path d="m265 137 20-16 23 16 28 13-13 30-11-5v127h-53V175l-11 5-13-30 30-13Z" fill="url(#hoodie)"/>
+  <path d="M310 123c0-34 55-34 55 0v21h-55v-21Z" fill="#596779"/>
+  <path d="M320 179v44h36v-44m-36 44-14 20h64l-14-20" stroke="#AAB6C0" stroke-opacity=".8" stroke-width="4"/>
+  <path d="m418 137 18-15 20 15 26 12-11 28-10-4v129h-48V173l-10 4-12-28 27-12Z" fill="#BF715E"/>
+  <path d="M0 341c121-23 239-17 340 2 111 21 191 21 300-8v65H0v-59Z" fill="#8394A3" fill-opacity=".45"/>
+</svg>

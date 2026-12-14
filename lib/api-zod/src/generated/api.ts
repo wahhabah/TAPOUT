@@ -170,6 +170,8 @@ export const ToggleFavoriteResponse = zod.object({
 export const GetCartResponse = zod.object({
   "storeId": zod.string().nullable(),
   "storeName": zod.string().nullable(),
+  "sessionId": zod.string().nullable(),
+  "sessionNumber": zod.string().nullable(),
   "items": zod.array(zod.object({
   "product": zod.object({
   "id": zod.string(),
@@ -198,6 +200,8 @@ export const GetCartResponse = zod.object({
 export const ClearCartResponse = zod.object({
   "storeId": zod.string().nullable(),
   "storeName": zod.string().nullable(),
+  "sessionId": zod.string().nullable(),
+  "sessionNumber": zod.string().nullable(),
   "items": zod.array(zod.object({
   "product": zod.object({
   "id": zod.string(),
@@ -230,6 +234,8 @@ export const SelectCartStoreBody = zod.object({
 export const SelectCartStoreResponse = zod.object({
   "storeId": zod.string().nullable(),
   "storeName": zod.string().nullable(),
+  "sessionId": zod.string().nullable(),
+  "sessionNumber": zod.string().nullable(),
   "items": zod.array(zod.object({
   "product": zod.object({
   "id": zod.string(),
@@ -268,6 +274,8 @@ export const AddCartItemBody = zod.object({
 export const AddCartItemResponse = zod.object({
   "storeId": zod.string().nullable(),
   "storeName": zod.string().nullable(),
+  "sessionId": zod.string().nullable(),
+  "sessionNumber": zod.string().nullable(),
   "items": zod.array(zod.object({
   "product": zod.object({
   "id": zod.string(),
@@ -309,6 +317,8 @@ export const UpdateCartItemBody = zod.object({
 export const UpdateCartItemResponse = zod.object({
   "storeId": zod.string().nullable(),
   "storeName": zod.string().nullable(),
+  "sessionId": zod.string().nullable(),
+  "sessionNumber": zod.string().nullable(),
   "items": zod.array(zod.object({
   "product": zod.object({
   "id": zod.string(),
@@ -341,6 +351,8 @@ export const RemoveCartItemParams = zod.object({
 export const RemoveCartItemResponse = zod.object({
   "storeId": zod.string().nullable(),
   "storeName": zod.string().nullable(),
+  "sessionId": zod.string().nullable(),
+  "sessionNumber": zod.string().nullable(),
   "items": zod.array(zod.object({
   "product": zod.object({
   "id": zod.string(),
@@ -381,13 +393,17 @@ export const ListOrdersResponseItem = zod.object({
   "rating": zod.number().optional(),
   "productCount": zod.int().optional()
 }),
+  "sessionId": zod.string().nullable(),
+  "sessionNumber": zod.string().nullable(),
   "items": zod.array(zod.object({
+  "id": zod.int(),
   "name": zod.string(),
   "imageUrl": zod.string(),
   "unit": zod.string(),
   "price": zod.number(),
   "quantity": zod.int(),
-  "lineTotal": zod.number()
+  "lineTotal": zod.number(),
+  "verifiedAt": zod.coerce.date().nullable()
 })),
   "subtotal": zod.number(),
   "total": zod.number(),
@@ -416,13 +432,17 @@ export const CheckoutResponse = zod.object({
   "rating": zod.number().optional(),
   "productCount": zod.int().optional()
 }),
+  "sessionId": zod.string().nullable(),
+  "sessionNumber": zod.string().nullable(),
   "items": zod.array(zod.object({
+  "id": zod.int(),
   "name": zod.string(),
   "imageUrl": zod.string(),
   "unit": zod.string(),
   "price": zod.number(),
   "quantity": zod.int(),
-  "lineTotal": zod.number()
+  "lineTotal": zod.number(),
+  "verifiedAt": zod.coerce.date().nullable()
 })),
   "subtotal": zod.number(),
   "total": zod.number(),
@@ -454,13 +474,17 @@ export const GetOrderResponse = zod.object({
   "rating": zod.number().optional(),
   "productCount": zod.int().optional()
 }),
+  "sessionId": zod.string().nullable(),
+  "sessionNumber": zod.string().nullable(),
   "items": zod.array(zod.object({
+  "id": zod.int(),
   "name": zod.string(),
   "imageUrl": zod.string(),
   "unit": zod.string(),
   "price": zod.number(),
   "quantity": zod.int(),
-  "lineTotal": zod.number()
+  "lineTotal": zod.number(),
+  "verifiedAt": zod.coerce.date().nullable()
 })),
   "subtotal": zod.number(),
   "total": zod.number(),
@@ -468,5 +492,362 @@ export const GetOrderResponse = zod.object({
   "paymentStatus": zod.enum(['pending', 'paid']),
   "createdAt": zod.coerce.date()
 })
+
+
+/**
+ * @summary Get the latest recorded verification for a customer's order
+ */
+export const GetLatestExitVerificationParams = zod.object({
+  "orderId": zod.coerce.string()
+})
+
+export const GetLatestExitVerificationResponse = zod.object({
+  "verification": zod.union([zod.object({
+  "id": zod.string(),
+  "sessionId": zod.string().nullable(),
+  "orderId": zod.string(),
+  "result": zod.enum(['cleared', 'blocked_pending_payment', 'blocked_order_not_ready', 'blocked_unverified_products', 'blocked_missing_session']),
+  "orderStatus": zod.string(),
+  "paymentStatus": zod.string(),
+  "verifiedItemCount": zod.int(),
+  "totalItemCount": zod.int(),
+  "checkedAt": zod.coerce.date()
+}),zod.null()])
+})
+
+
+/**
+ * @summary Record a simulated order and product verification check
+ */
+export const CreateExitVerificationParams = zod.object({
+  "orderId": zod.coerce.string()
+})
+
+export const CreateExitVerificationResponse = zod.object({
+  "id": zod.string(),
+  "sessionId": zod.string().nullable(),
+  "orderId": zod.string(),
+  "result": zod.enum(['cleared', 'blocked_pending_payment', 'blocked_order_not_ready', 'blocked_unverified_products', 'blocked_missing_session']),
+  "orderStatus": zod.string(),
+  "paymentStatus": zod.string(),
+  "verifiedItemCount": zod.int(),
+  "totalItemCount": zod.int(),
+  "checkedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List a customer's active and past shopping sessions
+ */
+export const ListShoppingSessionsResponseItem = zod.object({
+  "id": zod.string(),
+  "sessionNumber": zod.string(),
+  "storeId": zod.string(),
+  "storeName": zod.string(),
+  "status": zod.enum(['active', 'checked_out', 'abandoned']),
+  "startedAt": zod.coerce.date(),
+  "endedAt": zod.coerce.date().nullable(),
+  "orderId": zod.string().nullable(),
+  "itemCount": zod.int()
+})
+export const ListShoppingSessionsResponse = zod.array(ListShoppingSessionsResponseItem)
+
+
+/**
+ * @summary List stores assigned to the signed-in business user
+ */
+export const GetBusinessDashboardResponse = zod.object({
+  "isPlatformAdmin": zod.boolean(),
+  "stores": zod.array(zod.object({
+  "store": zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "description": zod.string(),
+  "imageUrl": zod.string(),
+  "logoText": zod.string().optional(),
+  "status": zod.enum(['supported', 'coming-soon']),
+  "location": zod.string(),
+  "rating": zod.number().optional(),
+  "productCount": zod.int().optional()
+}),
+  "role": zod.enum(['owner', 'staff'])
+}))
+})
+
+
+/**
+ * @summary List products for an authorized store
+ */
+export const ListBusinessProductsParams = zod.object({
+  "storeId": zod.coerce.string()
+})
+
+export const ListBusinessProductsResponseItem = zod.object({
+  "id": zod.string(),
+  "storeId": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "description": zod.string(),
+  "imageUrl": zod.string(),
+  "price": zod.number(),
+  "unit": zod.string(),
+  "featured": zod.boolean().optional(),
+  "inStock": zod.boolean().optional(),
+  "specifications": zod.array(zod.string()).optional()
+})
+export const ListBusinessProductsResponse = zod.array(ListBusinessProductsResponseItem)
+
+
+/**
+ * @summary Add a product to an owned store
+ */
+export const CreateBusinessProductParams = zod.object({
+  "storeId": zod.coerce.string()
+})
+
+export const createBusinessProductBodyNameMin = 1;
+export const createBusinessProductBodyNameMax = 160;
+
+export const createBusinessProductBodyCategoryMin = 1;
+export const createBusinessProductBodyCategoryMax = 80;
+
+export const createBusinessProductBodyDescriptionMax = 2000;
+
+export const createBusinessProductBodyImageUrlMin = 1;
+export const createBusinessProductBodyImageUrlMax = 2048;
+
+export const createBusinessProductBodyPriceMin = 0;
+export const createBusinessProductBodyPriceMax = 1000000;
+
+export const createBusinessProductBodyUnitMin = 1;
+export const createBusinessProductBodyUnitMax = 80;
+
+export const createBusinessProductBodySpecificationsItemMax = 250;
+
+export const createBusinessProductBodySpecificationsMax = 30;
+
+
+
+export const CreateBusinessProductBody = zod.object({
+  "name": zod.string().min(createBusinessProductBodyNameMin).max(createBusinessProductBodyNameMax),
+  "category": zod.string().min(createBusinessProductBodyCategoryMin).max(createBusinessProductBodyCategoryMax),
+  "description": zod.string().max(createBusinessProductBodyDescriptionMax),
+  "imageUrl": zod.string().min(createBusinessProductBodyImageUrlMin).max(createBusinessProductBodyImageUrlMax),
+  "price": zod.number().min(createBusinessProductBodyPriceMin).max(createBusinessProductBodyPriceMax),
+  "unit": zod.string().min(createBusinessProductBodyUnitMin).max(createBusinessProductBodyUnitMax),
+  "featured": zod.boolean().optional(),
+  "inStock": zod.boolean().optional(),
+  "specifications": zod.array(zod.string().max(createBusinessProductBodySpecificationsItemMax)).max(createBusinessProductBodySpecificationsMax).optional()
+})
+
+export const CreateBusinessProductResponse = zod.object({
+  "id": zod.string(),
+  "storeId": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "description": zod.string(),
+  "imageUrl": zod.string(),
+  "price": zod.number(),
+  "unit": zod.string(),
+  "featured": zod.boolean().optional(),
+  "inStock": zod.boolean().optional(),
+  "specifications": zod.array(zod.string()).optional()
+})
+
+
+/**
+ * @summary Update an owned store product
+ */
+export const UpdateBusinessProductParams = zod.object({
+  "storeId": zod.coerce.string(),
+  "productId": zod.coerce.string()
+})
+
+export const updateBusinessProductBodyNameMin = 1;
+export const updateBusinessProductBodyNameMax = 160;
+
+export const updateBusinessProductBodyCategoryMin = 1;
+export const updateBusinessProductBodyCategoryMax = 80;
+
+export const updateBusinessProductBodyDescriptionMax = 2000;
+
+export const updateBusinessProductBodyImageUrlMin = 1;
+export const updateBusinessProductBodyImageUrlMax = 2048;
+
+export const updateBusinessProductBodyPriceMin = 0;
+export const updateBusinessProductBodyPriceMax = 1000000;
+
+export const updateBusinessProductBodyUnitMin = 1;
+export const updateBusinessProductBodyUnitMax = 80;
+
+export const updateBusinessProductBodySpecificationsItemMax = 250;
+
+export const updateBusinessProductBodySpecificationsMax = 30;
+
+
+
+export const UpdateBusinessProductBody = zod.object({
+  "name": zod.string().min(updateBusinessProductBodyNameMin).max(updateBusinessProductBodyNameMax).optional(),
+  "category": zod.string().min(updateBusinessProductBodyCategoryMin).max(updateBusinessProductBodyCategoryMax).optional(),
+  "description": zod.string().max(updateBusinessProductBodyDescriptionMax).optional(),
+  "imageUrl": zod.string().min(updateBusinessProductBodyImageUrlMin).max(updateBusinessProductBodyImageUrlMax).optional(),
+  "price": zod.number().min(updateBusinessProductBodyPriceMin).max(updateBusinessProductBodyPriceMax).optional(),
+  "unit": zod.string().min(updateBusinessProductBodyUnitMin).max(updateBusinessProductBodyUnitMax).optional(),
+  "featured": zod.boolean().optional(),
+  "inStock": zod.boolean().optional(),
+  "specifications": zod.array(zod.string().max(updateBusinessProductBodySpecificationsItemMax)).max(updateBusinessProductBodySpecificationsMax).optional()
+})
+
+export const UpdateBusinessProductResponse = zod.object({
+  "id": zod.string(),
+  "storeId": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "description": zod.string(),
+  "imageUrl": zod.string(),
+  "price": zod.number(),
+  "unit": zod.string(),
+  "featured": zod.boolean().optional(),
+  "inStock": zod.boolean().optional(),
+  "specifications": zod.array(zod.string()).optional()
+})
+
+
+/**
+ * @summary List orders for an authorized store
+ */
+export const ListBusinessOrdersParams = zod.object({
+  "storeId": zod.coerce.string()
+})
+
+export const ListBusinessOrdersResponseItem = zod.object({
+  "id": zod.string(),
+  "orderNumber": zod.string(),
+  "customerId": zod.string(),
+  "sessionNumber": zod.string().nullable(),
+  "status": zod.enum(['received', 'preparing', 'ready', 'completed']),
+  "paymentStatus": zod.enum(['pending', 'paid']),
+  "total": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "imageUrl": zod.string(),
+  "unit": zod.string(),
+  "price": zod.number(),
+  "quantity": zod.int(),
+  "lineTotal": zod.number(),
+  "verifiedAt": zod.coerce.date().nullable()
+}))
+})
+export const ListBusinessOrdersResponse = zod.array(ListBusinessOrdersResponseItem)
+
+
+/**
+ * @summary Advance an authorized store order
+ */
+export const UpdateBusinessOrderParams = zod.object({
+  "orderId": zod.coerce.string()
+})
+
+export const UpdateBusinessOrderBody = zod.object({
+  "status": zod.enum(['preparing', 'ready', 'completed'])
+})
+
+export const UpdateBusinessOrderResponse = zod.object({
+  "id": zod.string(),
+  "orderNumber": zod.string(),
+  "customerId": zod.string(),
+  "sessionNumber": zod.string().nullable(),
+  "status": zod.enum(['received', 'preparing', 'ready', 'completed']),
+  "paymentStatus": zod.enum(['pending', 'paid']),
+  "total": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "imageUrl": zod.string(),
+  "unit": zod.string(),
+  "price": zod.number(),
+  "quantity": zod.int(),
+  "lineTotal": zod.number(),
+  "verifiedAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * @summary Record a simulated product verification
+ */
+export const UpdateBusinessOrderItemParams = zod.object({
+  "orderId": zod.coerce.string(),
+  "itemId": zod.coerce.number().int()
+})
+
+export const UpdateBusinessOrderItemBody = zod.object({
+  "verified": zod.boolean()
+})
+
+export const UpdateBusinessOrderItemResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "imageUrl": zod.string(),
+  "unit": zod.string(),
+  "price": zod.number(),
+  "quantity": zod.int(),
+  "lineTotal": zod.number(),
+  "verifiedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary List store memberships as a platform administrator
+ */
+export const ListBusinessMembershipsResponseItem = zod.object({
+  "id": zod.int(),
+  "storeId": zod.string(),
+  "storeName": zod.string(),
+  "userId": zod.string(),
+  "role": zod.enum(['owner', 'staff']),
+  "grantedBy": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+export const ListBusinessMembershipsResponse = zod.array(ListBusinessMembershipsResponseItem)
+
+
+/**
+ * @summary Assign a user to a store as owner or staff
+ */
+export const assignBusinessMembershipBodyUserIdMin = 1;
+export const assignBusinessMembershipBodyUserIdMax = 255;
+
+
+
+export const AssignBusinessMembershipBody = zod.object({
+  "storeId": zod.string(),
+  "userId": zod.string().min(assignBusinessMembershipBodyUserIdMin).max(assignBusinessMembershipBodyUserIdMax),
+  "role": zod.enum(['owner', 'staff'])
+})
+
+export const AssignBusinessMembershipResponse = zod.object({
+  "id": zod.int(),
+  "storeId": zod.string(),
+  "storeName": zod.string(),
+  "userId": zod.string(),
+  "role": zod.enum(['owner', 'staff']),
+  "grantedBy": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Remove a store membership
+ */
+export const RemoveBusinessMembershipParams = zod.object({
+  "membershipId": zod.coerce.number().int()
+})
+
+export const RemoveBusinessMembershipResponse = zod.void()
 
 

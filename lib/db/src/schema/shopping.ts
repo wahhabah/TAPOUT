@@ -6,6 +6,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { storesTable, productsTable } from "./catalog";
+import { shoppingSessionsTable } from "./sessions";
 
 export const cartsTable = pgTable(
   "tapout_carts",
@@ -13,6 +14,9 @@ export const cartsTable = pgTable(
     id: serial("id").primaryKey(),
     userId: text("user_id").notNull(),
     storeId: text("store_id").references(() => storesTable.id, {
+      onDelete: "set null",
+    }),
+    sessionId: text("session_id").references(() => shoppingSessionsTable.id, {
       onDelete: "set null",
     }),
   },

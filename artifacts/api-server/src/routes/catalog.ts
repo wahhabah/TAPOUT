@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, or } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import {
   GetProductParams,
@@ -13,6 +13,7 @@ import {
 import { db, productsTable, storesTable } from "@workspace/db";
 
 const router: IRouter = Router();
+const apparelStoreFilter = sql`lower(${storesTable.category}) IN ('fashion', 'clothing', 'apparel', 'sneakers')`;
 
 function publicProduct(
   product: typeof productsTable.$inferSelect,
@@ -40,7 +41,7 @@ router.get("/stores", async (req, res): Promise<void> => {
   }
 
   const { search, category } = parsed.data;
-  const clauses = [];
+  const clauses = [apparelStoreFilter];
   if (search) {
     clauses.push(
       or(
@@ -58,7 +59,10 @@ router.get("/stores", async (req, res): Promise<void> => {
     .select()
     .from(storesTable)
     .where(clauses.length ? and(...clauses) : undefined)
-    .orderBy(asc(storesTable.name));
+    .orderBy(
+      sql`CASE WHEN lower(${storesTable.category}) IN ('fashion', 'clothing', 'apparel') THEN 0 WHEN lower(${storesTable.category}) = 'sneakers' THEN 1 ELSE 2 END`,
+      asc(storesTable.name),
+    );
   res.json(ListStoresResponse.parse(stores));
 });
 
@@ -71,7 +75,7 @@ router.get("/stores/:storeId", async (req, res): Promise<void> => {
   const [store] = await db
     .select()
     .from(storesTable)
-    .where(eq(storesTable.id, params.data.storeId))
+    .where(and(eq(storesTable.id, params.data.storeId), apparelStoreFilter))
     .limit(1);
   if (!store) {
     res.status(404).json({ error: "Store not found" });
@@ -87,7 +91,14 @@ router.get("/products", async (req, res): Promise<void> => {
     return;
   }
   const { storeId, search, category, sort } = parsed.data;
-  const clauses = [eq(productsTable.storeId, storeId)];
+  const apparelStoreIds = db
+    .select({ id: storesTable.id })
+    .from(storesTable)
+    .where(apparelStoreFilter);
+  const clauses = [
+    eq(productsTable.storeId, storeId),
+    inArray(productsTable.storeId, apparelStoreIds),
+  ];
   if (search) {
     clauses.push(
       or(
@@ -123,10 +134,19 @@ router.get("/products/:productId", async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
+  const apparelStoreIds = db
+    .select({ id: storesTable.id })
+    .from(storesTable)
+    .where(apparelStoreFilter);
   const [product] = await db
     .select()
     .from(productsTable)
-    .where(eq(productsTable.id, params.data.productId))
+    .where(
+      and(
+        eq(productsTable.id, params.data.productId),
+        inArray(productsTable.storeId, apparelStoreIds),
+      ),
+    )
     .limit(1);
   if (!product) {
     res.status(404).json({ error: "Product not found" });

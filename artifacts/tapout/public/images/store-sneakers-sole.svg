@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="400" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F1E8DD"/><stop offset="1" stop-color="#D5C4B3"/>
+    </linearGradient>
+    <linearGradient id="shoe" x1="205" y1="169" x2="445" y2="289" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C17B61"/><stop offset="1" stop-color="#77483E"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h640v400H0z"/>
+  <path d="M0 306c136-26 271-18 398-2 84 11 161 13 242-5v101H0V306Z" fill="#BDA895" fill-opacity=".55"/>
+  <path d="M129 302h383l-30 23H160l-31-23Z" fill="#9D8977"/>
+  <path d="M169 278c28-7 53-31 73-69 8-15 23-20 37-8l37 30c30 18 63 18 92 25 25 6 38 17 44 36l4 14H163l6-28Z" fill="url(#shoe)" stroke="#704B43" stroke-width="4"/>
+  <path d="M190 293h249" stroke="#F2DED0" stroke-width="7" stroke-linecap="round"/>
+  <path d="M245 225l21 13m-3-27 24 14m15-22 22 15m-44 24 20 11" stroke="#E8B99F" stroke-width="5" stroke-linecap="round"/>
+  <path d="M254 241c40 11 67 17 96 18" stroke="#F4D4C3" stroke-width="6" stroke-linecap="round"/>
+  <path d="M510 83v191" stroke="#9D8977" stroke-opacity=".45" stroke-width="4"/>
+  <circle cx="510" cy="65" r="22" stroke="#9D8977" stroke-opacity=".55" stroke-width="4"/>
+</svg>

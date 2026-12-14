@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="600" y2="600" gradientUnits="userSpaceOnUse"><stop stop-color="#E3E8DE"/><stop offset="1" stop-color="#C6D0BD"/></linearGradient>
+    <linearGradient id="upper" x1="143" y1="205" x2="469" y2="414" gradientUnits="userSpaceOnUse"><stop stop-color="#C4D0B4"/><stop offset="1" stop-color="#71836F"/></linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h600v600H0z"/><path d="M0 482c127-46 297-34 600-62v180H0V482Z" fill="#84917B" fill-opacity=".25"/>
+  <path d="M100 391c44-10 84-51 117-109 13-23 35-30 56-12l62 49c47 29 98 30 144 40 39 9 61 29 69 60l6 24H91l9-52Z" fill="url(#upper)" stroke="#5F735F" stroke-width="7"/>
+  <path d="M136 437h392" stroke="#526653" stroke-width="17" stroke-linecap="round"/>
+  <path d="m219 283 36 24m-8-42 39 24m-3-43 42 26m-47 40 34 19" stroke="#E5E9DC" stroke-width="10" stroke-linecap="round"/>
+  <path d="M257 319c60 17 103 25 151 28" stroke="#D47D50" stroke-width="14" stroke-linecap="round"/>
+  <path d="M154 438v-14m42 14v-14m43 14v-14m43 14v-14m43 14v-14m43 14v-14m43 14v-14m43 14v-14" stroke="#C9D2C0" stroke-width="6"/>
+</svg>

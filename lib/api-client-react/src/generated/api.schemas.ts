@@ -105,6 +105,10 @@ export interface Cart {
   storeId: string | null;
   /** @nullable */
   storeName: string | null;
+  /** @nullable */
+  sessionId: string | null;
+  /** @nullable */
+  sessionNumber: string | null;
   items: CartItem[];
   subtotal: number;
   itemCount: number;
@@ -129,24 +133,270 @@ export const OrderPaymentStatus = {
 } as const;
 
 export interface OrderItem {
+  id: number;
   name: string;
   imageUrl: string;
   unit: string;
   price: number;
   quantity: number;
   lineTotal: number;
+  /** @nullable */
+  verifiedAt: string | null;
 }
 
 export interface Order {
   id: string;
   orderNumber: string;
   store: Store;
+  /** @nullable */
+  sessionId: string | null;
+  /** @nullable */
+  sessionNumber: string | null;
   items: OrderItem[];
   subtotal: number;
   total: number;
   status: OrderStatus;
   paymentStatus: OrderPaymentStatus;
   createdAt: string;
+}
+
+export interface ProductInput {
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  name: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  category: string;
+  /** @maxLength 2000 */
+  description: string;
+  /**
+     * @minLength 1
+     * @maxLength 2048
+     */
+  imageUrl: string;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  price: number;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  unit: string;
+  featured?: boolean;
+  inStock?: boolean;
+  /**
+     * @maxItems 30
+     * @items.maxLength 250
+     */
+  specifications?: string[];
+}
+
+export interface ProductUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  name?: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  category?: string;
+  /** @maxLength 2000 */
+  description?: string;
+  /**
+     * @minLength 1
+     * @maxLength 2048
+     */
+  imageUrl?: string;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  price?: number;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  unit?: string;
+  featured?: boolean;
+  inStock?: boolean;
+  /**
+     * @maxItems 30
+     * @items.maxLength 250
+     */
+  specifications?: string[];
+}
+
+export type ShoppingSessionStatus = typeof ShoppingSessionStatus[keyof typeof ShoppingSessionStatus];
+
+
+export const ShoppingSessionStatus = {
+  active: 'active',
+  checked_out: 'checked_out',
+  abandoned: 'abandoned',
+} as const;
+
+export interface ShoppingSession {
+  id: string;
+  sessionNumber: string;
+  storeId: string;
+  storeName: string;
+  status: ShoppingSessionStatus;
+  startedAt: string;
+  /** @nullable */
+  endedAt: string | null;
+  /** @nullable */
+  orderId: string | null;
+  itemCount: number;
+}
+
+export type ExitVerificationResult = typeof ExitVerificationResult[keyof typeof ExitVerificationResult];
+
+
+export const ExitVerificationResult = {
+  cleared: 'cleared',
+  blocked_pending_payment: 'blocked_pending_payment',
+  blocked_order_not_ready: 'blocked_order_not_ready',
+  blocked_unverified_products: 'blocked_unverified_products',
+  blocked_missing_session: 'blocked_missing_session',
+} as const;
+
+export interface ExitVerification {
+  id: string;
+  /** @nullable */
+  sessionId: string | null;
+  orderId: string;
+  result: ExitVerificationResult;
+  orderStatus: string;
+  paymentStatus: string;
+  verifiedItemCount: number;
+  totalItemCount: number;
+  checkedAt: string;
+}
+
+export interface LatestExitVerification {
+  verification: ExitVerification | null;
+}
+
+export type BusinessStoreRole = typeof BusinessStoreRole[keyof typeof BusinessStoreRole];
+
+
+export const BusinessStoreRole = {
+  owner: 'owner',
+  staff: 'staff',
+} as const;
+
+export interface BusinessStore {
+  store: Store;
+  role: BusinessStoreRole;
+}
+
+export interface BusinessDashboard {
+  isPlatformAdmin: boolean;
+  stores: BusinessStore[];
+}
+
+export type BusinessMembershipRole = typeof BusinessMembershipRole[keyof typeof BusinessMembershipRole];
+
+
+export const BusinessMembershipRole = {
+  owner: 'owner',
+  staff: 'staff',
+} as const;
+
+export interface BusinessMembership {
+  id: number;
+  storeId: string;
+  storeName: string;
+  userId: string;
+  role: BusinessMembershipRole;
+  grantedBy: string;
+  createdAt: string;
+}
+
+export type BusinessMembershipInputRole = typeof BusinessMembershipInputRole[keyof typeof BusinessMembershipInputRole];
+
+
+export const BusinessMembershipInputRole = {
+  owner: 'owner',
+  staff: 'staff',
+} as const;
+
+export interface BusinessMembershipInput {
+  storeId: string;
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  userId: string;
+  role: BusinessMembershipInputRole;
+}
+
+export interface BusinessOrderItem {
+  id: number;
+  name: string;
+  imageUrl: string;
+  unit: string;
+  price: number;
+  quantity: number;
+  lineTotal: number;
+  /** @nullable */
+  verifiedAt: string | null;
+}
+
+export type BusinessOrderStatus = typeof BusinessOrderStatus[keyof typeof BusinessOrderStatus];
+
+
+export const BusinessOrderStatus = {
+  received: 'received',
+  preparing: 'preparing',
+  ready: 'ready',
+  completed: 'completed',
+} as const;
+
+export type BusinessOrderPaymentStatus = typeof BusinessOrderPaymentStatus[keyof typeof BusinessOrderPaymentStatus];
+
+
+export const BusinessOrderPaymentStatus = {
+  pending: 'pending',
+  paid: 'paid',
+} as const;
+
+export interface BusinessOrder {
+  id: string;
+  orderNumber: string;
+  customerId: string;
+  /** @nullable */
+  sessionNumber: string | null;
+  status: BusinessOrderStatus;
+  paymentStatus: BusinessOrderPaymentStatus;
+  total: number;
+  createdAt: string;
+  items: BusinessOrderItem[];
+}
+
+export type BusinessOrderUpdateStatus = typeof BusinessOrderUpdateStatus[keyof typeof BusinessOrderUpdateStatus];
+
+
+export const BusinessOrderUpdateStatus = {
+  preparing: 'preparing',
+  ready: 'ready',
+  completed: 'completed',
+} as const;
+
+export interface BusinessOrderUpdate {
+  status: BusinessOrderUpdateStatus;
+}
+
+export interface BusinessOrderItemUpdate {
+  verified: boolean;
 }
 
 export type ListStoresParams = {
