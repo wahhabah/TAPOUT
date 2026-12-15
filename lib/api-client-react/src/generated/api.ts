@@ -1223,21 +1223,23 @@ export const useAddCartItem = <TError = ErrorType<unknown>,
       return useMutation(getAddCartItemMutationOptions(options), queryClient);
     }
 
-export const getUpdateCartItemUrl = (productId: string,) => {
+export const getUpdateCartItemUrl = (productId: string,
+    size: string,) => {
 
 
 
 
-  return `/api/shopping/cart/items/${productId}`
+  return `/api/shopping/cart/items/${productId}/${size}`
 }
 
 /**
  * @summary Change a cart item quantity
  */
 export const updateCartItem = async (productId: string,
+    size: string,
     cartQuantityInput: CartQuantityInput, options?: Parameters<typeof customFetch>[1]): Promise<Cart> => {
 
-  return customFetch<Cart>(getUpdateCartItemUrl(productId),
+  return customFetch<Cart>(getUpdateCartItemUrl(productId,size),
   {
     ...options,
     method: 'PATCH',
@@ -1267,9 +1269,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCartItem>>, UpdateCartItemMutationVariables> = (props) => {
-          const {productId,data} = props ?? {};
+          const {productId,size,data} = props ?? {};
 
-          return  updateCartItem(productId,data,requestOptions)
+          return  updateCartItem(productId,size,data,requestOptions)
         }
 
 
@@ -1282,7 +1284,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateCartItemMutationResult = NonNullable<Awaited<ReturnType<typeof updateCartItem>>>
     export type UpdateCartItemMutationBody = BodyType<CartQuantityInput>
     export type UpdateCartItemMutationError = ErrorType<unknown>
-    export type UpdateCartItemMutationVariables = {productId: string;data: BodyType<CartQuantityInput>}
+    export type UpdateCartItemMutationVariables = {productId: string;size: string;data: BodyType<CartQuantityInput>}
 
     /** @summary Change a cart item quantity */
 export const useUpdateCartItem = <TError = ErrorType<unknown>,
@@ -1296,20 +1298,22 @@ export const useUpdateCartItem = <TError = ErrorType<unknown>,
       return useMutation(getUpdateCartItemMutationOptions(options), queryClient);
     }
 
-export const getRemoveCartItemUrl = (productId: string,) => {
+export const getRemoveCartItemUrl = (productId: string,
+    size: string,) => {
 
 
 
 
-  return `/api/shopping/cart/items/${productId}`
+  return `/api/shopping/cart/items/${productId}/${size}`
 }
 
 /**
  * @summary Remove a product from the active cart
  */
-export const removeCartItem = async (productId: string, options?: Parameters<typeof customFetch>[1]): Promise<Cart> => {
+export const removeCartItem = async (productId: string,
+    size: string, options?: Parameters<typeof customFetch>[1]): Promise<Cart> => {
 
-  return customFetch<Cart>(getRemoveCartItemUrl(productId),
+  return customFetch<Cart>(getRemoveCartItemUrl(productId,size),
   {
     ...options,
     method: 'DELETE'
@@ -1339,9 +1343,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeCartItem>>, RemoveCartItemMutationVariables> = (props) => {
-          const {productId} = props ?? {};
+          const {productId,size} = props ?? {};
 
-          return  removeCartItem(productId,requestOptions)
+          return  removeCartItem(productId,size,requestOptions)
         }
 
 
@@ -1354,7 +1358,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RemoveCartItemMutationResult = NonNullable<Awaited<ReturnType<typeof removeCartItem>>>
 
     export type RemoveCartItemMutationError = ErrorType<unknown>
-    export type RemoveCartItemMutationVariables = {productId: string}
+    export type RemoveCartItemMutationVariables = {productId: string;size: string}
 
     /** @summary Remove a product from the active cart */
 export const useRemoveCartItem = <TError = ErrorType<unknown>,

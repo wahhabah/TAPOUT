@@ -43,4 +43,12 @@ export interface ProductInput {
      * @items.maxLength 250
      */
   specifications?: string[];
+  /**
+     * @minItems 1
+     * @maxItems 24
+     * @items.minLength 1
+     * @items.maxLength 24
+     * @items.pattern ^[A-Za-z0-9 _.-]+$
+     */
+  sizes: string[];
 }

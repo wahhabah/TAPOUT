@@ -11,6 +11,8 @@ export interface BusinessOrderItem {
   name: string;
   imageUrl: string;
   unit: string;
+  /** @nullable */
+  size: string | null;
   price: number;
   quantity: number;
   lineTotal: number;

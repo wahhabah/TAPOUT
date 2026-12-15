@@ -31,6 +31,7 @@ function publicProduct(
     featured: product.featured,
     inStock: product.inStock,
     specifications: product.specifications,
+    sizes: product.sizes,
   };
 }
 

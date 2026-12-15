@@ -11,6 +11,7 @@ import type { Product, Store } from "@workspace/api-client-react";
 
 export interface GuestCartItem {
   product: Product;
+  size: string;
   quantity: number;
 }
 
@@ -26,6 +27,7 @@ export interface GuestOrderItem {
   name: string;
   imageUrl: string;
   unit: string;
+  size: string;
   price: number;
   quantity: number;
   lineTotal: number;
@@ -69,7 +71,12 @@ function loadGuestData(): GuestData {
       cart: {
         storeId: parsed.cart?.storeId ?? null,
         storeName: parsed.cart?.storeName ?? null,
-        items: Array.isArray(parsed.cart?.items) ? parsed.cart.items : [],
+        items: Array.isArray(parsed.cart?.items)
+          ? parsed.cart.items.map((item) => ({
+              ...item,
+              size: item.size ?? item.product.sizes?.[0] ?? "One Size",
+            }))
+          : [],
       },
       favoriteStoreIds: Array.isArray(parsed.favoriteStoreIds)
         ? parsed.favoriteStoreIds
@@ -77,7 +84,14 @@ function loadGuestData(): GuestData {
       favoriteProductIds: Array.isArray(parsed.favoriteProductIds)
         ? parsed.favoriteProductIds
         : [],
-      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+      orders: Array.isArray(parsed.orders)
+        ? parsed.orders.map((order) => ({
+            ...order,
+            items: Array.isArray(order.items)
+              ? order.items.map((item) => ({ ...item, size: item.size ?? "One Size" }))
+              : [],
+          }))
+        : [],
     };
   } catch {
     return emptyData;
@@ -89,10 +103,10 @@ interface GuestStoreContextValue {
   favoriteStoreIds: string[];
   favoriteProductIds: string[];
   orders: GuestOrder[];
-  addToCart: (product: Product, storeName?: string) => void;
+  addToCart: (product: Product, size: string, storeName?: string) => void;
   selectStore: (store: Store) => void;
-  updateQuantity: (productId: string, quantity: number) => void;
-  removeFromCart: (productId: string) => void;
+  updateQuantity: (productId: string, size: string, quantity: number) => void;
+  removeFromCart: (productId: string, size: string) => void;
   clearCart: () => void;
   toggleFavoriteStore: (storeId: string) => void;
   toggleFavoriteProduct: (productId: string) => void;
@@ -122,16 +136,16 @@ export function GuestStoreProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
-  const addToCart = useCallback((product: Product, storeName?: string) => {
+  const addToCart = useCallback((product: Product, size: string, storeName?: string) => {
     setData((prev) => {
       const sameStore = prev.cart.storeId === product.storeId;
       const baseItems = sameStore ? prev.cart.items : [];
-      const existing = baseItems.find((i) => i.product.id === product.id);
+      const existing = baseItems.find((i) => i.product.id === product.id && i.size === size);
       const nextItems = existing
         ? baseItems.map((i) =>
-            i.product.id === product.id ? { ...i, quantity: i.quantity + 1 } : i,
+            i.product.id === product.id && i.size === size ? { ...i, quantity: i.quantity + 1 } : i,
           )
-        : [...baseItems, { product, quantity: 1 }];
+        : [...baseItems, { product, size, quantity: 1 }];
       return {
         ...prev,
         cart: {
@@ -144,24 +158,24 @@ export function GuestStoreProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const updateQuantity = useCallback((productId: string, quantity: number) => {
+  const updateQuantity = useCallback((productId: string, size: string, quantity: number) => {
     setData((prev) => {
       const nextItems =
         quantity <= 0
-          ? prev.cart.items.filter((i) => i.product.id !== productId)
+          ? prev.cart.items.filter((i) => i.product.id !== productId || i.size !== size)
           : prev.cart.items.map((i) =>
-              i.product.id === productId ? { ...i, quantity } : i,
+              i.product.id === productId && i.size === size ? { ...i, quantity } : i,
             );
       return { ...prev, cart: { ...prev.cart, items: nextItems } };
     });
   }, []);
 
-  const removeFromCart = useCallback((productId: string) => {
+  const removeFromCart = useCallback((productId: string, size: string) => {
     setData((prev) => ({
       ...prev,
       cart: {
         ...prev.cart,
-        items: prev.cart.items.filter((i) => i.product.id !== productId),
+        items: prev.cart.items.filter((i) => i.product.id !== productId || i.size !== size),
       },
     }));
   }, []);
@@ -223,6 +237,7 @@ export function GuestStoreProvider({ children }: { children: ReactNode }) {
         name: item.product.name,
         imageUrl: item.product.imageUrl,
         unit: item.product.unit,
+        size: item.size,
         price: item.product.price,
         quantity: item.quantity,
         lineTotal: item.product.price * item.quantity,

@@ -13,4 +13,10 @@ export interface CartItemInput {
      * @maximum 99
      */
   quantity: number;
+  /**
+     * @minLength 1
+     * @maxLength 24
+     * @pattern ^[A-Za-z0-9 _.-]+$
+     */
+  size: string;
 }

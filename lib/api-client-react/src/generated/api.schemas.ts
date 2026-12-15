@@ -52,6 +52,14 @@ export interface Product {
   featured?: boolean;
   inStock?: boolean;
   specifications?: string[];
+  /**
+     * @minItems 1
+     * @maxItems 24
+     * @items.minLength 1
+     * @items.maxLength 24
+     * @items.pattern ^[A-Za-z0-9 _.-]+$
+     */
+  sizes: string[];
 }
 
 export interface ShoppingSummary {
@@ -94,6 +102,12 @@ export interface CartItemInput {
      * @maximum 99
      */
   quantity: number;
+  /**
+     * @minLength 1
+     * @maxLength 24
+     * @pattern ^[A-Za-z0-9 _.-]+$
+     */
+  size: string;
 }
 
 export interface CartQuantityInput {
@@ -107,6 +121,7 @@ export interface CartQuantityInput {
 export interface CartItem {
   product: Product;
   quantity: number;
+  size: string;
   lineTotal: number;
 }
 
@@ -147,6 +162,8 @@ export interface OrderItem {
   name: string;
   imageUrl: string;
   unit: string;
+  /** @nullable */
+  size: string | null;
   price: number;
   quantity: number;
   lineTotal: number;
@@ -215,6 +232,14 @@ export interface ProductInput {
      * @items.maxLength 250
      */
   specifications?: string[];
+  /**
+     * @minItems 1
+     * @maxItems 24
+     * @items.minLength 1
+     * @items.maxLength 24
+     * @items.pattern ^[A-Za-z0-9 _.-]+$
+     */
+  sizes: string[];
 }
 
 export type ProductUpdateGender = typeof ProductUpdateGender[keyof typeof ProductUpdateGender];
@@ -262,6 +287,14 @@ export interface ProductUpdate {
      * @items.maxLength 250
      */
   specifications?: string[];
+  /**
+     * @minItems 1
+     * @maxItems 24
+     * @items.minLength 1
+     * @items.maxLength 24
+     * @items.pattern ^[A-Za-z0-9 _.-]+$
+     */
+  sizes?: string[];
 }
 
 export type ShoppingSessionStatus = typeof ShoppingSessionStatus[keyof typeof ShoppingSessionStatus];
@@ -374,6 +407,8 @@ export interface BusinessOrderItem {
   name: string;
   imageUrl: string;
   unit: string;
+  /** @nullable */
+  size: string | null;
   price: number;
   quantity: number;
   lineTotal: number;

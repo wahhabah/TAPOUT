@@ -82,14 +82,14 @@ async function cartPayload(database: CartDatabase, userId: string) {
         .limit(1)
     : [];
   const rows = await database
-    .select({ product: productsTable, quantity: cartItemsTable.quantity })
+    .select({ product: productsTable, quantity: cartItemsTable.quantity, size: cartItemsTable.size })
     .from(cartItemsTable)
     .innerJoin(
       productsTable,
       eq(cartItemsTable.productId, productsTable.id),
     )
     .where(eq(cartItemsTable.userId, userId));
-  const items = rows.map(({ product, quantity }) => {
+  const items = rows.map(({ product, quantity, size }) => {
     const price = product.priceCents / 100;
     return {
       product: {
@@ -104,8 +104,10 @@ async function cartPayload(database: CartDatabase, userId: string) {
         featured: product.featured,
         inStock: product.inStock,
         specifications: product.specifications,
+        sizes: product.sizes,
       },
       quantity,
+      size,
       lineTotal: Math.round(price * quantity * 100) / 100,
     };
   });
@@ -472,6 +474,10 @@ protectedRouter.post("/shopping/cart/items", async (req, res): Promise<void> => 
     res.status(404).json({ error: "Product is not available" });
     return;
   }
+  if (!product.sizes.includes(parsed.data.size)) {
+    res.status(400).json({ error: "The selected size is not available for this product" });
+    return;
+  }
   await ensureCart(db, userId);
   const added = await db.transaction(async (tx) => {
     const [cart] = await tx
@@ -549,10 +555,11 @@ protectedRouter.post("/shopping/cart/items", async (req, res): Promise<void> => 
       .values({
         userId,
         productId: product.id,
+        size: parsed.data.size,
         quantity: parsed.data.quantity,
       })
       .onConflictDoUpdate({
-        target: [cartItemsTable.userId, cartItemsTable.productId],
+        target: [cartItemsTable.userId, cartItemsTable.productId, cartItemsTable.size],
         set: {
           quantity: sql`${cartItemsTable.quantity} + ${parsed.data.quantity}`,
         },
@@ -567,7 +574,7 @@ protectedRouter.post("/shopping/cart/items", async (req, res): Promise<void> => 
 });
 
 protectedRouter.patch(
-  "/shopping/cart/items/:productId",
+  "/shopping/cart/items/:productId/:size",
   async (req, res): Promise<void> => {
     const params = UpdateCartItemParams.safeParse(req.params);
     const body = UpdateCartItemBody.safeParse(req.body);
@@ -587,6 +594,7 @@ protectedRouter.patch(
           and(
             eq(cartItemsTable.userId, userId),
             eq(cartItemsTable.productId, params.data.productId),
+            eq(cartItemsTable.size, params.data.size),
           ),
         );
     } else {
@@ -597,6 +605,7 @@ protectedRouter.patch(
           and(
             eq(cartItemsTable.userId, userId),
             eq(cartItemsTable.productId, params.data.productId),
+            eq(cartItemsTable.size, params.data.size),
           ),
         );
     }
@@ -607,7 +616,7 @@ protectedRouter.patch(
 );
 
 protectedRouter.delete(
-  "/shopping/cart/items/:productId",
+  "/shopping/cart/items/:productId/:size",
   async (req, res): Promise<void> => {
     const params = RemoveCartItemParams.safeParse(req.params);
     if (!params.success) {
@@ -621,6 +630,7 @@ protectedRouter.delete(
         and(
           eq(cartItemsTable.userId, userId),
           eq(cartItemsTable.productId, params.data.productId),
+          eq(cartItemsTable.size, params.data.size),
         ),
       );
     res.json(

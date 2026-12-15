@@ -63,6 +63,7 @@ async function orderPayload(orderId: string) {
       name: item.name,
       imageUrl: item.imageUrl,
       unit: item.unit,
+      size: item.size,
       price: item.price,
       quantity: item.quantity,
       lineTotal: item.lineTotal,
@@ -124,7 +125,7 @@ protectedRouter.post("/orders", async (req, res): Promise<void> => {
       };
     }
     const rows = await tx
-      .select({ product: productsTable, quantity: cartItemsTable.quantity })
+      .select({ product: productsTable, quantity: cartItemsTable.quantity, size: cartItemsTable.size })
       .from(cartItemsTable)
       .innerJoin(
         productsTable,
@@ -136,6 +137,9 @@ protectedRouter.post("/orders", async (req, res): Promise<void> => {
     }
     if (rows.some(({ product }) => product.storeId !== store.id)) {
       return { error: "Your cart contains products from another store" as const };
+    }
+    if (rows.some(({ product, size }) => !product.sizes.includes(size))) {
+      return { error: "A selected size is no longer available. Update your cart before checkout." as const };
     }
 
     let sessionId = cart.sessionId ?? null;
@@ -188,13 +192,14 @@ protectedRouter.post("/orders", async (req, res): Promise<void> => {
     }
     sessionId = session.id;
 
-    const items = rows.map(({ product, quantity }) => {
+    const items = rows.map(({ product, quantity, size }) => {
       const price = product.priceCents / 100;
       return {
         orderId,
         name: product.name,
         imageUrl: product.imageUrl,
         unit: product.unit,
+        size,
         price,
         quantity,
         lineTotal: Math.round(price * quantity * 100) / 100,

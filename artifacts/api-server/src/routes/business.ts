@@ -77,6 +77,7 @@ function publicProduct(product: typeof productsTable.$inferSelect) {
     featured: product.featured,
     inStock: product.inStock,
     specifications: product.specifications,
+    sizes: product.sizes,
   };
 }
 
@@ -113,6 +114,7 @@ async function businessOrderPayload(orderId: string) {
       name: item.name,
       imageUrl: item.imageUrl,
       unit: item.unit,
+      size: item.size,
       price: item.price,
       quantity: item.quantity,
       lineTotal: item.lineTotal,
@@ -361,6 +363,7 @@ protectedRouter.post(
         featured: body.data.featured ?? false,
         inStock: body.data.inStock ?? true,
         specifications: body.data.specifications ?? [],
+        sizes: body.data.sizes,
       })
       .returning();
     await db
@@ -582,6 +585,7 @@ protectedRouter.patch(
         name: item.name,
         imageUrl: item.imageUrl,
         unit: item.unit,
+        size: item.size,
         price: item.price,
         quantity: item.quantity,
         lineTotal: item.lineTotal,

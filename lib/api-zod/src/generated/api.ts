@@ -72,6 +72,16 @@ export const ListProductsQueryParams = zod.object({
   "sort": zod.enum(['featured', 'price-asc', 'price-desc', 'name']).optional()
 })
 
+export const listProductsResponseSizesItemMin = 1;
+export const listProductsResponseSizesItemMax = 24;
+
+
+export const listProductsResponseSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+export const listProductsResponseSizesMin = 1;
+export const listProductsResponseSizesMax = 24;
+
+
+
 export const ListProductsResponseItem = zod.object({
   "id": zod.string(),
   "storeId": zod.string(),
@@ -84,7 +94,8 @@ export const ListProductsResponseItem = zod.object({
   "unit": zod.string(),
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
-  "specifications": zod.array(zod.string()).optional()
+  "specifications": zod.array(zod.string()).optional(),
+  "sizes": zod.array(zod.string().min(listProductsResponseSizesItemMin).max(listProductsResponseSizesItemMax).regex(listProductsResponseSizesItemRegExp)).min(listProductsResponseSizesMin).max(listProductsResponseSizesMax)
 })
 export const ListProductsResponse = zod.array(ListProductsResponseItem)
 
@@ -95,6 +106,16 @@ export const ListProductsResponse = zod.array(ListProductsResponseItem)
 export const GetProductParams = zod.object({
   "productId": zod.coerce.string()
 })
+
+export const getProductResponseSizesItemMin = 1;
+export const getProductResponseSizesItemMax = 24;
+
+
+export const getProductResponseSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+export const getProductResponseSizesMin = 1;
+export const getProductResponseSizesMax = 24;
+
+
 
 export const GetProductResponse = zod.object({
   "id": zod.string(),
@@ -108,7 +129,8 @@ export const GetProductResponse = zod.object({
   "unit": zod.string(),
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
-  "specifications": zod.array(zod.string()).optional()
+  "specifications": zod.array(zod.string()).optional(),
+  "sizes": zod.array(zod.string().min(getProductResponseSizesItemMin).max(getProductResponseSizesItemMax).regex(getProductResponseSizesItemRegExp)).min(getProductResponseSizesMin).max(getProductResponseSizesMax)
 })
 
 
@@ -125,6 +147,16 @@ export const GetShoppingSummaryResponse = zod.object({
 /**
  * @summary List saved stores and products
  */
+export const listFavoritesResponseProductsItemSizesItemMin = 1;
+export const listFavoritesResponseProductsItemSizesItemMax = 24;
+
+
+export const listFavoritesResponseProductsItemSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+export const listFavoritesResponseProductsItemSizesMin = 1;
+export const listFavoritesResponseProductsItemSizesMax = 24;
+
+
+
 export const ListFavoritesResponse = zod.object({
   "stores": zod.array(zod.object({
   "id": zod.string(),
@@ -150,7 +182,8 @@ export const ListFavoritesResponse = zod.object({
   "unit": zod.string(),
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
-  "specifications": zod.array(zod.string()).optional()
+  "specifications": zod.array(zod.string()).optional(),
+  "sizes": zod.array(zod.string().min(listFavoritesResponseProductsItemSizesItemMin).max(listFavoritesResponseProductsItemSizesItemMax).regex(listFavoritesResponseProductsItemSizesItemRegExp)).min(listFavoritesResponseProductsItemSizesMin).max(listFavoritesResponseProductsItemSizesMax)
 }))
 })
 
@@ -171,6 +204,16 @@ export const ToggleFavoriteResponse = zod.object({
 /**
  * @summary Get the active store cart
  */
+export const getCartResponseItemsItemProductSizesItemMin = 1;
+export const getCartResponseItemsItemProductSizesItemMax = 24;
+
+
+export const getCartResponseItemsItemProductSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+export const getCartResponseItemsItemProductSizesMin = 1;
+export const getCartResponseItemsItemProductSizesMax = 24;
+
+
+
 export const GetCartResponse = zod.object({
   "storeId": zod.string().nullable(),
   "storeName": zod.string().nullable(),
@@ -189,9 +232,11 @@ export const GetCartResponse = zod.object({
   "unit": zod.string(),
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
-  "specifications": zod.array(zod.string()).optional()
+  "specifications": zod.array(zod.string()).optional(),
+  "sizes": zod.array(zod.string().min(getCartResponseItemsItemProductSizesItemMin).max(getCartResponseItemsItemProductSizesItemMax).regex(getCartResponseItemsItemProductSizesItemRegExp)).min(getCartResponseItemsItemProductSizesMin).max(getCartResponseItemsItemProductSizesMax)
 }),
   "quantity": zod.int(),
+  "size": zod.string(),
   "lineTotal": zod.number()
 })),
   "subtotal": zod.number(),
@@ -202,6 +247,16 @@ export const GetCartResponse = zod.object({
 /**
  * @summary Remove all items from the active cart
  */
+export const clearCartResponseItemsItemProductSizesItemMin = 1;
+export const clearCartResponseItemsItemProductSizesItemMax = 24;
+
+
+export const clearCartResponseItemsItemProductSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+export const clearCartResponseItemsItemProductSizesMin = 1;
+export const clearCartResponseItemsItemProductSizesMax = 24;
+
+
+
 export const ClearCartResponse = zod.object({
   "storeId": zod.string().nullable(),
   "storeName": zod.string().nullable(),
@@ -220,9 +275,11 @@ export const ClearCartResponse = zod.object({
   "unit": zod.string(),
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
-  "specifications": zod.array(zod.string()).optional()
+  "specifications": zod.array(zod.string()).optional(),
+  "sizes": zod.array(zod.string().min(clearCartResponseItemsItemProductSizesItemMin).max(clearCartResponseItemsItemProductSizesItemMax).regex(clearCartResponseItemsItemProductSizesItemRegExp)).min(clearCartResponseItemsItemProductSizesMin).max(clearCartResponseItemsItemProductSizesMax)
 }),
   "quantity": zod.int(),
+  "size": zod.string(),
   "lineTotal": zod.number()
 })),
   "subtotal": zod.number(),
@@ -236,6 +293,16 @@ export const ClearCartResponse = zod.object({
 export const SelectCartStoreBody = zod.object({
   "storeId": zod.string()
 })
+
+export const selectCartStoreResponseItemsItemProductSizesItemMin = 1;
+export const selectCartStoreResponseItemsItemProductSizesItemMax = 24;
+
+
+export const selectCartStoreResponseItemsItemProductSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+export const selectCartStoreResponseItemsItemProductSizesMin = 1;
+export const selectCartStoreResponseItemsItemProductSizesMax = 24;
+
+
 
 export const SelectCartStoreResponse = zod.object({
   "storeId": zod.string().nullable(),
@@ -255,9 +322,11 @@ export const SelectCartStoreResponse = zod.object({
   "unit": zod.string(),
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
-  "specifications": zod.array(zod.string()).optional()
+  "specifications": zod.array(zod.string()).optional(),
+  "sizes": zod.array(zod.string().min(selectCartStoreResponseItemsItemProductSizesItemMin).max(selectCartStoreResponseItemsItemProductSizesItemMax).regex(selectCartStoreResponseItemsItemProductSizesItemRegExp)).min(selectCartStoreResponseItemsItemProductSizesMin).max(selectCartStoreResponseItemsItemProductSizesMax)
 }),
   "quantity": zod.int(),
+  "size": zod.string(),
   "lineTotal": zod.number()
 })),
   "subtotal": zod.number(),
@@ -271,12 +340,28 @@ export const SelectCartStoreResponse = zod.object({
 export const addCartItemBodyQuantityMin = 1;
 export const addCartItemBodyQuantityMax = 99;
 
+export const addCartItemBodySizeMin = 1;
+export const addCartItemBodySizeMax = 24;
+
+
+export const addCartItemBodySizeRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
 
 
 export const AddCartItemBody = zod.object({
   "productId": zod.string(),
-  "quantity": zod.int().min(addCartItemBodyQuantityMin).max(addCartItemBodyQuantityMax)
+  "quantity": zod.int().min(addCartItemBodyQuantityMin).max(addCartItemBodyQuantityMax),
+  "size": zod.string().min(addCartItemBodySizeMin).max(addCartItemBodySizeMax).regex(addCartItemBodySizeRegExp)
 })
+
+export const addCartItemResponseItemsItemProductSizesItemMin = 1;
+export const addCartItemResponseItemsItemProductSizesItemMax = 24;
+
+
+export const addCartItemResponseItemsItemProductSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+export const addCartItemResponseItemsItemProductSizesMin = 1;
+export const addCartItemResponseItemsItemProductSizesMax = 24;
+
+
 
 export const AddCartItemResponse = zod.object({
   "storeId": zod.string().nullable(),
@@ -296,9 +381,11 @@ export const AddCartItemResponse = zod.object({
   "unit": zod.string(),
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
-  "specifications": zod.array(zod.string()).optional()
+  "specifications": zod.array(zod.string()).optional(),
+  "sizes": zod.array(zod.string().min(addCartItemResponseItemsItemProductSizesItemMin).max(addCartItemResponseItemsItemProductSizesItemMax).regex(addCartItemResponseItemsItemProductSizesItemRegExp)).min(addCartItemResponseItemsItemProductSizesMin).max(addCartItemResponseItemsItemProductSizesMax)
 }),
   "quantity": zod.int(),
+  "size": zod.string(),
   "lineTotal": zod.number()
 })),
   "subtotal": zod.number(),
@@ -309,8 +396,12 @@ export const AddCartItemResponse = zod.object({
 /**
  * @summary Change a cart item quantity
  */
+export const updateCartItemPathSizeRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+
+
 export const UpdateCartItemParams = zod.object({
-  "productId": zod.coerce.string()
+  "productId": zod.coerce.string(),
+  "size": zod.coerce.string().regex(updateCartItemPathSizeRegExp)
 })
 
 export const updateCartItemBodyQuantityMin = 0;
@@ -321,6 +412,16 @@ export const updateCartItemBodyQuantityMax = 99;
 export const UpdateCartItemBody = zod.object({
   "quantity": zod.int().min(updateCartItemBodyQuantityMin).max(updateCartItemBodyQuantityMax)
 })
+
+export const updateCartItemResponseItemsItemProductSizesItemMin = 1;
+export const updateCartItemResponseItemsItemProductSizesItemMax = 24;
+
+
+export const updateCartItemResponseItemsItemProductSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+export const updateCartItemResponseItemsItemProductSizesMin = 1;
+export const updateCartItemResponseItemsItemProductSizesMax = 24;
+
+
 
 export const UpdateCartItemResponse = zod.object({
   "storeId": zod.string().nullable(),
@@ -340,9 +441,11 @@ export const UpdateCartItemResponse = zod.object({
   "unit": zod.string(),
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
-  "specifications": zod.array(zod.string()).optional()
+  "specifications": zod.array(zod.string()).optional(),
+  "sizes": zod.array(zod.string().min(updateCartItemResponseItemsItemProductSizesItemMin).max(updateCartItemResponseItemsItemProductSizesItemMax).regex(updateCartItemResponseItemsItemProductSizesItemRegExp)).min(updateCartItemResponseItemsItemProductSizesMin).max(updateCartItemResponseItemsItemProductSizesMax)
 }),
   "quantity": zod.int(),
+  "size": zod.string(),
   "lineTotal": zod.number()
 })),
   "subtotal": zod.number(),
@@ -353,9 +456,23 @@ export const UpdateCartItemResponse = zod.object({
 /**
  * @summary Remove a product from the active cart
  */
+export const removeCartItemPathSizeRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+
+
 export const RemoveCartItemParams = zod.object({
-  "productId": zod.coerce.string()
+  "productId": zod.coerce.string(),
+  "size": zod.coerce.string().regex(removeCartItemPathSizeRegExp)
 })
+
+export const removeCartItemResponseItemsItemProductSizesItemMin = 1;
+export const removeCartItemResponseItemsItemProductSizesItemMax = 24;
+
+
+export const removeCartItemResponseItemsItemProductSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+export const removeCartItemResponseItemsItemProductSizesMin = 1;
+export const removeCartItemResponseItemsItemProductSizesMax = 24;
+
+
 
 export const RemoveCartItemResponse = zod.object({
   "storeId": zod.string().nullable(),
@@ -375,9 +492,11 @@ export const RemoveCartItemResponse = zod.object({
   "unit": zod.string(),
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
-  "specifications": zod.array(zod.string()).optional()
+  "specifications": zod.array(zod.string()).optional(),
+  "sizes": zod.array(zod.string().min(removeCartItemResponseItemsItemProductSizesItemMin).max(removeCartItemResponseItemsItemProductSizesItemMax).regex(removeCartItemResponseItemsItemProductSizesItemRegExp)).min(removeCartItemResponseItemsItemProductSizesMin).max(removeCartItemResponseItemsItemProductSizesMax)
 }),
   "quantity": zod.int(),
+  "size": zod.string(),
   "lineTotal": zod.number()
 })),
   "subtotal": zod.number(),
@@ -410,6 +529,7 @@ export const ListOrdersResponseItem = zod.object({
   "name": zod.string(),
   "imageUrl": zod.string(),
   "unit": zod.string(),
+  "size": zod.string().nullable(),
   "price": zod.number(),
   "quantity": zod.int(),
   "lineTotal": zod.number(),
@@ -449,6 +569,7 @@ export const CheckoutResponse = zod.object({
   "name": zod.string(),
   "imageUrl": zod.string(),
   "unit": zod.string(),
+  "size": zod.string().nullable(),
   "price": zod.number(),
   "quantity": zod.int(),
   "lineTotal": zod.number(),
@@ -491,6 +612,7 @@ export const GetOrderResponse = zod.object({
   "name": zod.string(),
   "imageUrl": zod.string(),
   "unit": zod.string(),
+  "size": zod.string().nullable(),
   "price": zod.number(),
   "quantity": zod.int(),
   "lineTotal": zod.number(),
@@ -593,6 +715,16 @@ export const ListBusinessProductsParams = zod.object({
   "storeId": zod.coerce.string()
 })
 
+export const listBusinessProductsResponseSizesItemMin = 1;
+export const listBusinessProductsResponseSizesItemMax = 24;
+
+
+export const listBusinessProductsResponseSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+export const listBusinessProductsResponseSizesMin = 1;
+export const listBusinessProductsResponseSizesMax = 24;
+
+
+
 export const ListBusinessProductsResponseItem = zod.object({
   "id": zod.string(),
   "storeId": zod.string(),
@@ -605,7 +737,8 @@ export const ListBusinessProductsResponseItem = zod.object({
   "unit": zod.string(),
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
-  "specifications": zod.array(zod.string()).optional()
+  "specifications": zod.array(zod.string()).optional(),
+  "sizes": zod.array(zod.string().min(listBusinessProductsResponseSizesItemMin).max(listBusinessProductsResponseSizesItemMax).regex(listBusinessProductsResponseSizesItemRegExp)).min(listBusinessProductsResponseSizesMin).max(listBusinessProductsResponseSizesMax)
 })
 export const ListBusinessProductsResponse = zod.array(ListBusinessProductsResponseItem)
 
@@ -638,6 +771,14 @@ export const createBusinessProductBodySpecificationsItemMax = 250;
 
 export const createBusinessProductBodySpecificationsMax = 30;
 
+export const createBusinessProductBodySizesItemMin = 1;
+export const createBusinessProductBodySizesItemMax = 24;
+
+
+export const createBusinessProductBodySizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+export const createBusinessProductBodySizesMin = 1;
+export const createBusinessProductBodySizesMax = 24;
+
 
 
 export const CreateBusinessProductBody = zod.object({
@@ -650,8 +791,19 @@ export const CreateBusinessProductBody = zod.object({
   "unit": zod.string().min(createBusinessProductBodyUnitMin).max(createBusinessProductBodyUnitMax),
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
-  "specifications": zod.array(zod.string().max(createBusinessProductBodySpecificationsItemMax)).max(createBusinessProductBodySpecificationsMax).optional()
+  "specifications": zod.array(zod.string().max(createBusinessProductBodySpecificationsItemMax)).max(createBusinessProductBodySpecificationsMax).optional(),
+  "sizes": zod.array(zod.string().min(createBusinessProductBodySizesItemMin).max(createBusinessProductBodySizesItemMax).regex(createBusinessProductBodySizesItemRegExp)).min(createBusinessProductBodySizesMin).max(createBusinessProductBodySizesMax)
 })
+
+export const createBusinessProductResponseSizesItemMin = 1;
+export const createBusinessProductResponseSizesItemMax = 24;
+
+
+export const createBusinessProductResponseSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+export const createBusinessProductResponseSizesMin = 1;
+export const createBusinessProductResponseSizesMax = 24;
+
+
 
 export const CreateBusinessProductResponse = zod.object({
   "id": zod.string(),
@@ -665,7 +817,8 @@ export const CreateBusinessProductResponse = zod.object({
   "unit": zod.string(),
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
-  "specifications": zod.array(zod.string()).optional()
+  "specifications": zod.array(zod.string()).optional(),
+  "sizes": zod.array(zod.string().min(createBusinessProductResponseSizesItemMin).max(createBusinessProductResponseSizesItemMax).regex(createBusinessProductResponseSizesItemRegExp)).min(createBusinessProductResponseSizesMin).max(createBusinessProductResponseSizesMax)
 })
 
 
@@ -698,6 +851,14 @@ export const updateBusinessProductBodySpecificationsItemMax = 250;
 
 export const updateBusinessProductBodySpecificationsMax = 30;
 
+export const updateBusinessProductBodySizesItemMin = 1;
+export const updateBusinessProductBodySizesItemMax = 24;
+
+
+export const updateBusinessProductBodySizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+export const updateBusinessProductBodySizesMin = 1;
+export const updateBusinessProductBodySizesMax = 24;
+
 
 
 export const UpdateBusinessProductBody = zod.object({
@@ -710,8 +871,19 @@ export const UpdateBusinessProductBody = zod.object({
   "unit": zod.string().min(updateBusinessProductBodyUnitMin).max(updateBusinessProductBodyUnitMax).optional(),
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
-  "specifications": zod.array(zod.string().max(updateBusinessProductBodySpecificationsItemMax)).max(updateBusinessProductBodySpecificationsMax).optional()
+  "specifications": zod.array(zod.string().max(updateBusinessProductBodySpecificationsItemMax)).max(updateBusinessProductBodySpecificationsMax).optional(),
+  "sizes": zod.array(zod.string().min(updateBusinessProductBodySizesItemMin).max(updateBusinessProductBodySizesItemMax).regex(updateBusinessProductBodySizesItemRegExp)).min(updateBusinessProductBodySizesMin).max(updateBusinessProductBodySizesMax).optional()
 })
+
+export const updateBusinessProductResponseSizesItemMin = 1;
+export const updateBusinessProductResponseSizesItemMax = 24;
+
+
+export const updateBusinessProductResponseSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+export const updateBusinessProductResponseSizesMin = 1;
+export const updateBusinessProductResponseSizesMax = 24;
+
+
 
 export const UpdateBusinessProductResponse = zod.object({
   "id": zod.string(),
@@ -725,7 +897,8 @@ export const UpdateBusinessProductResponse = zod.object({
   "unit": zod.string(),
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
-  "specifications": zod.array(zod.string()).optional()
+  "specifications": zod.array(zod.string()).optional(),
+  "sizes": zod.array(zod.string().min(updateBusinessProductResponseSizesItemMin).max(updateBusinessProductResponseSizesItemMax).regex(updateBusinessProductResponseSizesItemRegExp)).min(updateBusinessProductResponseSizesMin).max(updateBusinessProductResponseSizesMax)
 })
 
 
@@ -750,6 +923,7 @@ export const ListBusinessOrdersResponseItem = zod.object({
   "name": zod.string(),
   "imageUrl": zod.string(),
   "unit": zod.string(),
+  "size": zod.string().nullable(),
   "price": zod.number(),
   "quantity": zod.int(),
   "lineTotal": zod.number(),
@@ -784,6 +958,7 @@ export const UpdateBusinessOrderResponse = zod.object({
   "name": zod.string(),
   "imageUrl": zod.string(),
   "unit": zod.string(),
+  "size": zod.string().nullable(),
   "price": zod.number(),
   "quantity": zod.int(),
   "lineTotal": zod.number(),
@@ -809,6 +984,7 @@ export const UpdateBusinessOrderItemResponse = zod.object({
   "name": zod.string(),
   "imageUrl": zod.string(),
   "unit": zod.string(),
+  "size": zod.string().nullable(),
   "price": zod.number(),
   "quantity": zod.int(),
   "lineTotal": zod.number(),

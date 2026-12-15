@@ -40,6 +40,7 @@ export const productsTable = pgTable("tapout_products", {
   featured: boolean("featured").notNull().default(false),
   inStock: boolean("in_stock").notNull().default(true),
   specifications: text("specifications").array().notNull().default([]),
+  sizes: text("sizes").array().notNull().default([]),
 });
 
 export const insertProductSchema = createInsertSchema(productsTable);
