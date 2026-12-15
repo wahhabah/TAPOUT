@@ -65,9 +65,9 @@ function LanguageToggle() {
   </button>;
 }
 
-function Brand() {
+function Brand({ inverse = false }: { inverse?: boolean }) {
   const {t}=useLanguage();
-  return <Link href="/" className="flex flex-col leading-none" data-testid="link-tapout-home"><span className="text-[18px] font-extrabold tracking-[.16em] text-foreground">TAPOUT</span><span className="mt-1 text-[9px] font-medium tracking-[.03em] text-muted-foreground">{t('Shop. Pay. Go.')}</span></Link>;
+  return <Link href="/" className="flex flex-col leading-none" data-testid="link-tapout-home"><span className={`text-[18px] font-extrabold tracking-[.16em] ${inverse?'text-white':'text-foreground'}`}>TAPOUT</span><span className={`mt-1 text-[9px] font-medium tracking-[.03em] ${inverse?'text-blue-100/70':'text-muted-foreground'}`}>{t('Shop. Pay. Go.')}</span></Link>;
 }
 
 function ProtectedCartBadge() {
@@ -237,15 +237,6 @@ function HomePage() {
             {t("Men & Women sections · Instant digital receipt")}
           </span>
         </div>
-        <Show when="signed-out">
-          <div className="mt-7 flex flex-wrap items-center gap-4 border-t border-border/80 pt-5 text-xs text-muted-foreground">
-            <Link href="/sign-in" className="font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline" data-testid="link-hero-sign-in">{t("Sign in")}</Link>
-            <span aria-hidden="true">·</span>
-            <Link href="/sign-up" className="font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline" data-testid="link-hero-create-account">{t("Create account")}</Link>
-            <span aria-hidden="true">·</span>
-            <Link href="/stores" className="font-semibold text-primary underline-offset-4 hover:underline" data-testid="link-continue-guest-hero">{t("Continue as a guest")}</Link>
-          </div>
-        </Show>
       </div>
       <div className="relative reveal reveal-delay-2">
         <div className="relative aspect-[4/3.6] overflow-hidden bg-[#eaf3ff] dark:bg-[#102238]">
@@ -585,6 +576,14 @@ function GuestCartContents({bagMode=false}: {bagMode?:boolean}) {
         <div className="my-5 border-t border-border"/>
         <div className="flex items-end justify-between"><span className="text-sm font-bold">{t("Order total")}</span><span className="text-2xl font-extrabold">{formatMoney(c.subtotal)}</span></div>
         <p className="mt-4 rounded-xl bg-secondary/60 p-3 text-[11px] leading-5 text-secondary-foreground">{t("Payment is pending. This checkout submits your guest order; it does not process a payment.")}</p>
+        <div className="mt-3 rounded-xl border border-border p-3 text-[11px] leading-5 text-muted-foreground">
+          {t("Want an account for future orders?")}
+          {" "}
+          <Link href="/sign-in" className="font-bold text-primary underline-offset-4 hover:underline" data-testid="link-guest-checkout-sign-in">{t("Sign in")}</Link>
+          {" · "}
+          <Link href="/sign-up" className="font-bold text-primary underline-offset-4 hover:underline" data-testid="link-guest-checkout-sign-up">{t("Sign up")}</Link>
+          <span className="block">{t("You can also complete this order as a guest.")}</span>
+        </div>
         <button onClick={onCheckout} className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700" data-testid="button-checkout">{t("Continue to checkout")}<ArrowRight size={15}/></button>
         <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground"><ShieldCheck size={13}/>{t("Guest checkout active")}</div>
       </aside>
@@ -842,7 +841,7 @@ function AuthPage({children}: {children:ReactNode}) {
     <div className="relative hidden overflow-hidden bg-[#102b4a] p-12 text-white lg:flex lg:flex-col lg:justify-between">
       <div className="auth-orbit auth-orbit-large"/>
       <div className="auth-orbit auth-orbit-small"/>
-      <Brand/>
+      <Brand inverse/>
       <div className="relative max-w-lg"><div className="mb-4 text-[10px] font-bold uppercase tracking-[.2em] text-cyan-300">{t("Shop. Pay. Go.")}</div><h1 className={`text-6xl font-extrabold leading-[1.02] ${language==='ar'?'tracking-normal':'tracking-[-.07em]'}`}>{language==='ar'?<>{t("The checkout")}<br/>{t("line is optional.")}</>:<>The checkout<br/>line is optional.</>}</h1><p className="mt-6 max-w-sm text-sm leading-6 text-blue-100/70">{t("Find participating shops, build your basket, and keep every order in one place.")}</p></div>
       <div className="font-mono text-[10px] tracking-[.16em] text-blue-100/50">TAPOUT / {t("SHOPPING, UNCOMPLICATED")}</div>
     </div>
@@ -878,13 +877,12 @@ function ClerkQueryCacheInvalidator() {
 
 function WelcomeEntryPage({ onContinueGuest }: { onContinueGuest: () => void }) {
   const { t, language } = useLanguage();
-  const [, setLocation] = useLocation();
   return (
     <div className="grid min-h-[100dvh] bg-background lg:grid-cols-[1.05fr_.95fr]">
       <div className="relative hidden overflow-hidden bg-[#102b4a] p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="auth-orbit auth-orbit-large" />
         <div className="auth-orbit auth-orbit-small" />
-        <Brand />
+        <Brand inverse />
         <div className="relative max-w-lg">
           <div className="mb-4 text-[10px] font-bold uppercase tracking-[.2em] text-cyan-300">
             {t("Shop. Pay. Go.")}
@@ -944,30 +942,22 @@ function WelcomeEntryPage({ onContinueGuest }: { onContinueGuest: () => void }) 
             </p>
 
             <div className="mt-7 flex flex-col gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  onContinueGuest();
-                  setLocation("/sign-in");
-                }}
+              <Link
+                href="/sign-in"
                 className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-bold text-white shadow-md shadow-blue-700/15 transition hover:bg-blue-700"
                 data-testid="button-welcome-sign-in"
               >
-                {t("Sign in")}
+                {t("Sign In")}
                 <ArrowRight size={15} />
-              </button>
+              </Link>
 
-              <button
-                type="button"
-                onClick={() => {
-                  onContinueGuest();
-                  setLocation("/sign-up");
-                }}
+              <Link
+                href="/sign-up"
                 className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-border bg-background px-6 py-3.5 text-sm font-bold text-foreground transition hover:border-primary/50 hover:text-primary"
-                data-testid="button-welcome-create-account"
+                data-testid="button-welcome-sign-up"
               >
-                {t("Create account")}
-              </button>
+                {t("Sign Up")}
+              </Link>
 
               <button
                 type="button"
@@ -975,7 +965,7 @@ function WelcomeEntryPage({ onContinueGuest }: { onContinueGuest: () => void }) 
                 className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-secondary px-6 py-3.5 text-sm font-bold text-secondary-foreground transition hover:bg-secondary/80"
                 data-testid="button-welcome-continue-guest"
               >
-                {t("Continue as a guest")}
+                {t("Continue as a Guest")}
                 <ArrowRight size={15} />
               </button>
             </div>
@@ -1032,7 +1022,7 @@ function ClerkRoutes() {
   return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={{theme:shadcn,cssLayerName:'clerk',options:{logoPlacement:'inside',logoLinkUrl:basePath||'/',logoImageUrl:`${window.location.origin}${basePath}/logo.svg`},variables:{colorPrimary:'#2563EB',colorForeground:'#102b4a',colorMutedForeground:'#63758a',colorDanger:'#dc2626',colorBackground:'#ffffff',colorInput:'#f5f8fc',colorInputForeground:'#102b4a',colorNeutral:'#102b4a',fontFamily:language==='ar'?'Noto Sans Arabic, Manrope, sans-serif':'Manrope, sans-serif',borderRadius:'0.75rem'},elements:{rootBox:'w-full flex justify-center',cardBox:'bg-white rounded-2xl w-[440px] max-w-full overflow-hidden shadow-xl',card:'!shadow-none !border-0 !bg-transparent !rounded-none',footer:'!shadow-none !border-0 !bg-transparent !rounded-none',headerTitle:'text-[#102b4a] font-extrabold tracking-tight',headerSubtitle:'text-[#63758a]',socialButtonsBlockButtonText:'text-[#102b4a] font-semibold',formFieldLabel:'text-[#102b4a] font-semibold',footerActionLink:'text-[#2563EB] font-bold',footerActionText:'text-[#63758a]',dividerText:'text-[#63758a]',identityPreviewEditButton:'text-[#2563EB]',formFieldSuccessText:'text-emerald-700',alertText:'text-red-700',logoBox:'mb-2',logoImage:'rounded-xl',socialButtonsBlockButton:'border-[#dbe4ee] hover:bg-[#f2f7fd]',formButtonPrimary:'bg-[#2563EB] hover:bg-[#1d4ed8] font-bold',formFieldInput:'bg-[#f5f8fc] border-[#dbe4ee] text-[#102b4a]',footerAction:'bg-transparent',dividerLine:'bg-[#dbe4ee]',alert:'bg-red-50 border-red-200',otpCodeFieldInput:'border-[#dbe4ee] text-[#102b4a]',formFieldRow:'mb-4',main:'gap-5'}}} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={language==='ar'?arSA:{signIn:{start:{title:'Welcome back',subtitle:'Sign in to get back to your shops'}},signUp:{start:{title:'Make room for better shopping',subtitle:'Create your TAPOUT account'}}}} routerPush={to=>setLocation(stripBase(to))} routerReplace={to=>setLocation(stripBase(to),{replace:true})}>
      <QueryClientProvider client={queryClient}><ClerkQueryCacheInvalidator/><div key={location} className="route-transition">
        <Switch>
-         <Route path="/" component={HomePage}/><Route path="/stores" component={StoresPage}/><Route path="/stores/:storeId" component={StorePage}/><Route path="/products/:productId" component={ProductPage}/>
+         <Route path="/" component={HomeRoute}/><Route path="/stores" component={StoresPage}/><Route path="/stores/:storeId" component={StorePage}/><Route path="/products/:productId" component={ProductPage}/>
          <Route path="/scan" component={QRScannerPage}/><Route path="/bags" component={ShoppingBagsPage}/><Route path="/cart" component={CartPage}/>
          <Route path="/business/admin" component={BusinessAdminRoute}/><Route path="/business" component={BusinessDashboardRoute}/>
          <Route path="/verification/:orderId" component={ExitVerificationPage}/><Route path="/purchases/:orderId" component={PurchaseDetailPage}/><Route path="/purchases" component={PurchasesPage}/><Route path="/favorites" component={FavoritesPage}/><Route path="/profile" component={ProfilePage}/>
