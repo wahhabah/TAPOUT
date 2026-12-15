@@ -150,41 +150,15 @@ function StoreCard({ store, featured=false }: {store:Store;featured?:boolean}) {
   const toggle=useToggleFavorite();const client=useQueryClient();
   const guest=useGuestStore();
   const isGuestSaved=guest.favoriteStoreIds.includes(store.id);
-  const [qrOpen,setQrOpen]=useState(false);
   const onSave=(event:ReactMouseEvent)=>{event.preventDefault();event.stopPropagation();toggle.mutate({data:{targetType:'store',targetId:store.id}},{onSuccess:()=>{client.invalidateQueries({queryKey:getListFavoritesQueryKey()});client.invalidateQueries({queryKey:getGetShoppingSummaryQueryKey()});}});};
   const onGuestSave=(event:ReactMouseEvent)=>{event.preventDefault();event.stopPropagation();guest.toggleFavoriteStore(store.id);};
   return <article className={`group relative flex min-h-[245px] flex-col justify-between overflow-hidden rounded-[26px] border border-border bg-card p-5 card-lift ${featured?'md:min-h-[300px]':''}`} data-testid={`card-store-${store.id}`}>
     <div className="absolute inset-0 opacity-[.28] transition group-hover:opacity-[.38]" style={{backgroundImage:`linear-gradient(135deg, transparent 20%, #22d3ee 100%), url("${store.imageUrl}")`,backgroundSize:'cover',backgroundPosition:'center'}}/>
     <div className="absolute inset-0 bg-gradient-to-t from-background via-background/55 to-background/10"/>
      <Link href={`/stores/${store.id}`} className="absolute inset-0 z-10 rounded-[inherit]" aria-label={t("Browse {store}",{store:t(store.name)})} data-testid={`link-store-${store.id}`}/>
-     <div className="pointer-events-none relative z-20 flex items-start justify-between"><span className="grid size-12 place-items-center rounded-2xl border border-white/50 bg-white/80 text-sm font-extrabold text-primary shadow-sm dark:border-white/10 dark:bg-slate-900/70">{store.logoText||store.name.slice(0,2).toUpperCase()}</span><div className="flex items-center gap-2"><span className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${store.status==='supported'?'bg-cyan-100 text-cyan-900 dark:bg-cyan-950 dark:text-cyan-200':'bg-muted text-muted-foreground'}`}>{t(store.status==='supported'?'TAPOUT READY':'COMING SOON')}</span><button onClick={(event)=>{event.preventDefault();event.stopPropagation();setQrOpen(true);}} className="pointer-events-auto grid size-9 place-items-center rounded-full border border-border bg-background/90 text-muted-foreground transition hover:border-primary/40 hover:text-primary" aria-label={`${t("Show store QR code")}: ${t(store.name)}`} data-testid={`button-store-qr-${store.id}`}><QrCode size={15}/></button><Show when="signed-in"><button onClick={onSave} className="pointer-events-auto grid size-9 place-items-center rounded-full border border-border bg-background/90 text-muted-foreground hover:text-primary" aria-label={t("Save shop")} data-testid={`button-favorite-store-${store.id}`}><Heart size={15}/></button></Show><Show when="signed-out"><button onClick={onGuestSave} className={`pointer-events-auto grid size-9 place-items-center rounded-full border border-border bg-background/90 transition hover:text-primary ${isGuestSaved?'text-primary':'text-muted-foreground'}`} aria-label={t("Save shop")} data-testid={`button-favorite-store-${store.id}`}><Heart size={15} className={isGuestSaved?'fill-current':''}/></button></Show></div></div>
+      <div className="pointer-events-none relative z-20 flex items-start justify-between"><span className="grid size-12 place-items-center rounded-2xl border border-white/50 bg-white/80 text-sm font-extrabold text-primary shadow-sm dark:border-white/10 dark:bg-slate-900/70">{store.logoText||store.name.slice(0,2).toUpperCase()}</span><div className="flex items-center gap-2"><span className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${store.status==='supported'?'bg-cyan-100 text-cyan-900 dark:bg-cyan-950 dark:text-cyan-200':'bg-muted text-muted-foreground'}`}>{t(store.status==='supported'?'TAPOUT READY':'COMING SOON')}</span><Show when="signed-in"><button onClick={onSave} className="pointer-events-auto grid size-9 place-items-center rounded-full border border-border bg-background/90 text-muted-foreground hover:text-primary" aria-label={t("Save shop")} data-testid={`button-favorite-store-${store.id}`}><Heart size={15}/></button></Show><Show when="signed-out"><button onClick={onGuestSave} className={`pointer-events-auto grid size-9 place-items-center rounded-full border border-border bg-background/90 transition hover:text-primary ${isGuestSaved?'text-primary':'text-muted-foreground'}`} aria-label={t("Save shop")} data-testid={`button-favorite-store-${store.id}`}><Heart size={15} className={isGuestSaved?'fill-current':''}/></button></Show></div></div>
     <div className="relative z-20 pointer-events-none"><div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.15em] text-primary">{t(store.category)}<span className="h-1 w-1 rounded-full bg-cyan-400"/>{store.rating?`★ ${store.rating}`:t('Neighborhood pick')}</div><h3 className="text-xl font-extrabold tracking-tight">{t(store.name)}</h3><p className="mt-2 line-clamp-2 max-w-sm text-xs leading-5 text-muted-foreground">{t(store.description)}</p><div className="mt-4 flex items-center justify-between border-t border-border/70 pt-3 text-[11px] text-muted-foreground"><span className="flex items-center gap-1"><MapPin size={12}/>{t(store.location)}</span><span>{t('{count} products',{count:store.productCount??0})} <ArrowRight className="ml-1 inline transition group-hover:translate-x-1" size={13}/></span></div></div>
-     <StoreQrDialog store={store} open={qrOpen} onOpenChange={setQrOpen}/>
   </article>;
-}
-
-function StoreQrDialog({store,open,onOpenChange}:{store:Store;open:boolean;onOpenChange:(open:boolean)=>void}) {
-  const {t}=useLanguage();
-  const value=`${window.location.origin}${basePath}/stores/${encodeURIComponent(store.id)}`;
-  const downloadQr=()=>{
-    const svg=document.getElementById(`store-qr-large-${store.id}`);
-    if(!(svg instanceof SVGSVGElement))return;
-    const source=new XMLSerializer().serializeToString(svg);
-    const url=URL.createObjectURL(new Blob([source],{type:"image/svg+xml;charset=utf-8"}));
-    const link=document.createElement("a");
-    link.href=url;
-    link.download=`tapout-${store.id}-qr.svg`;
-    link.click();
-    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
-  };
-  return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-2xl">
-      <DialogHeader className="pr-7 text-center"><DialogTitle>{t("Store QR code")}</DialogTitle><DialogDescription>{t("Scan to open {store}",{store:t(store.name)})}</DialogDescription></DialogHeader>
-      <div className="mx-auto rounded-xl bg-white p-4 shadow-sm"><QRCodeSVG id={`store-qr-large-${store.id}`} value={value} size={256} level="H" includeMargin fgColor="#102b4a" bgColor="#ffffff"/></div>
-      <p className="text-center text-sm font-bold">{t(store.name)}</p>
-      <button type="button" onClick={downloadQr} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground transition hover:opacity-90" data-testid={`button-download-store-qr-${store.id}`}><Download size={16}/>{t("Download QR code")}</button>
-    </DialogContent>
-  </Dialog>;
 }
 
 function ProductCard({ product, storeName }: {product:Product; storeName?:string}) {
@@ -624,7 +598,9 @@ function SelectStoreAction({ store }: { store: Store }) {
 
 function StorePage() {
   const {t}=useLanguage();
+  const [,setLocation]=useLocation();
   const {storeId=''}=useParams(); const store=useGetStore(storeId,{query:{queryKey:getGetStoreQueryKey(storeId),enabled:!!storeId}});const [search,setSearch]=useState('');const [gender,setGender]=useState<''|'men'|'women'>('');const [category,setCategory]=useState('');const [sort,setSort]=useState<'featured'|'price-asc'|'price-desc'|'name'>('featured');
+  const goBack=()=>{if(window.history.length>1)window.history.back();else setLocation('/stores');};
   const catalog=useListProducts({storeId});
   const allProducts=catalog.data??[];
   const menCount=allProducts.filter(p=>p.gender!=='women').length;
@@ -635,7 +611,21 @@ function StorePage() {
   const params=useMemo(()=>({storeId,search:search||undefined,category:activeCategory||undefined,gender:gender||undefined,sort}),[storeId,search,activeCategory,gender,sort]);
   const products=useListProducts(params);
   return <PageFrame>{store.isLoading?<div className="h-72 animate-pulse rounded-3xl bg-muted"/>:store.isError||!store.data?<ErrorState retry={()=>void store.refetch()}/>:<>
-       <div className="relative mb-10 overflow-hidden rounded-[30px] border border-border bg-card p-7 md:p-10"><div className="absolute inset-0 opacity-10" style={{backgroundImage:`url("${store.data.imageUrl}")`,backgroundPosition:'center',backgroundSize:'cover'}}/><div className="absolute inset-0 bg-gradient-to-r from-background via-background/90 to-background/35"/><div className="relative max-w-2xl"><Link href="/stores" className="mb-5 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground hover:text-primary" data-testid="link-back-stores"><ArrowLeft size={14}/>{t("All shops")}</Link><div className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.17em] text-primary">{t(store.data.category)}<span className="size-1 rounded-full bg-cyan-400"/>{t(store.data.location)}</div><h1 className="text-4xl font-extrabold tracking-[-.06em] md:text-5xl">{t(store.data.name)}</h1><p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">{t(store.data.description)}</p><div className="mt-5 flex gap-4 text-xs text-muted-foreground"><span className="flex items-center gap-1"><PackageCheck size={14}/>{t("{count} products",{count:store.data.productCount??0})}</span><span className="flex items-center gap-1"><BadgeCheck size={14}/>{t(store.data.status==='supported'?'TAPOUT ready':'Coming soon')}</span></div>{store.data.status==='supported'&&<div className="mt-5"><Show when="signed-in"><SelectStoreAction store={store.data}/></Show></div>}</div></div>
+       <div className="relative mb-10 overflow-hidden rounded-[30px] border border-border bg-card p-7 md:p-10">
+         <div className="absolute inset-0 opacity-10" style={{backgroundImage:`url("${store.data.imageUrl}")`,backgroundPosition:'center',backgroundSize:'cover'}}/>
+         <div className="absolute inset-0 bg-gradient-to-r from-background via-background/90 to-background/35"/>
+         <div className="relative max-w-2xl">
+           <div className="mb-6 flex flex-wrap items-center gap-3">
+             <button type="button" onClick={goBack} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background/85 px-4 text-sm font-bold text-foreground transition hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label={t("Back")} data-testid="button-store-back"><ArrowLeft size={17}/>{t("Back")}</button>
+             <Link href="/stores" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-5 text-base font-extrabold text-primary transition hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="link-back-stores"><ArrowLeft size={18}/>{t("All shops")}</Link>
+           </div>
+           <div className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.17em] text-primary">{t(store.data.category)}<span className="size-1 rounded-full bg-cyan-400"/>{t(store.data.location)}</div>
+           <h1 className="text-4xl font-extrabold tracking-[-.06em] md:text-5xl">{t(store.data.name)}</h1>
+           <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">{t(store.data.description)}</p>
+           <div className="mt-5 flex gap-4 text-xs text-muted-foreground"><span className="flex items-center gap-1"><PackageCheck size={14}/>{t("{count} products",{count:store.data.productCount??0})}</span><span className="flex items-center gap-1"><BadgeCheck size={14}/>{t(store.data.status==='supported'?'TAPOUT ready':'Coming soon')}</span></div>
+           {store.data.status==='supported'&&<div className="mt-5"><Show when="signed-in"><SelectStoreAction store={store.data}/></Show></div>}
+         </div>
+       </div>
        <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><div className="text-[10px] font-bold uppercase tracking-[.18em] text-primary">{t("The catalog")}</div><h2 className="mt-2 text-2xl font-extrabold tracking-tight">{t("Shop {store}",{store:t(store.data.name)})}</h2></div><div className="flex flex-col gap-3 sm:flex-row"><label className="flex items-center gap-2 rounded-xl border border-border bg-card px-3"><Search size={15} className="text-muted-foreground"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder={t("Find a product")} className="h-10 w-full bg-transparent text-xs outline-none sm:w-56" data-testid="input-product-search"/></label><label className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs"><span className="text-muted-foreground">{t("Sort")}</span><select value={sort} onChange={e=>setSort(e.target.value as typeof sort)} className="h-10 bg-transparent font-bold outline-none" data-testid="select-product-sort"><option value="featured">{t("Featured")}</option><option value="price-asc">{t("Price: low to high")}</option><option value="price-desc">{t("Price: high to low")}</option><option value="name">{t("Name")}</option></select></label></div></div>
       <div className="mb-5 flex flex-wrap items-center gap-2" role="tablist" aria-label={t("Shop by section")}>
         <button role="tab" aria-selected={gender===''} onClick={()=>{setGender('');setCategory('');}} className={`inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-bold transition ${gender===''?'bg-foreground text-background shadow-sm':'border border-border bg-card text-muted-foreground hover:text-foreground'}`} data-testid="button-section-all">{t("All sections")}<span className="text-xs opacity-70">{allProducts.length}</span></button>
