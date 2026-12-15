@@ -5,6 +5,10 @@
  * TAPOUT shopping API
  * OpenAPI spec version: 0.1.0
  */
+export interface ErrorEnvelope {
+  error: string;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -39,6 +43,23 @@ export const ProductGender = {
   unisex: 'unisex',
 } as const;
 
+export interface ProductColorOption {
+  /** @pattern ^[a-z0-9-]+$ */
+  value: string;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  name: string;
+  /** @pattern ^#[0-9A-Fa-f]{6}$ */
+  hex: string;
+  /**
+     * @minLength 1
+     * @maxLength 2048
+     */
+  imageUrl: string;
+}
+
 export interface Product {
   id: string;
   storeId: string;
@@ -60,6 +81,11 @@ export interface Product {
      * @items.pattern ^[A-Za-z0-9 _.-]+$
      */
   sizes: string[];
+  /**
+     * @minItems 1
+     * @maxItems 12
+     */
+  colorOptions: ProductColorOption[];
 }
 
 export interface ShoppingSummary {
@@ -108,6 +134,8 @@ export interface CartItemInput {
      * @pattern ^[A-Za-z0-9 _.-]+$
      */
   size: string;
+  /** @pattern ^[a-z0-9-]+$ */
+  color: string;
 }
 
 export interface CartQuantityInput {
@@ -122,6 +150,7 @@ export interface CartItem {
   product: Product;
   quantity: number;
   size: string;
+  color: string;
   lineTotal: number;
 }
 
@@ -164,6 +193,8 @@ export interface OrderItem {
   unit: string;
   /** @nullable */
   size: string | null;
+  /** @nullable */
+  color: string | null;
   price: number;
   quantity: number;
   lineTotal: number;
@@ -240,6 +271,11 @@ export interface ProductInput {
      * @items.pattern ^[A-Za-z0-9 _.-]+$
      */
   sizes: string[];
+  /**
+     * @minItems 1
+     * @maxItems 12
+     */
+  colorOptions?: ProductColorOption[];
 }
 
 export type ProductUpdateGender = typeof ProductUpdateGender[keyof typeof ProductUpdateGender];
@@ -295,6 +331,11 @@ export interface ProductUpdate {
      * @items.pattern ^[A-Za-z0-9 _.-]+$
      */
   sizes?: string[];
+  /**
+     * @minItems 1
+     * @maxItems 12
+     */
+  colorOptions?: ProductColorOption[];
 }
 
 export type ShoppingSessionStatus = typeof ShoppingSessionStatus[keyof typeof ShoppingSessionStatus];
@@ -409,6 +450,8 @@ export interface BusinessOrderItem {
   unit: string;
   /** @nullable */
   size: string | null;
+  /** @nullable */
+  color: string | null;
   price: number;
   quantity: number;
   lineTotal: number;

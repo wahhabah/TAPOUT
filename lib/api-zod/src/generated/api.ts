@@ -18,6 +18,16 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
+ * @summary Serve a public app asset
+ */
+export const GetPublicObjectParams = zod.object({
+  "filePath": zod.coerce.string()
+})
+
+export const GetPublicObjectResponse = zod.unknown()
+
+
+/**
  * @summary Find participating and upcoming stores
  */
 export const ListStoresQueryParams = zod.object({
@@ -80,6 +90,17 @@ export const listProductsResponseSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+
 export const listProductsResponseSizesMin = 1;
 export const listProductsResponseSizesMax = 24;
 
+export const listProductsResponseColorOptionsItemValueRegExp = new RegExp('^[a-z0-9-]+$');
+export const listProductsResponseColorOptionsItemNameMin = 1;
+export const listProductsResponseColorOptionsItemNameMax = 32;
+
+export const listProductsResponseColorOptionsItemHexRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const listProductsResponseColorOptionsItemImageUrlMin = 1;
+export const listProductsResponseColorOptionsItemImageUrlMax = 2048;
+
+export const listProductsResponseColorOptionsMin = 1;
+export const listProductsResponseColorOptionsMax = 12;
+
 
 
 export const ListProductsResponseItem = zod.object({
@@ -95,7 +116,13 @@ export const ListProductsResponseItem = zod.object({
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
   "specifications": zod.array(zod.string()).optional(),
-  "sizes": zod.array(zod.string().min(listProductsResponseSizesItemMin).max(listProductsResponseSizesItemMax).regex(listProductsResponseSizesItemRegExp)).min(listProductsResponseSizesMin).max(listProductsResponseSizesMax)
+  "sizes": zod.array(zod.string().min(listProductsResponseSizesItemMin).max(listProductsResponseSizesItemMax).regex(listProductsResponseSizesItemRegExp)).min(listProductsResponseSizesMin).max(listProductsResponseSizesMax),
+  "colorOptions": zod.array(zod.object({
+  "value": zod.string().regex(listProductsResponseColorOptionsItemValueRegExp),
+  "name": zod.string().min(listProductsResponseColorOptionsItemNameMin).max(listProductsResponseColorOptionsItemNameMax),
+  "hex": zod.string().regex(listProductsResponseColorOptionsItemHexRegExp),
+  "imageUrl": zod.string().min(listProductsResponseColorOptionsItemImageUrlMin).max(listProductsResponseColorOptionsItemImageUrlMax)
+})).min(listProductsResponseColorOptionsMin).max(listProductsResponseColorOptionsMax)
 })
 export const ListProductsResponse = zod.array(ListProductsResponseItem)
 
@@ -115,6 +142,17 @@ export const getProductResponseSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$'
 export const getProductResponseSizesMin = 1;
 export const getProductResponseSizesMax = 24;
 
+export const getProductResponseColorOptionsItemValueRegExp = new RegExp('^[a-z0-9-]+$');
+export const getProductResponseColorOptionsItemNameMin = 1;
+export const getProductResponseColorOptionsItemNameMax = 32;
+
+export const getProductResponseColorOptionsItemHexRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const getProductResponseColorOptionsItemImageUrlMin = 1;
+export const getProductResponseColorOptionsItemImageUrlMax = 2048;
+
+export const getProductResponseColorOptionsMin = 1;
+export const getProductResponseColorOptionsMax = 12;
+
 
 
 export const GetProductResponse = zod.object({
@@ -130,7 +168,13 @@ export const GetProductResponse = zod.object({
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
   "specifications": zod.array(zod.string()).optional(),
-  "sizes": zod.array(zod.string().min(getProductResponseSizesItemMin).max(getProductResponseSizesItemMax).regex(getProductResponseSizesItemRegExp)).min(getProductResponseSizesMin).max(getProductResponseSizesMax)
+  "sizes": zod.array(zod.string().min(getProductResponseSizesItemMin).max(getProductResponseSizesItemMax).regex(getProductResponseSizesItemRegExp)).min(getProductResponseSizesMin).max(getProductResponseSizesMax),
+  "colorOptions": zod.array(zod.object({
+  "value": zod.string().regex(getProductResponseColorOptionsItemValueRegExp),
+  "name": zod.string().min(getProductResponseColorOptionsItemNameMin).max(getProductResponseColorOptionsItemNameMax),
+  "hex": zod.string().regex(getProductResponseColorOptionsItemHexRegExp),
+  "imageUrl": zod.string().min(getProductResponseColorOptionsItemImageUrlMin).max(getProductResponseColorOptionsItemImageUrlMax)
+})).min(getProductResponseColorOptionsMin).max(getProductResponseColorOptionsMax)
 })
 
 
@@ -154,6 +198,17 @@ export const listFavoritesResponseProductsItemSizesItemMax = 24;
 export const listFavoritesResponseProductsItemSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
 export const listFavoritesResponseProductsItemSizesMin = 1;
 export const listFavoritesResponseProductsItemSizesMax = 24;
+
+export const listFavoritesResponseProductsItemColorOptionsItemValueRegExp = new RegExp('^[a-z0-9-]+$');
+export const listFavoritesResponseProductsItemColorOptionsItemNameMin = 1;
+export const listFavoritesResponseProductsItemColorOptionsItemNameMax = 32;
+
+export const listFavoritesResponseProductsItemColorOptionsItemHexRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const listFavoritesResponseProductsItemColorOptionsItemImageUrlMin = 1;
+export const listFavoritesResponseProductsItemColorOptionsItemImageUrlMax = 2048;
+
+export const listFavoritesResponseProductsItemColorOptionsMin = 1;
+export const listFavoritesResponseProductsItemColorOptionsMax = 12;
 
 
 
@@ -183,7 +238,13 @@ export const ListFavoritesResponse = zod.object({
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
   "specifications": zod.array(zod.string()).optional(),
-  "sizes": zod.array(zod.string().min(listFavoritesResponseProductsItemSizesItemMin).max(listFavoritesResponseProductsItemSizesItemMax).regex(listFavoritesResponseProductsItemSizesItemRegExp)).min(listFavoritesResponseProductsItemSizesMin).max(listFavoritesResponseProductsItemSizesMax)
+  "sizes": zod.array(zod.string().min(listFavoritesResponseProductsItemSizesItemMin).max(listFavoritesResponseProductsItemSizesItemMax).regex(listFavoritesResponseProductsItemSizesItemRegExp)).min(listFavoritesResponseProductsItemSizesMin).max(listFavoritesResponseProductsItemSizesMax),
+  "colorOptions": zod.array(zod.object({
+  "value": zod.string().regex(listFavoritesResponseProductsItemColorOptionsItemValueRegExp),
+  "name": zod.string().min(listFavoritesResponseProductsItemColorOptionsItemNameMin).max(listFavoritesResponseProductsItemColorOptionsItemNameMax),
+  "hex": zod.string().regex(listFavoritesResponseProductsItemColorOptionsItemHexRegExp),
+  "imageUrl": zod.string().min(listFavoritesResponseProductsItemColorOptionsItemImageUrlMin).max(listFavoritesResponseProductsItemColorOptionsItemImageUrlMax)
+})).min(listFavoritesResponseProductsItemColorOptionsMin).max(listFavoritesResponseProductsItemColorOptionsMax)
 }))
 })
 
@@ -212,6 +273,17 @@ export const getCartResponseItemsItemProductSizesItemRegExp = new RegExp('^[A-Za
 export const getCartResponseItemsItemProductSizesMin = 1;
 export const getCartResponseItemsItemProductSizesMax = 24;
 
+export const getCartResponseItemsItemProductColorOptionsItemValueRegExp = new RegExp('^[a-z0-9-]+$');
+export const getCartResponseItemsItemProductColorOptionsItemNameMin = 1;
+export const getCartResponseItemsItemProductColorOptionsItemNameMax = 32;
+
+export const getCartResponseItemsItemProductColorOptionsItemHexRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const getCartResponseItemsItemProductColorOptionsItemImageUrlMin = 1;
+export const getCartResponseItemsItemProductColorOptionsItemImageUrlMax = 2048;
+
+export const getCartResponseItemsItemProductColorOptionsMin = 1;
+export const getCartResponseItemsItemProductColorOptionsMax = 12;
+
 
 
 export const GetCartResponse = zod.object({
@@ -233,10 +305,17 @@ export const GetCartResponse = zod.object({
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
   "specifications": zod.array(zod.string()).optional(),
-  "sizes": zod.array(zod.string().min(getCartResponseItemsItemProductSizesItemMin).max(getCartResponseItemsItemProductSizesItemMax).regex(getCartResponseItemsItemProductSizesItemRegExp)).min(getCartResponseItemsItemProductSizesMin).max(getCartResponseItemsItemProductSizesMax)
+  "sizes": zod.array(zod.string().min(getCartResponseItemsItemProductSizesItemMin).max(getCartResponseItemsItemProductSizesItemMax).regex(getCartResponseItemsItemProductSizesItemRegExp)).min(getCartResponseItemsItemProductSizesMin).max(getCartResponseItemsItemProductSizesMax),
+  "colorOptions": zod.array(zod.object({
+  "value": zod.string().regex(getCartResponseItemsItemProductColorOptionsItemValueRegExp),
+  "name": zod.string().min(getCartResponseItemsItemProductColorOptionsItemNameMin).max(getCartResponseItemsItemProductColorOptionsItemNameMax),
+  "hex": zod.string().regex(getCartResponseItemsItemProductColorOptionsItemHexRegExp),
+  "imageUrl": zod.string().min(getCartResponseItemsItemProductColorOptionsItemImageUrlMin).max(getCartResponseItemsItemProductColorOptionsItemImageUrlMax)
+})).min(getCartResponseItemsItemProductColorOptionsMin).max(getCartResponseItemsItemProductColorOptionsMax)
 }),
   "quantity": zod.int(),
   "size": zod.string(),
+  "color": zod.string(),
   "lineTotal": zod.number()
 })),
   "subtotal": zod.number(),
@@ -254,6 +333,17 @@ export const clearCartResponseItemsItemProductSizesItemMax = 24;
 export const clearCartResponseItemsItemProductSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
 export const clearCartResponseItemsItemProductSizesMin = 1;
 export const clearCartResponseItemsItemProductSizesMax = 24;
+
+export const clearCartResponseItemsItemProductColorOptionsItemValueRegExp = new RegExp('^[a-z0-9-]+$');
+export const clearCartResponseItemsItemProductColorOptionsItemNameMin = 1;
+export const clearCartResponseItemsItemProductColorOptionsItemNameMax = 32;
+
+export const clearCartResponseItemsItemProductColorOptionsItemHexRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const clearCartResponseItemsItemProductColorOptionsItemImageUrlMin = 1;
+export const clearCartResponseItemsItemProductColorOptionsItemImageUrlMax = 2048;
+
+export const clearCartResponseItemsItemProductColorOptionsMin = 1;
+export const clearCartResponseItemsItemProductColorOptionsMax = 12;
 
 
 
@@ -276,10 +366,17 @@ export const ClearCartResponse = zod.object({
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
   "specifications": zod.array(zod.string()).optional(),
-  "sizes": zod.array(zod.string().min(clearCartResponseItemsItemProductSizesItemMin).max(clearCartResponseItemsItemProductSizesItemMax).regex(clearCartResponseItemsItemProductSizesItemRegExp)).min(clearCartResponseItemsItemProductSizesMin).max(clearCartResponseItemsItemProductSizesMax)
+  "sizes": zod.array(zod.string().min(clearCartResponseItemsItemProductSizesItemMin).max(clearCartResponseItemsItemProductSizesItemMax).regex(clearCartResponseItemsItemProductSizesItemRegExp)).min(clearCartResponseItemsItemProductSizesMin).max(clearCartResponseItemsItemProductSizesMax),
+  "colorOptions": zod.array(zod.object({
+  "value": zod.string().regex(clearCartResponseItemsItemProductColorOptionsItemValueRegExp),
+  "name": zod.string().min(clearCartResponseItemsItemProductColorOptionsItemNameMin).max(clearCartResponseItemsItemProductColorOptionsItemNameMax),
+  "hex": zod.string().regex(clearCartResponseItemsItemProductColorOptionsItemHexRegExp),
+  "imageUrl": zod.string().min(clearCartResponseItemsItemProductColorOptionsItemImageUrlMin).max(clearCartResponseItemsItemProductColorOptionsItemImageUrlMax)
+})).min(clearCartResponseItemsItemProductColorOptionsMin).max(clearCartResponseItemsItemProductColorOptionsMax)
 }),
   "quantity": zod.int(),
   "size": zod.string(),
+  "color": zod.string(),
   "lineTotal": zod.number()
 })),
   "subtotal": zod.number(),
@@ -302,6 +399,17 @@ export const selectCartStoreResponseItemsItemProductSizesItemRegExp = new RegExp
 export const selectCartStoreResponseItemsItemProductSizesMin = 1;
 export const selectCartStoreResponseItemsItemProductSizesMax = 24;
 
+export const selectCartStoreResponseItemsItemProductColorOptionsItemValueRegExp = new RegExp('^[a-z0-9-]+$');
+export const selectCartStoreResponseItemsItemProductColorOptionsItemNameMin = 1;
+export const selectCartStoreResponseItemsItemProductColorOptionsItemNameMax = 32;
+
+export const selectCartStoreResponseItemsItemProductColorOptionsItemHexRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const selectCartStoreResponseItemsItemProductColorOptionsItemImageUrlMin = 1;
+export const selectCartStoreResponseItemsItemProductColorOptionsItemImageUrlMax = 2048;
+
+export const selectCartStoreResponseItemsItemProductColorOptionsMin = 1;
+export const selectCartStoreResponseItemsItemProductColorOptionsMax = 12;
+
 
 
 export const SelectCartStoreResponse = zod.object({
@@ -323,10 +431,17 @@ export const SelectCartStoreResponse = zod.object({
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
   "specifications": zod.array(zod.string()).optional(),
-  "sizes": zod.array(zod.string().min(selectCartStoreResponseItemsItemProductSizesItemMin).max(selectCartStoreResponseItemsItemProductSizesItemMax).regex(selectCartStoreResponseItemsItemProductSizesItemRegExp)).min(selectCartStoreResponseItemsItemProductSizesMin).max(selectCartStoreResponseItemsItemProductSizesMax)
+  "sizes": zod.array(zod.string().min(selectCartStoreResponseItemsItemProductSizesItemMin).max(selectCartStoreResponseItemsItemProductSizesItemMax).regex(selectCartStoreResponseItemsItemProductSizesItemRegExp)).min(selectCartStoreResponseItemsItemProductSizesMin).max(selectCartStoreResponseItemsItemProductSizesMax),
+  "colorOptions": zod.array(zod.object({
+  "value": zod.string().regex(selectCartStoreResponseItemsItemProductColorOptionsItemValueRegExp),
+  "name": zod.string().min(selectCartStoreResponseItemsItemProductColorOptionsItemNameMin).max(selectCartStoreResponseItemsItemProductColorOptionsItemNameMax),
+  "hex": zod.string().regex(selectCartStoreResponseItemsItemProductColorOptionsItemHexRegExp),
+  "imageUrl": zod.string().min(selectCartStoreResponseItemsItemProductColorOptionsItemImageUrlMin).max(selectCartStoreResponseItemsItemProductColorOptionsItemImageUrlMax)
+})).min(selectCartStoreResponseItemsItemProductColorOptionsMin).max(selectCartStoreResponseItemsItemProductColorOptionsMax)
 }),
   "quantity": zod.int(),
   "size": zod.string(),
+  "color": zod.string(),
   "lineTotal": zod.number()
 })),
   "subtotal": zod.number(),
@@ -345,12 +460,14 @@ export const addCartItemBodySizeMax = 24;
 
 
 export const addCartItemBodySizeRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+export const addCartItemBodyColorRegExp = new RegExp('^[a-z0-9-]+$');
 
 
 export const AddCartItemBody = zod.object({
   "productId": zod.string(),
   "quantity": zod.int().min(addCartItemBodyQuantityMin).max(addCartItemBodyQuantityMax),
-  "size": zod.string().min(addCartItemBodySizeMin).max(addCartItemBodySizeMax).regex(addCartItemBodySizeRegExp)
+  "size": zod.string().min(addCartItemBodySizeMin).max(addCartItemBodySizeMax).regex(addCartItemBodySizeRegExp),
+  "color": zod.string().regex(addCartItemBodyColorRegExp)
 })
 
 export const addCartItemResponseItemsItemProductSizesItemMin = 1;
@@ -360,6 +477,17 @@ export const addCartItemResponseItemsItemProductSizesItemMax = 24;
 export const addCartItemResponseItemsItemProductSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
 export const addCartItemResponseItemsItemProductSizesMin = 1;
 export const addCartItemResponseItemsItemProductSizesMax = 24;
+
+export const addCartItemResponseItemsItemProductColorOptionsItemValueRegExp = new RegExp('^[a-z0-9-]+$');
+export const addCartItemResponseItemsItemProductColorOptionsItemNameMin = 1;
+export const addCartItemResponseItemsItemProductColorOptionsItemNameMax = 32;
+
+export const addCartItemResponseItemsItemProductColorOptionsItemHexRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const addCartItemResponseItemsItemProductColorOptionsItemImageUrlMin = 1;
+export const addCartItemResponseItemsItemProductColorOptionsItemImageUrlMax = 2048;
+
+export const addCartItemResponseItemsItemProductColorOptionsMin = 1;
+export const addCartItemResponseItemsItemProductColorOptionsMax = 12;
 
 
 
@@ -382,10 +510,17 @@ export const AddCartItemResponse = zod.object({
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
   "specifications": zod.array(zod.string()).optional(),
-  "sizes": zod.array(zod.string().min(addCartItemResponseItemsItemProductSizesItemMin).max(addCartItemResponseItemsItemProductSizesItemMax).regex(addCartItemResponseItemsItemProductSizesItemRegExp)).min(addCartItemResponseItemsItemProductSizesMin).max(addCartItemResponseItemsItemProductSizesMax)
+  "sizes": zod.array(zod.string().min(addCartItemResponseItemsItemProductSizesItemMin).max(addCartItemResponseItemsItemProductSizesItemMax).regex(addCartItemResponseItemsItemProductSizesItemRegExp)).min(addCartItemResponseItemsItemProductSizesMin).max(addCartItemResponseItemsItemProductSizesMax),
+  "colorOptions": zod.array(zod.object({
+  "value": zod.string().regex(addCartItemResponseItemsItemProductColorOptionsItemValueRegExp),
+  "name": zod.string().min(addCartItemResponseItemsItemProductColorOptionsItemNameMin).max(addCartItemResponseItemsItemProductColorOptionsItemNameMax),
+  "hex": zod.string().regex(addCartItemResponseItemsItemProductColorOptionsItemHexRegExp),
+  "imageUrl": zod.string().min(addCartItemResponseItemsItemProductColorOptionsItemImageUrlMin).max(addCartItemResponseItemsItemProductColorOptionsItemImageUrlMax)
+})).min(addCartItemResponseItemsItemProductColorOptionsMin).max(addCartItemResponseItemsItemProductColorOptionsMax)
 }),
   "quantity": zod.int(),
   "size": zod.string(),
+  "color": zod.string(),
   "lineTotal": zod.number()
 })),
   "subtotal": zod.number(),
@@ -397,11 +532,13 @@ export const AddCartItemResponse = zod.object({
  * @summary Change a cart item quantity
  */
 export const updateCartItemPathSizeRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+export const updateCartItemPathColorRegExp = new RegExp('^[a-z0-9-]+$');
 
 
 export const UpdateCartItemParams = zod.object({
   "productId": zod.coerce.string(),
-  "size": zod.coerce.string().regex(updateCartItemPathSizeRegExp)
+  "size": zod.coerce.string().regex(updateCartItemPathSizeRegExp),
+  "color": zod.coerce.string().regex(updateCartItemPathColorRegExp)
 })
 
 export const updateCartItemBodyQuantityMin = 0;
@@ -420,6 +557,17 @@ export const updateCartItemResponseItemsItemProductSizesItemMax = 24;
 export const updateCartItemResponseItemsItemProductSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
 export const updateCartItemResponseItemsItemProductSizesMin = 1;
 export const updateCartItemResponseItemsItemProductSizesMax = 24;
+
+export const updateCartItemResponseItemsItemProductColorOptionsItemValueRegExp = new RegExp('^[a-z0-9-]+$');
+export const updateCartItemResponseItemsItemProductColorOptionsItemNameMin = 1;
+export const updateCartItemResponseItemsItemProductColorOptionsItemNameMax = 32;
+
+export const updateCartItemResponseItemsItemProductColorOptionsItemHexRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const updateCartItemResponseItemsItemProductColorOptionsItemImageUrlMin = 1;
+export const updateCartItemResponseItemsItemProductColorOptionsItemImageUrlMax = 2048;
+
+export const updateCartItemResponseItemsItemProductColorOptionsMin = 1;
+export const updateCartItemResponseItemsItemProductColorOptionsMax = 12;
 
 
 
@@ -442,10 +590,17 @@ export const UpdateCartItemResponse = zod.object({
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
   "specifications": zod.array(zod.string()).optional(),
-  "sizes": zod.array(zod.string().min(updateCartItemResponseItemsItemProductSizesItemMin).max(updateCartItemResponseItemsItemProductSizesItemMax).regex(updateCartItemResponseItemsItemProductSizesItemRegExp)).min(updateCartItemResponseItemsItemProductSizesMin).max(updateCartItemResponseItemsItemProductSizesMax)
+  "sizes": zod.array(zod.string().min(updateCartItemResponseItemsItemProductSizesItemMin).max(updateCartItemResponseItemsItemProductSizesItemMax).regex(updateCartItemResponseItemsItemProductSizesItemRegExp)).min(updateCartItemResponseItemsItemProductSizesMin).max(updateCartItemResponseItemsItemProductSizesMax),
+  "colorOptions": zod.array(zod.object({
+  "value": zod.string().regex(updateCartItemResponseItemsItemProductColorOptionsItemValueRegExp),
+  "name": zod.string().min(updateCartItemResponseItemsItemProductColorOptionsItemNameMin).max(updateCartItemResponseItemsItemProductColorOptionsItemNameMax),
+  "hex": zod.string().regex(updateCartItemResponseItemsItemProductColorOptionsItemHexRegExp),
+  "imageUrl": zod.string().min(updateCartItemResponseItemsItemProductColorOptionsItemImageUrlMin).max(updateCartItemResponseItemsItemProductColorOptionsItemImageUrlMax)
+})).min(updateCartItemResponseItemsItemProductColorOptionsMin).max(updateCartItemResponseItemsItemProductColorOptionsMax)
 }),
   "quantity": zod.int(),
   "size": zod.string(),
+  "color": zod.string(),
   "lineTotal": zod.number()
 })),
   "subtotal": zod.number(),
@@ -457,11 +612,13 @@ export const UpdateCartItemResponse = zod.object({
  * @summary Remove a product from the active cart
  */
 export const removeCartItemPathSizeRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
+export const removeCartItemPathColorRegExp = new RegExp('^[a-z0-9-]+$');
 
 
 export const RemoveCartItemParams = zod.object({
   "productId": zod.coerce.string(),
-  "size": zod.coerce.string().regex(removeCartItemPathSizeRegExp)
+  "size": zod.coerce.string().regex(removeCartItemPathSizeRegExp),
+  "color": zod.coerce.string().regex(removeCartItemPathColorRegExp)
 })
 
 export const removeCartItemResponseItemsItemProductSizesItemMin = 1;
@@ -471,6 +628,17 @@ export const removeCartItemResponseItemsItemProductSizesItemMax = 24;
 export const removeCartItemResponseItemsItemProductSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
 export const removeCartItemResponseItemsItemProductSizesMin = 1;
 export const removeCartItemResponseItemsItemProductSizesMax = 24;
+
+export const removeCartItemResponseItemsItemProductColorOptionsItemValueRegExp = new RegExp('^[a-z0-9-]+$');
+export const removeCartItemResponseItemsItemProductColorOptionsItemNameMin = 1;
+export const removeCartItemResponseItemsItemProductColorOptionsItemNameMax = 32;
+
+export const removeCartItemResponseItemsItemProductColorOptionsItemHexRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const removeCartItemResponseItemsItemProductColorOptionsItemImageUrlMin = 1;
+export const removeCartItemResponseItemsItemProductColorOptionsItemImageUrlMax = 2048;
+
+export const removeCartItemResponseItemsItemProductColorOptionsMin = 1;
+export const removeCartItemResponseItemsItemProductColorOptionsMax = 12;
 
 
 
@@ -493,10 +661,17 @@ export const RemoveCartItemResponse = zod.object({
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
   "specifications": zod.array(zod.string()).optional(),
-  "sizes": zod.array(zod.string().min(removeCartItemResponseItemsItemProductSizesItemMin).max(removeCartItemResponseItemsItemProductSizesItemMax).regex(removeCartItemResponseItemsItemProductSizesItemRegExp)).min(removeCartItemResponseItemsItemProductSizesMin).max(removeCartItemResponseItemsItemProductSizesMax)
+  "sizes": zod.array(zod.string().min(removeCartItemResponseItemsItemProductSizesItemMin).max(removeCartItemResponseItemsItemProductSizesItemMax).regex(removeCartItemResponseItemsItemProductSizesItemRegExp)).min(removeCartItemResponseItemsItemProductSizesMin).max(removeCartItemResponseItemsItemProductSizesMax),
+  "colorOptions": zod.array(zod.object({
+  "value": zod.string().regex(removeCartItemResponseItemsItemProductColorOptionsItemValueRegExp),
+  "name": zod.string().min(removeCartItemResponseItemsItemProductColorOptionsItemNameMin).max(removeCartItemResponseItemsItemProductColorOptionsItemNameMax),
+  "hex": zod.string().regex(removeCartItemResponseItemsItemProductColorOptionsItemHexRegExp),
+  "imageUrl": zod.string().min(removeCartItemResponseItemsItemProductColorOptionsItemImageUrlMin).max(removeCartItemResponseItemsItemProductColorOptionsItemImageUrlMax)
+})).min(removeCartItemResponseItemsItemProductColorOptionsMin).max(removeCartItemResponseItemsItemProductColorOptionsMax)
 }),
   "quantity": zod.int(),
   "size": zod.string(),
+  "color": zod.string(),
   "lineTotal": zod.number()
 })),
   "subtotal": zod.number(),
@@ -530,6 +705,7 @@ export const ListOrdersResponseItem = zod.object({
   "imageUrl": zod.string(),
   "unit": zod.string(),
   "size": zod.string().nullable(),
+  "color": zod.string().nullable(),
   "price": zod.number(),
   "quantity": zod.int(),
   "lineTotal": zod.number(),
@@ -570,6 +746,7 @@ export const CheckoutResponse = zod.object({
   "imageUrl": zod.string(),
   "unit": zod.string(),
   "size": zod.string().nullable(),
+  "color": zod.string().nullable(),
   "price": zod.number(),
   "quantity": zod.int(),
   "lineTotal": zod.number(),
@@ -613,6 +790,7 @@ export const GetOrderResponse = zod.object({
   "imageUrl": zod.string(),
   "unit": zod.string(),
   "size": zod.string().nullable(),
+  "color": zod.string().nullable(),
   "price": zod.number(),
   "quantity": zod.int(),
   "lineTotal": zod.number(),
@@ -723,6 +901,17 @@ export const listBusinessProductsResponseSizesItemRegExp = new RegExp('^[A-Za-z0
 export const listBusinessProductsResponseSizesMin = 1;
 export const listBusinessProductsResponseSizesMax = 24;
 
+export const listBusinessProductsResponseColorOptionsItemValueRegExp = new RegExp('^[a-z0-9-]+$');
+export const listBusinessProductsResponseColorOptionsItemNameMin = 1;
+export const listBusinessProductsResponseColorOptionsItemNameMax = 32;
+
+export const listBusinessProductsResponseColorOptionsItemHexRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const listBusinessProductsResponseColorOptionsItemImageUrlMin = 1;
+export const listBusinessProductsResponseColorOptionsItemImageUrlMax = 2048;
+
+export const listBusinessProductsResponseColorOptionsMin = 1;
+export const listBusinessProductsResponseColorOptionsMax = 12;
+
 
 
 export const ListBusinessProductsResponseItem = zod.object({
@@ -738,7 +927,13 @@ export const ListBusinessProductsResponseItem = zod.object({
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
   "specifications": zod.array(zod.string()).optional(),
-  "sizes": zod.array(zod.string().min(listBusinessProductsResponseSizesItemMin).max(listBusinessProductsResponseSizesItemMax).regex(listBusinessProductsResponseSizesItemRegExp)).min(listBusinessProductsResponseSizesMin).max(listBusinessProductsResponseSizesMax)
+  "sizes": zod.array(zod.string().min(listBusinessProductsResponseSizesItemMin).max(listBusinessProductsResponseSizesItemMax).regex(listBusinessProductsResponseSizesItemRegExp)).min(listBusinessProductsResponseSizesMin).max(listBusinessProductsResponseSizesMax),
+  "colorOptions": zod.array(zod.object({
+  "value": zod.string().regex(listBusinessProductsResponseColorOptionsItemValueRegExp),
+  "name": zod.string().min(listBusinessProductsResponseColorOptionsItemNameMin).max(listBusinessProductsResponseColorOptionsItemNameMax),
+  "hex": zod.string().regex(listBusinessProductsResponseColorOptionsItemHexRegExp),
+  "imageUrl": zod.string().min(listBusinessProductsResponseColorOptionsItemImageUrlMin).max(listBusinessProductsResponseColorOptionsItemImageUrlMax)
+})).min(listBusinessProductsResponseColorOptionsMin).max(listBusinessProductsResponseColorOptionsMax)
 })
 export const ListBusinessProductsResponse = zod.array(ListBusinessProductsResponseItem)
 
@@ -779,6 +974,17 @@ export const createBusinessProductBodySizesItemRegExp = new RegExp('^[A-Za-z0-9 
 export const createBusinessProductBodySizesMin = 1;
 export const createBusinessProductBodySizesMax = 24;
 
+export const createBusinessProductBodyColorOptionsItemValueRegExp = new RegExp('^[a-z0-9-]+$');
+export const createBusinessProductBodyColorOptionsItemNameMin = 1;
+export const createBusinessProductBodyColorOptionsItemNameMax = 32;
+
+export const createBusinessProductBodyColorOptionsItemHexRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const createBusinessProductBodyColorOptionsItemImageUrlMin = 1;
+export const createBusinessProductBodyColorOptionsItemImageUrlMax = 2048;
+
+export const createBusinessProductBodyColorOptionsMin = 1;
+export const createBusinessProductBodyColorOptionsMax = 12;
+
 
 
 export const CreateBusinessProductBody = zod.object({
@@ -792,7 +998,13 @@ export const CreateBusinessProductBody = zod.object({
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
   "specifications": zod.array(zod.string().max(createBusinessProductBodySpecificationsItemMax)).max(createBusinessProductBodySpecificationsMax).optional(),
-  "sizes": zod.array(zod.string().min(createBusinessProductBodySizesItemMin).max(createBusinessProductBodySizesItemMax).regex(createBusinessProductBodySizesItemRegExp)).min(createBusinessProductBodySizesMin).max(createBusinessProductBodySizesMax)
+  "sizes": zod.array(zod.string().min(createBusinessProductBodySizesItemMin).max(createBusinessProductBodySizesItemMax).regex(createBusinessProductBodySizesItemRegExp)).min(createBusinessProductBodySizesMin).max(createBusinessProductBodySizesMax),
+  "colorOptions": zod.array(zod.object({
+  "value": zod.string().regex(createBusinessProductBodyColorOptionsItemValueRegExp),
+  "name": zod.string().min(createBusinessProductBodyColorOptionsItemNameMin).max(createBusinessProductBodyColorOptionsItemNameMax),
+  "hex": zod.string().regex(createBusinessProductBodyColorOptionsItemHexRegExp),
+  "imageUrl": zod.string().min(createBusinessProductBodyColorOptionsItemImageUrlMin).max(createBusinessProductBodyColorOptionsItemImageUrlMax)
+})).min(createBusinessProductBodyColorOptionsMin).max(createBusinessProductBodyColorOptionsMax).optional()
 })
 
 export const createBusinessProductResponseSizesItemMin = 1;
@@ -802,6 +1014,17 @@ export const createBusinessProductResponseSizesItemMax = 24;
 export const createBusinessProductResponseSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
 export const createBusinessProductResponseSizesMin = 1;
 export const createBusinessProductResponseSizesMax = 24;
+
+export const createBusinessProductResponseColorOptionsItemValueRegExp = new RegExp('^[a-z0-9-]+$');
+export const createBusinessProductResponseColorOptionsItemNameMin = 1;
+export const createBusinessProductResponseColorOptionsItemNameMax = 32;
+
+export const createBusinessProductResponseColorOptionsItemHexRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const createBusinessProductResponseColorOptionsItemImageUrlMin = 1;
+export const createBusinessProductResponseColorOptionsItemImageUrlMax = 2048;
+
+export const createBusinessProductResponseColorOptionsMin = 1;
+export const createBusinessProductResponseColorOptionsMax = 12;
 
 
 
@@ -818,7 +1041,13 @@ export const CreateBusinessProductResponse = zod.object({
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
   "specifications": zod.array(zod.string()).optional(),
-  "sizes": zod.array(zod.string().min(createBusinessProductResponseSizesItemMin).max(createBusinessProductResponseSizesItemMax).regex(createBusinessProductResponseSizesItemRegExp)).min(createBusinessProductResponseSizesMin).max(createBusinessProductResponseSizesMax)
+  "sizes": zod.array(zod.string().min(createBusinessProductResponseSizesItemMin).max(createBusinessProductResponseSizesItemMax).regex(createBusinessProductResponseSizesItemRegExp)).min(createBusinessProductResponseSizesMin).max(createBusinessProductResponseSizesMax),
+  "colorOptions": zod.array(zod.object({
+  "value": zod.string().regex(createBusinessProductResponseColorOptionsItemValueRegExp),
+  "name": zod.string().min(createBusinessProductResponseColorOptionsItemNameMin).max(createBusinessProductResponseColorOptionsItemNameMax),
+  "hex": zod.string().regex(createBusinessProductResponseColorOptionsItemHexRegExp),
+  "imageUrl": zod.string().min(createBusinessProductResponseColorOptionsItemImageUrlMin).max(createBusinessProductResponseColorOptionsItemImageUrlMax)
+})).min(createBusinessProductResponseColorOptionsMin).max(createBusinessProductResponseColorOptionsMax)
 })
 
 
@@ -859,6 +1088,17 @@ export const updateBusinessProductBodySizesItemRegExp = new RegExp('^[A-Za-z0-9 
 export const updateBusinessProductBodySizesMin = 1;
 export const updateBusinessProductBodySizesMax = 24;
 
+export const updateBusinessProductBodyColorOptionsItemValueRegExp = new RegExp('^[a-z0-9-]+$');
+export const updateBusinessProductBodyColorOptionsItemNameMin = 1;
+export const updateBusinessProductBodyColorOptionsItemNameMax = 32;
+
+export const updateBusinessProductBodyColorOptionsItemHexRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const updateBusinessProductBodyColorOptionsItemImageUrlMin = 1;
+export const updateBusinessProductBodyColorOptionsItemImageUrlMax = 2048;
+
+export const updateBusinessProductBodyColorOptionsMin = 1;
+export const updateBusinessProductBodyColorOptionsMax = 12;
+
 
 
 export const UpdateBusinessProductBody = zod.object({
@@ -872,7 +1112,13 @@ export const UpdateBusinessProductBody = zod.object({
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
   "specifications": zod.array(zod.string().max(updateBusinessProductBodySpecificationsItemMax)).max(updateBusinessProductBodySpecificationsMax).optional(),
-  "sizes": zod.array(zod.string().min(updateBusinessProductBodySizesItemMin).max(updateBusinessProductBodySizesItemMax).regex(updateBusinessProductBodySizesItemRegExp)).min(updateBusinessProductBodySizesMin).max(updateBusinessProductBodySizesMax).optional()
+  "sizes": zod.array(zod.string().min(updateBusinessProductBodySizesItemMin).max(updateBusinessProductBodySizesItemMax).regex(updateBusinessProductBodySizesItemRegExp)).min(updateBusinessProductBodySizesMin).max(updateBusinessProductBodySizesMax).optional(),
+  "colorOptions": zod.array(zod.object({
+  "value": zod.string().regex(updateBusinessProductBodyColorOptionsItemValueRegExp),
+  "name": zod.string().min(updateBusinessProductBodyColorOptionsItemNameMin).max(updateBusinessProductBodyColorOptionsItemNameMax),
+  "hex": zod.string().regex(updateBusinessProductBodyColorOptionsItemHexRegExp),
+  "imageUrl": zod.string().min(updateBusinessProductBodyColorOptionsItemImageUrlMin).max(updateBusinessProductBodyColorOptionsItemImageUrlMax)
+})).min(updateBusinessProductBodyColorOptionsMin).max(updateBusinessProductBodyColorOptionsMax).optional()
 })
 
 export const updateBusinessProductResponseSizesItemMin = 1;
@@ -882,6 +1128,17 @@ export const updateBusinessProductResponseSizesItemMax = 24;
 export const updateBusinessProductResponseSizesItemRegExp = new RegExp('^[A-Za-z0-9 _.-]+$');
 export const updateBusinessProductResponseSizesMin = 1;
 export const updateBusinessProductResponseSizesMax = 24;
+
+export const updateBusinessProductResponseColorOptionsItemValueRegExp = new RegExp('^[a-z0-9-]+$');
+export const updateBusinessProductResponseColorOptionsItemNameMin = 1;
+export const updateBusinessProductResponseColorOptionsItemNameMax = 32;
+
+export const updateBusinessProductResponseColorOptionsItemHexRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const updateBusinessProductResponseColorOptionsItemImageUrlMin = 1;
+export const updateBusinessProductResponseColorOptionsItemImageUrlMax = 2048;
+
+export const updateBusinessProductResponseColorOptionsMin = 1;
+export const updateBusinessProductResponseColorOptionsMax = 12;
 
 
 
@@ -898,7 +1155,13 @@ export const UpdateBusinessProductResponse = zod.object({
   "featured": zod.boolean().optional(),
   "inStock": zod.boolean().optional(),
   "specifications": zod.array(zod.string()).optional(),
-  "sizes": zod.array(zod.string().min(updateBusinessProductResponseSizesItemMin).max(updateBusinessProductResponseSizesItemMax).regex(updateBusinessProductResponseSizesItemRegExp)).min(updateBusinessProductResponseSizesMin).max(updateBusinessProductResponseSizesMax)
+  "sizes": zod.array(zod.string().min(updateBusinessProductResponseSizesItemMin).max(updateBusinessProductResponseSizesItemMax).regex(updateBusinessProductResponseSizesItemRegExp)).min(updateBusinessProductResponseSizesMin).max(updateBusinessProductResponseSizesMax),
+  "colorOptions": zod.array(zod.object({
+  "value": zod.string().regex(updateBusinessProductResponseColorOptionsItemValueRegExp),
+  "name": zod.string().min(updateBusinessProductResponseColorOptionsItemNameMin).max(updateBusinessProductResponseColorOptionsItemNameMax),
+  "hex": zod.string().regex(updateBusinessProductResponseColorOptionsItemHexRegExp),
+  "imageUrl": zod.string().min(updateBusinessProductResponseColorOptionsItemImageUrlMin).max(updateBusinessProductResponseColorOptionsItemImageUrlMax)
+})).min(updateBusinessProductResponseColorOptionsMin).max(updateBusinessProductResponseColorOptionsMax)
 })
 
 
@@ -924,6 +1187,7 @@ export const ListBusinessOrdersResponseItem = zod.object({
   "imageUrl": zod.string(),
   "unit": zod.string(),
   "size": zod.string().nullable(),
+  "color": zod.string().nullable(),
   "price": zod.number(),
   "quantity": zod.int(),
   "lineTotal": zod.number(),
@@ -959,6 +1223,7 @@ export const UpdateBusinessOrderResponse = zod.object({
   "imageUrl": zod.string(),
   "unit": zod.string(),
   "size": zod.string().nullable(),
+  "color": zod.string().nullable(),
   "price": zod.number(),
   "quantity": zod.int(),
   "lineTotal": zod.number(),
@@ -985,6 +1250,7 @@ export const UpdateBusinessOrderItemResponse = zod.object({
   "imageUrl": zod.string(),
   "unit": zod.string(),
   "size": zod.string().nullable(),
+  "color": zod.string().nullable(),
   "price": zod.number(),
   "quantity": zod.int(),
   "lineTotal": zod.number(),

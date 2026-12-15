@@ -38,6 +38,7 @@ export const orderItemsTable = pgTable("tapout_order_items", {
   imageUrl: text("image_url").notNull(),
   unit: text("unit").notNull(),
   size: text("size"),
+  color: text("color"),
   price: real("price").notNull(),
   quantity: integer("quantity").notNull(),
   lineTotal: real("line_total").notNull(),

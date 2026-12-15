@@ -72,6 +72,9 @@ function publicProduct(product: typeof productsTable.$inferSelect) {
     gender: (product.gender === "women" || product.gender === "unisex" ? product.gender : "men") as "men" | "women" | "unisex",
     description: product.description,
     imageUrl: product.imageUrl,
+    colorOptions: product.colorOptions.length
+      ? product.colorOptions
+      : [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: product.imageUrl }],
     price: product.priceCents / 100,
     unit: product.unit,
     featured: product.featured,
@@ -115,6 +118,7 @@ async function businessOrderPayload(orderId: string) {
       imageUrl: item.imageUrl,
       unit: item.unit,
       size: item.size,
+      color: item.color,
       price: item.price,
       quantity: item.quantity,
       lineTotal: item.lineTotal,
@@ -364,6 +368,14 @@ protectedRouter.post(
         inStock: body.data.inStock ?? true,
         specifications: body.data.specifications ?? [],
         sizes: body.data.sizes,
+        colorOptions: body.data.colorOptions ?? [
+          {
+            value: "original",
+            name: "Original",
+            hex: "#8A8A84",
+            imageUrl: body.data.imageUrl.trim(),
+          },
+        ],
       })
       .returning();
     await db
@@ -395,6 +407,17 @@ protectedRouter.patch(
       res.status(403).json({ error: "Store owner membership required" });
       return;
     }
+    const [existingProduct] = await db
+      .select()
+      .from(productsTable)
+      .where(
+        and(
+          eq(productsTable.id, params.data.productId),
+          eq(productsTable.storeId, params.data.storeId),
+        ),
+      )
+      .limit(1);
+    const updatedImageUrl = body.data.imageUrl?.trim();
     const patch = {
       ...body.data,
       ...(body.data.name !== undefined ? { name: body.data.name.trim() } : {}),
@@ -407,6 +430,15 @@ protectedRouter.patch(
       ...(body.data.unit !== undefined ? { unit: body.data.unit.trim() } : {}),
       ...(body.data.price !== undefined
         ? { priceCents: Math.round(body.data.price * 100) }
+        : {}),
+      ...(body.data.colorOptions === undefined &&
+      updatedImageUrl !== undefined &&
+      existingProduct
+        ? {
+            colorOptions: existingProduct.colorOptions.map((option, index) =>
+              index === 0 ? { ...option, imageUrl: updatedImageUrl } : option,
+            ),
+          }
         : {}),
     };
     delete (patch as Partial<typeof body.data>).price;
@@ -586,6 +618,7 @@ protectedRouter.patch(
         imageUrl: item.imageUrl,
         unit: item.unit,
         size: item.size,
+        color: item.color,
         price: item.price,
         quantity: item.quantity,
         lineTotal: item.lineTotal,

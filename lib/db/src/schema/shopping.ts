@@ -32,13 +32,15 @@ export const cartItemsTable = pgTable(
       .notNull()
       .references(() => productsTable.id, { onDelete: "cascade" }),
     size: text("size").notNull().default("One Size"),
+    color: text("color").notNull().default("original"),
     quantity: integer("quantity").notNull().default(1),
   },
   (table) => [
-    uniqueIndex("tapout_cart_items_user_product_size_idx").on(
+    uniqueIndex("tapout_cart_items_user_product_variant_idx").on(
       table.userId,
       table.productId,
       table.size,
+      table.color,
     ),
   ],
 );

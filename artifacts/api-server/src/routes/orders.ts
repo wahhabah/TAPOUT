@@ -26,7 +26,7 @@ import { requireAuth } from "../middlewares/requireAuth";
 const router: IRouter = Router();
 const protectedRouter: IRouter = Router();
 protectedRouter.use(requireAuth);
-const apparelStoreCategories = new Set(["fashion", "clothing", "apparel", "sneakers"]);
+const apparelStoreCategories = new Set(["menswear", "fashion", "clothing", "apparel", "sneakers"]);
 
 async function orderPayload(orderId: string) {
   const [order] = await db
@@ -64,6 +64,7 @@ async function orderPayload(orderId: string) {
       imageUrl: item.imageUrl,
       unit: item.unit,
       size: item.size,
+      color: item.color,
       price: item.price,
       quantity: item.quantity,
       lineTotal: item.lineTotal,
@@ -125,7 +126,12 @@ protectedRouter.post("/orders", async (req, res): Promise<void> => {
       };
     }
     const rows = await tx
-      .select({ product: productsTable, quantity: cartItemsTable.quantity, size: cartItemsTable.size })
+      .select({
+        product: productsTable,
+        quantity: cartItemsTable.quantity,
+        size: cartItemsTable.size,
+        color: cartItemsTable.color,
+      })
       .from(cartItemsTable)
       .innerJoin(
         productsTable,
@@ -140,6 +146,15 @@ protectedRouter.post("/orders", async (req, res): Promise<void> => {
     }
     if (rows.some(({ product, size }) => !product.sizes.includes(size))) {
       return { error: "A selected size is no longer available. Update your cart before checkout." as const };
+    }
+    if (
+      rows.some(({ product, color }) =>
+        product.colorOptions.length
+          ? !product.colorOptions.some((option) => option.value === color)
+          : color !== "original",
+      )
+    ) {
+      return { error: "A selected color is no longer available. Update your cart before checkout." as const };
     }
 
     let sessionId = cart.sessionId ?? null;
@@ -192,14 +207,16 @@ protectedRouter.post("/orders", async (req, res): Promise<void> => {
     }
     sessionId = session.id;
 
-    const items = rows.map(({ product, quantity, size }) => {
+    const items = rows.map(({ product, quantity, size, color }) => {
       const price = product.priceCents / 100;
+      const selectedColor = product.colorOptions.find((option) => option.value === color);
       return {
         orderId,
         name: product.name,
-        imageUrl: product.imageUrl,
+        imageUrl: selectedColor?.imageUrl ?? product.imageUrl,
         unit: product.unit,
         size,
+        color: selectedColor?.name ?? "Original",
         price,
         quantity,
         lineTotal: Math.round(price * quantity * 100) / 100,

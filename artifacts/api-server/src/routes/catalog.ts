@@ -26,6 +26,9 @@ function publicProduct(
     gender: (product.gender === "women" || product.gender === "unisex" ? product.gender : "men") as "men" | "women" | "unisex",
     description: product.description,
     imageUrl: product.imageUrl,
+    colorOptions: product.colorOptions.length
+      ? product.colorOptions
+      : [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: product.imageUrl }],
     price: product.priceCents / 100,
     unit: product.unit,
     featured: product.featured,

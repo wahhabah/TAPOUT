@@ -20,6 +20,8 @@ tags:
     description: Shopping session history and exit checks
   - name: business
     description: Authorized store management
+  - name: storage
+    description: Public app image assets
 paths:
   /healthz:
     get:
@@ -34,6 +36,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /storage/public-objects/{filePath}:
+    get:
+      operationId: getPublicObject
+      tags: [storage]
+      summary: Serve a public app asset
+      parameters:
+        - in: path
+          name: filePath
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Public asset content
+          content:
+            "*/*":
+              schema: { type: string, format: binary }
+        "404":
+          description: Public asset not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+        "500":
+          description: Failed to serve public asset
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
   /stores:
     get:
       operationId: listStores
@@ -209,7 +237,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Cart" }
-  /shopping/cart/items/{productId}/{size}:
+  /shopping/cart/items/{productId}/{size}/{color}:
     patch:
       operationId: updateCartItem
       tags: [shopping]
@@ -223,6 +251,10 @@ paths:
           name: size
           required: true
           schema: { type: string, pattern: "^[A-Za-z0-9 _.-]+$" }
+        - in: path
+          name: color
+          required: true
+          schema: { type: string, pattern: "^[a-z0-9-]+$" }
       requestBody:
         required: true
         content:
@@ -247,6 +279,10 @@ paths:
           name: size
           required: true
           schema: { type: string, pattern: "^[A-Za-z0-9 _.-]+$" }
+        - in: path
+          name: color
+          required: true
+          schema: { type: string, pattern: "^[a-z0-9-]+$" }
       responses:
         "200":
           description: Updated cart
@@ -530,6 +566,11 @@ paths:
         "409": { description: A store must retain at least one owner }
 components:
   schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
     HealthStatus:
       type: object
       properties:
@@ -553,7 +594,7 @@ components:
         productCount: { type: integer }
     Product:
       type: object
-      required: [id, storeId, name, category, description, imageUrl, price, unit, sizes]
+      required: [id, storeId, name, category, description, imageUrl, price, unit, sizes, colorOptions]
       properties:
         id: { type: string }
         storeId: { type: string }
@@ -574,6 +615,19 @@ components:
           minItems: 1
           maxItems: 24
           items: { type: string, minLength: 1, maxLength: 24, pattern: "^[A-Za-z0-9 _.-]+$" }
+        colorOptions:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items: { $ref: "#/components/schemas/ProductColorOption" }
+    ProductColorOption:
+      type: object
+      required: [value, name, hex, imageUrl]
+      properties:
+        value: { type: string, pattern: "^[a-z0-9-]+$" }
+        name: { type: string, minLength: 1, maxLength: 32 }
+        hex: { type: string, pattern: "^#[0-9A-Fa-f]{6}$" }
+        imageUrl: { type: string, minLength: 1, maxLength: 2048 }
     ShoppingSummary:
       type: object
       required: [cartCount, favoriteCount, activeStoreId]
@@ -609,11 +663,12 @@ components:
         storeId: { type: string }
     CartItemInput:
       type: object
-      required: [productId, quantity, size]
+      required: [productId, quantity, size, color]
       properties:
         productId: { type: string }
         quantity: { type: integer, minimum: 1, maximum: 99 }
         size: { type: string, minLength: 1, maxLength: 24, pattern: "^[A-Za-z0-9 _.-]+$" }
+        color: { type: string, pattern: "^[a-z0-9-]+$" }
     CartQuantityInput:
       type: object
       required: [quantity]
@@ -634,11 +689,12 @@ components:
         itemCount: { type: integer }
     CartItem:
       type: object
-      required: [product, quantity, size, lineTotal]
+      required: [product, quantity, size, color, lineTotal]
       properties:
         product: { $ref: "#/components/schemas/Product" }
         quantity: { type: integer }
         size: { type: string }
+        color: { type: string }
         lineTotal: { type: number }
     Order:
       type: object
@@ -659,13 +715,14 @@ components:
         createdAt: { type: string, format: date-time }
     OrderItem:
       type: object
-      required: [id, name, imageUrl, unit, size, price, quantity, lineTotal, verifiedAt]
+      required: [id, name, imageUrl, unit, size, color, price, quantity, lineTotal, verifiedAt]
       properties:
         id: { type: integer }
         name: { type: string }
         imageUrl: { type: string }
         unit: { type: string }
         size: { type: ["string", "null"] }
+        color: { type: ["string", "null"] }
         price: { type: number }
         quantity: { type: integer }
         lineTotal: { type: number }
@@ -692,6 +749,11 @@ components:
           minItems: 1
           maxItems: 24
           items: { type: string, minLength: 1, maxLength: 24, pattern: "^[A-Za-z0-9 _.-]+$" }
+        colorOptions:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items: { $ref: "#/components/schemas/ProductColorOption" }
     ProductUpdate:
       type: object
       minProperties: 1
@@ -714,6 +776,11 @@ components:
           minItems: 1
           maxItems: 24
           items: { type: string, minLength: 1, maxLength: 24, pattern: "^[A-Za-z0-9 _.-]+$" }
+        colorOptions:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items: { $ref: "#/components/schemas/ProductColorOption" }
     ShoppingSession:
       type: object
       required: [id, sessionNumber, storeId, storeName, status, startedAt, endedAt, orderId, itemCount]
@@ -784,13 +851,14 @@ components:
         role: { type: string, enum: [owner, staff] }
     BusinessOrderItem:
       type: object
-      required: [id, name, imageUrl, unit, size, price, quantity, lineTotal, verifiedAt]
+      required: [id, name, imageUrl, unit, size, color, price, quantity, lineTotal, verifiedAt]
       properties:
         id: { type: integer }
         name: { type: string }
         imageUrl: { type: string }
         unit: { type: string }
         size: { type: ["string", "null"] }
+        color: { type: ["string", "null"] }
         price: { type: number }
         quantity: { type: integer }
         lineTotal: { type: number }

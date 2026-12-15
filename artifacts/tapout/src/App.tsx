@@ -18,7 +18,7 @@ import {
   useUpdateCartItem, getGetCartQueryKey, getGetShoppingSummaryQueryKey, getListFavoritesQueryKey,
   getListOrdersQueryKey, getGetOrderQueryKey, getGetLatestExitVerificationQueryKey, getGetStoreQueryKey, getGetProductQueryKey,
 } from '@workspace/api-client-react';
-import type { Product, Store } from '@workspace/api-client-react';
+import type { Product, ProductColorOption, Store } from '@workspace/api-client-react';
 import { LanguageProvider, useLanguage } from '@/lib/i18n';
 import { GuestStoreProvider, useGuestStore } from '@/lib/guest-store';
 import { BusinessAdminPage, BusinessDashboardPage } from '@/components/business-dashboard';
@@ -169,10 +169,13 @@ function ProductCard({ product, storeName }: {product:Product; storeName?:string
   const isGuestSaved = guest.favoriteProductIds.includes(product.id);
   const [qrOpen, setQrOpen] = useState(false);
   const [selectedSize, setSelectedSize] = useState(() => product.sizes.length === 1 ? product.sizes[0] : "");
+  const colorOptions = getProductColorOptions(product);
+  const [selectedColor, setSelectedColor] = useState(() => colorOptions[0].value);
+  const selectedColorOption = colorOptions.find((option) => option.value === selectedColor) ?? colorOptions[0];
   const updateFavorite = () => toggle.mutate({data:{targetType:'product',targetId:product.id}},{onSuccess:()=>{client.invalidateQueries({queryKey:getListFavoritesQueryKey()});client.invalidateQueries({queryKey:getGetShoppingSummaryQueryKey()});}});
   const productUrl = getProductQrUrl(product.id);
   return <article className="group overflow-hidden rounded-[24px] border border-border bg-card card-lift" data-testid={`card-product-${product.id}`}>
-     <Link href={`/products/${product.id}`} className="product-image relative flex h-60 items-center justify-center overflow-hidden" data-testid={`link-product-${product.id}`}><img src={product.imageUrl} alt={t(product.name)} className="h-full w-full object-cover object-[50%_22%] transition duration-500 group-hover:scale-[1.04]" onError={e=>{(e.currentTarget as HTMLImageElement).style.display='none'}}/><span className="absolute left-3 top-3 rounded-full bg-background/90 px-3 py-1 text-[10px] font-bold text-muted-foreground">{t(product.category)}</span>{product.featured&&<span className="absolute right-3 top-3 rounded-full bg-cyan-300 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wide text-slate-950">{t("Staff pick")}</span>}</Link>
+     <Link href={`/products/${product.id}`} className="product-image relative flex h-60 items-center justify-center overflow-hidden" data-testid={`link-product-${product.id}`}><img src={selectedColorOption.imageUrl} alt={`${t(product.name)} · ${t(selectedColorOption.name)}`} className="h-full w-full object-cover object-[50%_22%] transition duration-500 group-hover:scale-[1.04]" onError={e=>{(e.currentTarget as HTMLImageElement).style.display='none'}}/><span className="absolute left-3 top-3 rounded-full bg-background/90 px-3 py-1 text-[10px] font-bold text-muted-foreground">{t(product.category)}</span>{product.featured&&<span className="absolute right-3 top-3 rounded-full bg-cyan-300 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wide text-slate-950">{t("Staff pick")}</span>}</Link>
      <div className="p-4">
        <div className="flex items-start justify-between gap-2">
          <Link href={`/products/${product.id}`} className="font-bold leading-5 tracking-tight hover:text-primary" data-testid={`text-product-name-${product.id}`}>{t(product.name)}</Link>
@@ -187,6 +190,7 @@ function ProductCard({ product, storeName }: {product:Product; storeName?:string
            <QRCodeSVG value={productUrl} size={40} level="M" fgColor="#102b4a" bgColor="#ffffff" />
          </button>
        </div>
+        <ProductColorSwatches productId={product.id} options={colorOptions} selected={selectedColor} onSelect={setSelectedColor} compact/>
        <label className="mt-2 block">
          <span className="sr-only">{t("Choose a size for {product}",{product:t(product.name)})}</span>
          <select value={selectedSize} onChange={event=>setSelectedSize(event.target.value)} className="h-9 w-full rounded-lg border border-border bg-background px-2 text-xs font-semibold outline-none focus:border-primary" data-testid={`select-size-${product.id}`}>
@@ -196,11 +200,28 @@ function ProductCard({ product, storeName }: {product:Product; storeName?:string
        </label>
        <div className="mt-2 flex items-center justify-between">
          <span className="text-lg font-extrabold tracking-tight" data-testid={`text-price-${product.id}`}>{formatMoney(product.price)}</span>
-         <AddButton product={product} size={selectedSize} storeName={storeName}/>
+          <AddButton product={product} size={selectedSize} color={selectedColor} storeName={storeName}/>
        </div>
        <ProductQrDialog product={product} value={productUrl} open={qrOpen} onOpenChange={setQrOpen}/>
      </div>
   </article>;
+}
+
+function getProductColorOptions(product: Product): ProductColorOption[] {
+  return product.colorOptions?.length
+    ? product.colorOptions
+    : [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: product.imageUrl }];
+}
+
+function ProductColorSwatches({productId,options,selected,onSelect,compact=false}: {productId:string;options:ProductColorOption[];selected:string;onSelect:(value:string)=>void;compact?:boolean}) {
+  const {t}=useLanguage();
+  const selectedOption=options.find(option=>option.value===selected)??options[0];
+  return <div className={compact?"mt-2":"mt-7"}>
+    <div className="mb-2 flex items-center gap-1.5 text-[11px] text-muted-foreground"><span>{t("Color")}</span><span className="font-bold text-foreground">{t(selectedOption.name)}</span></div>
+    <div className="flex flex-wrap gap-2" role="group" aria-label={t("Available colors")}>
+      {options.map(option=><button key={option.value} type="button" onClick={()=>onSelect(option.value)} aria-pressed={selected===option.value} aria-label={t("Choose color {color}",{color:t(option.name)})} title={t(option.name)} className={`grid size-7 place-items-center rounded-full border transition ${selected===option.value?"border-primary ring-2 ring-primary/25 ring-offset-2 ring-offset-background":"border-border hover:border-primary/60"}`} style={{backgroundColor:option.hex}} data-testid={`button-product-color-${productId}-${option.value}`}><span className="sr-only">{t(option.name)}</span></button>)}
+    </div>
+  </div>;
 }
 
 function getProductQrUrl(productId: string) {
@@ -238,10 +259,10 @@ function ProductQrDialog({product, value, open, onOpenChange}: {product:Product;
   </Dialog>;
 }
 
-function AddButton({product, size, storeName}: {product:Product;size:string;storeName?:string}) {
-  return <><Show when="signed-in"><CartAddAction product={product} size={size}/></Show><Show when="signed-out"><GuestCartAddAction product={product} size={size} storeName={storeName}/></Show></>;
+function AddButton({product, size, color, storeName}: {product:Product;size:string;color:string;storeName?:string}) {
+  return <><Show when="signed-in"><CartAddAction product={product} size={size} color={color}/></Show><Show when="signed-out"><GuestCartAddAction product={product} size={size} color={color} storeName={storeName}/></Show></>;
 }
-function GuestCartAddAction({product,size,storeName}: {product:Product;size:string;storeName?:string}) {
+function GuestCartAddAction({product,size,color,storeName}: {product:Product;size:string;color:string;storeName?:string}) {
   const {t}=useLanguage();
   const guest=useGuestStore();
   const [added,setAdded]=useState(false);
@@ -249,13 +270,13 @@ function GuestCartAddAction({product,size,storeName}: {product:Product;size:stri
     if(guest.cart.storeId && guest.cart.storeId!==product.storeId && guest.cart.items.length>0) {
       if(!window.confirm(t('Your cart contains items from another shop. Replace that cart with this shop?'))) return;
     }
-    guest.addToCart(product, size, storeName);
+    guest.addToCart(product, size, color, storeName);
     setAdded(true);
     window.setTimeout(()=>setAdded(false),1300);
   };
   return <button onClick={addItem} disabled={product.inStock===false||!size} className="grid size-9 place-items-center rounded-full bg-primary text-white transition hover:bg-blue-700 disabled:opacity-50" aria-label={t("Add to cart")} data-testid={`button-add-product-${product.id}`}>{added?<Check size={16}/>:<Plus size={17}/>}</button>;
 }
-function CartAddAction({product,size}: {product:Product;size:string}) {
+function CartAddAction({product,size,color}: {product:Product;size:string;color:string}) {
   const {t}=useLanguage();
   const add = useAddCartItem(); const select = useSelectCartStore(); const clear = useClearCart();
   const cart = useGetCart(); const client=useQueryClient();
@@ -266,7 +287,7 @@ function CartAddAction({product,size}: {product:Product;size:string}) {
       await clear.mutateAsync();
       await select.mutateAsync({data:{storeId:product.storeId}});
     } else if(cart.data?.storeId!==product.storeId) await select.mutateAsync({data:{storeId:product.storeId}});
-    await add.mutateAsync({data:{productId:product.id,quantity:1,size}});
+    await add.mutateAsync({data:{productId:product.id,quantity:1,size,color}});
     await Promise.all([client.invalidateQueries({queryKey:getGetCartQueryKey()}),client.invalidateQueries({queryKey:getGetShoppingSummaryQueryKey()})]);
     setAdded(true);window.setTimeout(()=>setAdded(false),1300);
   };
@@ -645,8 +666,34 @@ function ProductDetail({product}: {product:Product}) {
   const {t,formatMoney}=useLanguage();
   const sectionLabel=product.gender==='women'?'Women':product.gender==='unisex'?'Unisex':'Men';
   const [selectedSize,setSelectedSize]=useState(()=>product.sizes.length===1?product.sizes[0]:"");
-  useEffect(()=>setSelectedSize(product.sizes.length===1?product.sizes[0]:""),[product.id,product.sizes]);
-  return <><Link href={`/stores/${product.storeId}`} className="mb-7 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground hover:text-primary" data-testid="link-product-store"><ArrowLeft size={14}/>{t("Back to shop")}</Link><div className="grid gap-8 md:grid-cols-[1.08fr_.92fr]"><div className="product-image overflow-hidden rounded-[30px] border border-border"><img src={product.imageUrl} alt={t(product.name)} className="h-full min-h-[320px] w-full object-cover md:min-h-[490px]" data-testid={`img-product-${product.id}`}/></div><div className="flex flex-col justify-center"><div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-primary"><span>{t(sectionLabel)}</span><span className="size-1 rounded-full bg-cyan-400"/><span>{t(product.category)}</span></div><h1 className="mt-3 text-4xl font-extrabold tracking-[-.06em] md:text-5xl" data-testid={`text-product-title-${product.id}`}>{t(product.name)}</h1><p className="mt-3 text-sm text-muted-foreground">{t(product.unit)}</p><div className="mt-7 text-3xl font-extrabold">{formatMoney(product.price)}</div><p className="mt-6 max-w-lg text-sm leading-7 text-muted-foreground">{t(product.description)}</p><div className="mt-7"><div className="mb-2 text-xs font-bold">{t("Available sizes")}</div><div className="flex flex-wrap gap-2" role="group" aria-label={t("Available sizes")}>{product.sizes.map(size=><button type="button" key={size} onClick={()=>setSelectedSize(size)} aria-pressed={selectedSize===size} className={`min-w-12 rounded-xl border px-3 py-2 text-xs font-bold transition ${selectedSize===size?'border-primary bg-primary text-primary-foreground':'border-border bg-card hover:border-primary/50'}`} data-testid={`button-product-size-${product.id}-${size.replaceAll(' ','-')}`}>{t("Size {size}",{size})}</button>)}</div></div><div className="mt-8 flex items-center gap-2 text-xs text-muted-foreground"><span className={`size-2 rounded-full ${product.inStock===false?'bg-amber-500':'bg-emerald-500'}`}/>{t(product.inStock===false?'Currently unavailable':'Available at this shop')}</div><div className="mt-7 flex gap-3"><AddButton product={product} size={selectedSize}/><span className="self-center text-xs text-muted-foreground">{t("Add to your active shop basket")}</span></div>{product.specifications?.length? <div className="mt-9 border-t border-border pt-5"><h2 className="mb-3 text-xs font-bold uppercase tracking-[.14em]">{t("Details")}</h2><ul className="space-y-2">{product.specifications.map((s,i)=><li key={i} className="flex gap-2 text-xs text-muted-foreground"><Check size={14} className="text-primary"/>{t(s)}</li>)}</ul></div>:null}</div></div></>;
+  const colorOptions=useMemo(()=>getProductColorOptions(product),[product]);
+  const [selectedColor,setSelectedColor]=useState(()=>colorOptions[0].value);
+  const selectedColorOption=colorOptions.find(option=>option.value===selectedColor)??colorOptions[0];
+  useEffect(()=>{
+    setSelectedSize(product.sizes.length===1?product.sizes[0]:"");
+    setSelectedColor(colorOptions[0].value);
+  },[product.id,product.sizes,colorOptions]);
+  return <>
+    <Link href={`/stores/${product.storeId}`} className="mb-7 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground hover:text-primary" data-testid="link-product-store"><ArrowLeft size={14}/>{t("Back to shop")}</Link>
+    <div className="grid gap-8 md:grid-cols-[1.08fr_.92fr]">
+      <div className="product-image overflow-hidden rounded-[30px] border border-border"><img src={selectedColorOption.imageUrl} alt={`${t(product.name)} · ${t(selectedColorOption.name)}`} className="h-full min-h-[320px] w-full object-cover md:min-h-[490px]" data-testid={`img-product-${product.id}`}/></div>
+      <div className="flex flex-col justify-center">
+        <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-primary"><span>{t(sectionLabel)}</span><span className="size-1 rounded-full bg-cyan-400"/><span>{t(product.category)}</span></div>
+        <h1 className="mt-3 text-4xl font-extrabold tracking-[-.06em] md:text-5xl" data-testid={`text-product-title-${product.id}`}>{t(product.name)}</h1>
+        <p className="mt-3 text-sm text-muted-foreground">{t(product.unit)}</p>
+        <div className="mt-7 text-3xl font-extrabold">{formatMoney(product.price)}</div>
+        <p className="mt-6 max-w-lg text-sm leading-7 text-muted-foreground">{t(product.description)}</p>
+        <ProductColorSwatches productId={product.id} options={colorOptions} selected={selectedColor} onSelect={setSelectedColor}/>
+        <div className="mt-7">
+          <div className="mb-2 text-xs font-bold">{t("Available sizes")}</div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t("Available sizes")}>{product.sizes.map(size=><button type="button" key={size} onClick={()=>setSelectedSize(size)} aria-pressed={selectedSize===size} className={`min-w-12 rounded-xl border px-3 py-2 text-xs font-bold transition ${selectedSize===size?'border-primary bg-primary text-primary-foreground':'border-border bg-card hover:border-primary/50'}`} data-testid={`button-product-size-${product.id}-${size.replaceAll(' ','-')}`}>{t("Size {size}",{size})}</button>)}</div>
+        </div>
+        <div className="mt-8 flex items-center gap-2 text-xs text-muted-foreground"><span className={`size-2 rounded-full ${product.inStock===false?'bg-amber-500':'bg-emerald-500'}`}/>{t(product.inStock===false?'Currently unavailable':'Available at this shop')}</div>
+        <div className="mt-7 flex gap-3"><AddButton product={product} size={selectedSize} color={selectedColor}/><span className="self-center text-xs text-muted-foreground">{t("Add to your active shop basket")}</span></div>
+        {product.specifications?.length? <div className="mt-9 border-t border-border pt-5"><h2 className="mb-3 text-xs font-bold uppercase tracking-[.14em]">{t("Details")}</h2><ul className="space-y-2">{product.specifications.map((s,i)=><li key={i} className="flex gap-2 text-xs text-muted-foreground"><Check size={14} className="text-primary"/>{t(s)}</li>)}</ul></div>:null}
+      </div>
+    </div>
+  </>;
 }
 
 function AuthGate({children}: {children:ReactNode}) { const {t}=useLanguage(); return <><Show when="signed-in">{children}</Show><Show when="signed-out"><div className="mx-auto max-w-xl py-20 text-center"><div className="mx-auto mb-5 grid size-14 place-items-center rounded-2xl bg-secondary text-primary"><ShieldCheck/></div><h1 className="text-3xl font-extrabold tracking-tight">{t("Your TAPOUT, all in one place.")}</h1><p className="mt-3 text-sm leading-6 text-muted-foreground">{t("Sign in to sync your saved shops, active basket, and purchase history across devices, or keep shopping as a guest.")}</p><div className="mt-6 flex flex-wrap items-center justify-center gap-3"><Link href="/sign-in" className="inline-flex rounded-full bg-primary px-6 py-3 text-sm font-bold text-white" data-testid="link-gate-sign-in">{t("Sign in to continue")}</Link><Link href="/stores" className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-6 py-3 text-sm font-bold text-foreground hover:border-primary/50" data-testid="link-gate-guest">{t("Continue as a guest")}<ArrowRight size={15}/></Link></div></div></Show></>; }
@@ -674,13 +721,16 @@ function GuestCartContents({bagMode=false}: {bagMode?:boolean}) {
           <div><div className="text-[10px] font-bold uppercase tracking-[.15em] text-primary">{t("Active store bag")}</div><div className="mt-1 font-extrabold">{t(c.storeName ?? "Selected store")}</div></div>
           <button onClick={()=>window.confirm(t("Remove every item from this bag?"))&&guest.clearCart()} className="text-xs font-bold text-muted-foreground hover:text-red-500" data-testid="button-clear-cart">{t("Clear bag")}</button>
         </div>
-        {c.items.map(({product,quantity,size})=><div key={`${product.id}:${size}`} className="flex items-center gap-4 border-b border-border px-4 py-4 last:border-0 sm:px-5" data-testid={`row-cart-item-${product.id}-${size}`}>
-          <div className="product-image size-[68px] shrink-0 overflow-hidden rounded-2xl"><img src={product.imageUrl} alt={t(product.name)} className="h-full w-full object-cover"/></div>
-          <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{t(product.name)}</div><div className="mt-1 text-xs text-muted-foreground">{formatMoney(product.price)} / {t(product.unit)} · {t("Size {size}",{size})}</div>
-            <div className="mt-3 flex items-center gap-2"><button onClick={()=>guest.updateQuantity(product.id,size,quantity-1)} className="grid size-7 place-items-center rounded-full border border-border" aria-label={t("Decrease quantity")} data-testid={`button-decrease-${product.id}-${size}`}><Minus size={13}/></button><span className="w-5 text-center text-xs font-bold">{quantity}</span><button onClick={()=>guest.updateQuantity(product.id,size,quantity+1)} className="grid size-7 place-items-center rounded-full border border-border" aria-label={t("Increase quantity")} data-testid={`button-increase-${product.id}-${size}`}><Plus size={13}/></button><button onClick={()=>guest.removeFromCart(product.id,size)} className="ms-2 text-[10px] font-bold text-muted-foreground hover:text-red-500" data-testid={`button-remove-${product.id}-${size}`}>{t("Remove")}</button></div>
-          </div>
-          <div className="font-bold">{formatMoney(product.price*quantity)}</div>
-        </div>)}
+        {c.items.map(({product,quantity,size,color})=>{
+          const option=getProductColorOptions(product).find(item=>item.value===color)??getProductColorOptions(product)[0];
+          return <div key={`${product.id}:${size}:${color}`} className="flex items-center gap-4 border-b border-border px-4 py-4 last:border-0 sm:px-5" data-testid={`row-cart-item-${product.id}-${size}-${color}`}>
+            <div className="product-image size-[68px] shrink-0 overflow-hidden rounded-2xl"><img src={option.imageUrl} alt={`${t(product.name)} · ${t(option.name)}`} className="h-full w-full object-cover"/></div>
+            <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{t(product.name)}</div><div className="mt-1 text-xs text-muted-foreground">{formatMoney(product.price)} / {t(product.unit)} · {t("Size {size}",{size})} · {t("Color")}: {t(option.name)}</div>
+              <div className="mt-3 flex items-center gap-2"><button onClick={()=>guest.updateQuantity(product.id,size,color,quantity-1)} className="grid size-7 place-items-center rounded-full border border-border" aria-label={t("Decrease quantity")} data-testid={`button-decrease-${product.id}-${size}-${color}`}><Minus size={13}/></button><span className="w-5 text-center text-xs font-bold">{quantity}</span><button onClick={()=>guest.updateQuantity(product.id,size,color,quantity+1)} className="grid size-7 place-items-center rounded-full border border-border" aria-label={t("Increase quantity")} data-testid={`button-increase-${product.id}-${size}-${color}`}><Plus size={13}/></button><button onClick={()=>guest.removeFromCart(product.id,size,color)} className="ms-2 text-[10px] font-bold text-muted-foreground hover:text-red-500" data-testid={`button-remove-${product.id}-${size}-${color}`}>{t("Remove")}</button></div>
+            </div>
+            <div className="font-bold">{formatMoney(product.price*quantity)}</div>
+          </div>;
+        })}
       </section>
       <aside className="h-fit rounded-[26px] border border-border bg-card p-5">
         <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">{t("Items")}</span><span className="font-bold">{c.itemCount}</span></div>
@@ -723,13 +773,16 @@ function CartContents({bagMode=false}: {bagMode?:boolean}) {
           <div><div className="text-[10px] font-bold uppercase tracking-[.15em] text-primary">{t("Active store bag")}</div><div className="mt-1 font-extrabold">{t(c.storeName ?? "Selected store")}</div></div>
           <button onClick={()=>window.confirm(t("Remove every item from this bag?"))&&clear.mutate(undefined,{onSuccess:()=>void refresh()})} className="text-xs font-bold text-muted-foreground hover:text-red-500" data-testid="button-clear-cart">{t("Clear bag")}</button>
         </div>
-        {c.items.map(({product,quantity,size,lineTotal})=><div key={`${product.id}:${size}`} className="flex items-center gap-4 border-b border-border px-4 py-4 last:border-0 sm:px-5" data-testid={`row-cart-item-${product.id}-${size}`}>
-          <div className="product-image size-[68px] shrink-0 overflow-hidden rounded-2xl"><img src={product.imageUrl} alt={t(product.name)} className="h-full w-full object-cover"/></div>
-          <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{t(product.name)}</div><div className="mt-1 text-xs text-muted-foreground">{formatMoney(product.price)} / {t(product.unit)} · {t("Size {size}",{size})}</div>
-            <div className="mt-3 flex items-center gap-2"><button onClick={()=>mutate(()=>update.mutateAsync({productId:product.id,size,data:{quantity:Math.max(0,quantity-1)}}))} className="grid size-7 place-items-center rounded-full border border-border" aria-label={t("Decrease quantity")} data-testid={`button-decrease-${product.id}-${size}`}><Minus size={13}/></button><span className="w-5 text-center text-xs font-bold">{quantity}</span><button onClick={()=>mutate(()=>update.mutateAsync({productId:product.id,size,data:{quantity:quantity+1}}))} className="grid size-7 place-items-center rounded-full border border-border" aria-label={t("Increase quantity")} data-testid={`button-increase-${product.id}-${size}`}><Plus size={13}/></button><button onClick={()=>mutate(()=>remove.mutateAsync({productId:product.id,size}))} className="ms-2 text-[10px] font-bold text-muted-foreground hover:text-red-500" data-testid={`button-remove-${product.id}-${size}`}>{t("Remove")}</button></div>
-          </div>
-          <div className="font-bold">{formatMoney(lineTotal)}</div>
-        </div>)}
+        {c.items.map(({product,quantity,size,color,lineTotal})=>{
+          const option=getProductColorOptions(product).find(item=>item.value===color)??getProductColorOptions(product)[0];
+          return <div key={`${product.id}:${size}:${color}`} className="flex items-center gap-4 border-b border-border px-4 py-4 last:border-0 sm:px-5" data-testid={`row-cart-item-${product.id}-${size}-${color}`}>
+            <div className="product-image size-[68px] shrink-0 overflow-hidden rounded-2xl"><img src={option.imageUrl} alt={`${t(product.name)} · ${t(option.name)}`} className="h-full w-full object-cover"/></div>
+            <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{t(product.name)}</div><div className="mt-1 text-xs text-muted-foreground">{formatMoney(product.price)} / {t(product.unit)} · {t("Size {size}",{size})} · {t("Color")}: {t(option.name)}</div>
+              <div className="mt-3 flex items-center gap-2"><button onClick={()=>mutate(()=>update.mutateAsync({productId:product.id,size,color,data:{quantity:Math.max(0,quantity-1)}}))} className="grid size-7 place-items-center rounded-full border border-border" aria-label={t("Decrease quantity")} data-testid={`button-decrease-${product.id}-${size}-${color}`}><Minus size={13}/></button><span className="w-5 text-center text-xs font-bold">{quantity}</span><button onClick={()=>mutate(()=>update.mutateAsync({productId:product.id,size,color,data:{quantity:quantity+1}}))} className="grid size-7 place-items-center rounded-full border border-border" aria-label={t("Increase quantity")} data-testid={`button-increase-${product.id}-${size}-${color}`}><Plus size={13}/></button><button onClick={()=>mutate(()=>remove.mutateAsync({productId:product.id,size,color}))} className="ms-2 text-[10px] font-bold text-muted-foreground hover:text-red-500" data-testid={`button-remove-${product.id}-${size}-${color}`}>{t("Remove")}</button></div>
+            </div>
+            <div className="font-bold">{formatMoney(lineTotal)}</div>
+          </div>;
+        })}
       </section>
       <aside className="h-fit rounded-[26px] border border-border bg-card p-5">
         <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">{t("Items")}</span><span className="font-bold">{c.itemCount}</span></div>
@@ -792,7 +845,7 @@ function PurchaseDetailPage() {
       <Link href="/purchases" className="mb-7 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground" data-testid="link-orders-back"><ArrowLeft size={14}/>{t("Purchase history")}</Link>
       <PageTitle eyebrow={t("Digital invoice")} title={t("Order {number}",{number:guestOrder.orderNumber})} body={`${t(guestOrder.store.name)} · ${formatDate(guestOrder.createdAt,{dateStyle:'medium',timeStyle:'short'})}`}/>
       <div className="max-w-3xl rounded-[26px] border border-border bg-card p-5 md:p-7">
-        {guestOrder.items.map((item,i)=><div key={i} className="flex items-center justify-between border-b border-border py-4 first:pt-0"><div className="flex items-center gap-3"><img src={item.imageUrl} alt="" className="size-14 rounded-xl object-cover"/><div><div className="text-sm font-bold">{t(item.name)}</div><div className="mt-1 text-xs text-muted-foreground">{item.quantity} × {formatMoney(item.price)} / {t(item.unit)} · {t("Size {size}",{size:item.size??"One Size"})}</div></div></div><span className="font-bold">{formatMoney(item.lineTotal)}</span></div>)}
+         {guestOrder.items.map((item,i)=><div key={i} className="flex items-center justify-between border-b border-border py-4 first:pt-0"><div className="flex items-center gap-3"><img src={item.imageUrl} alt="" className="size-14 rounded-xl object-cover"/><div><div className="text-sm font-bold">{t(item.name)}</div><div className="mt-1 text-xs text-muted-foreground">{item.quantity} × {formatMoney(item.price)} / {t(item.unit)} · {t("Size {size}",{size:item.size??"One Size"})} · {t("Color")}: {t(item.color)}</div></div></div><span className="font-bold">{formatMoney(item.lineTotal)}</span></div>)}
         <div className="mt-5 flex justify-between text-sm"><span className="text-muted-foreground">{t("Subtotal")}</span><span>{formatMoney(guestOrder.subtotal)}</span></div>
         <div className="mt-3 flex justify-between text-lg font-extrabold"><span>{t("Order total")}</span><span>{formatMoney(guestOrder.total)}</span></div>
         <div className="mt-5 flex items-center gap-2 rounded-xl bg-secondary/70 p-3 text-xs font-semibold text-secondary-foreground"><Clock3 size={15}/>{t("Payment status:")} {t("Pending payment")}</div>
@@ -803,7 +856,7 @@ function PurchaseDetailPage() {
     <Link href="/purchases" className="mb-7 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground" data-testid="link-orders-back"><ArrowLeft size={14}/>{t("Purchase history")}</Link>
     <PageTitle eyebrow={t("Digital invoice")} title={t("Order {number}",{number:order.data.orderNumber})} body={`${t(order.data.store.name)} · ${formatDate(order.data.createdAt,{dateStyle:'medium',timeStyle:'short'})}${order.data.sessionNumber?` · ${order.data.sessionNumber}`:''}`}/>
     <div className="max-w-3xl rounded-[26px] border border-border bg-card p-5 md:p-7">
-       {order.data.items.map((item,i)=><div key={i} className="flex items-center justify-between border-b border-border py-4 first:pt-0"><div className="flex items-center gap-3"><img src={item.imageUrl} alt="" className="size-14 rounded-xl object-cover"/><div><div className="text-sm font-bold">{t(item.name)}</div><div className="mt-1 text-xs text-muted-foreground">{item.quantity} × {formatMoney(item.price)} / {t(item.unit)} · {t("Size {size}",{size:item.size??"One Size"})}</div><div className={`mt-1 text-[10px] font-semibold ${item.verifiedAt?'text-emerald-700 dark:text-emerald-300':'text-muted-foreground'}`}>{t(item.verifiedAt?"Product verified by store":"Awaiting store verification")}</div></div></div><span className="font-bold">{formatMoney(item.lineTotal)}</span></div>)}
+        {order.data.items.map((item,i)=><div key={i} className="flex items-center justify-between border-b border-border py-4 first:pt-0"><div className="flex items-center gap-3"><img src={item.imageUrl} alt="" className="size-14 rounded-xl object-cover"/><div><div className="text-sm font-bold">{t(item.name)}</div><div className="mt-1 text-xs text-muted-foreground">{item.quantity} × {formatMoney(item.price)} / {t(item.unit)} · {t("Size {size}",{size:item.size??"One Size"})} · {t("Color")}: {t(item.color??"Original")}</div><div className={`mt-1 text-[10px] font-semibold ${item.verifiedAt?'text-emerald-700 dark:text-emerald-300':'text-muted-foreground'}`}>{t(item.verifiedAt?"Product verified by store":"Awaiting store verification")}</div></div></div><span className="font-bold">{formatMoney(item.lineTotal)}</span></div>)}
       <div className="mt-5 flex justify-between text-sm"><span className="text-muted-foreground">{t("Subtotal")}</span><span>{formatMoney(order.data.subtotal)}</span></div>
       <div className="mt-3 flex justify-between text-lg font-extrabold"><span>{t("Order total")}</span><span>{formatMoney(order.data.total)}</span></div>
       <div className="mt-5 flex items-center gap-2 rounded-xl bg-secondary/70 p-3 text-xs font-semibold text-secondary-foreground"><Clock3 size={15}/>{t("Payment status:")} {t(order.data.paymentStatus==='paid'?'Paid':'Pending payment')}</div>

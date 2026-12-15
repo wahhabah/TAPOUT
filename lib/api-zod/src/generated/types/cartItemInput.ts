@@ -19,4 +19,6 @@ export interface CartItemInput {
      * @pattern ^[A-Za-z0-9 _.-]+$
      */
   size: string;
+  /** @pattern ^[a-z0-9-]+$ */
+  color: string;
 }

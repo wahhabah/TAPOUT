@@ -5,6 +5,7 @@
  * TAPOUT shopping API
  * OpenAPI spec version: 0.1.0
  */
+import type { ProductColorOption } from './productColorOption';
 import type { ProductUpdateGender } from './productUpdateGender';
 
 export interface ProductUpdate {
@@ -51,4 +52,9 @@ export interface ProductUpdate {
      * @items.pattern ^[A-Za-z0-9 _.-]+$
      */
   sizes?: string[];
+  /**
+     * @minItems 1
+     * @maxItems 12
+     */
+  colorOptions?: ProductColorOption[];
 }

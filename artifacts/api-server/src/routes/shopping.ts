@@ -35,13 +35,13 @@ import { requireAuth } from "../middlewares/requireAuth";
 const router: IRouter = Router();
 const protectedRouter: IRouter = Router();
 protectedRouter.use(requireAuth);
-const apparelStoreCategories = new Set(["fashion", "clothing", "apparel", "sneakers"]);
+const apparelStoreCategories = new Set(["menswear", "fashion", "clothing", "apparel", "sneakers"]);
 
 function isApparelStore(category: string) {
   return apparelStoreCategories.has(category.toLowerCase());
 }
 
-const apparelStoreFilter = sql`lower(${storesTable.category}) IN ('fashion', 'clothing', 'apparel', 'sneakers')`;
+const apparelStoreFilter = sql`lower(${storesTable.category}) IN ('menswear', 'fashion', 'clothing', 'apparel', 'sneakers')`;
 
 type CartDatabase = typeof db;
 
@@ -82,14 +82,14 @@ async function cartPayload(database: CartDatabase, userId: string) {
         .limit(1)
     : [];
   const rows = await database
-    .select({ product: productsTable, quantity: cartItemsTable.quantity, size: cartItemsTable.size })
+    .select({ product: productsTable, quantity: cartItemsTable.quantity, size: cartItemsTable.size, color: cartItemsTable.color })
     .from(cartItemsTable)
     .innerJoin(
       productsTable,
       eq(cartItemsTable.productId, productsTable.id),
     )
     .where(eq(cartItemsTable.userId, userId));
-  const items = rows.map(({ product, quantity, size }) => {
+  const items = rows.map(({ product, quantity, size, color }) => {
     const price = product.priceCents / 100;
     return {
       product: {
@@ -97,8 +97,12 @@ async function cartPayload(database: CartDatabase, userId: string) {
         storeId: product.storeId,
         name: product.name,
         category: product.category,
+        gender: (product.gender === "women" || product.gender === "unisex" ? product.gender : "men") as "men" | "women" | "unisex",
         description: product.description,
         imageUrl: product.imageUrl,
+        colorOptions: product.colorOptions.length
+          ? product.colorOptions
+          : [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: product.imageUrl }],
         price,
         unit: product.unit,
         featured: product.featured,
@@ -108,6 +112,7 @@ async function cartPayload(database: CartDatabase, userId: string) {
       },
       quantity,
       size,
+      color,
       lineTotal: Math.round(price * quantity * 100) / 100,
     };
   });
@@ -248,13 +253,18 @@ protectedRouter.get("/shopping/favorites", async (req, res): Promise<void> => {
         storeId: product.storeId,
         name: product.name,
         category: product.category,
+        gender: (product.gender === "women" || product.gender === "unisex" ? product.gender : "men") as "men" | "women" | "unisex",
         description: product.description,
         imageUrl: product.imageUrl,
+        colorOptions: product.colorOptions.length
+          ? product.colorOptions
+          : [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: product.imageUrl }],
         price: product.priceCents / 100,
         unit: product.unit,
         featured: product.featured,
         inStock: product.inStock,
         specifications: product.specifications,
+        sizes: product.sizes,
       })),
     }),
   );
@@ -478,6 +488,13 @@ protectedRouter.post("/shopping/cart/items", async (req, res): Promise<void> => 
     res.status(400).json({ error: "The selected size is not available for this product" });
     return;
   }
+  const colorOptions = product.colorOptions.length
+    ? product.colorOptions
+    : [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: product.imageUrl }];
+  if (!colorOptions.some((option) => option.value === parsed.data.color)) {
+    res.status(400).json({ error: "The selected color is not available for this product" });
+    return;
+  }
   await ensureCart(db, userId);
   const added = await db.transaction(async (tx) => {
     const [cart] = await tx
@@ -556,10 +573,16 @@ protectedRouter.post("/shopping/cart/items", async (req, res): Promise<void> => 
         userId,
         productId: product.id,
         size: parsed.data.size,
+        color: parsed.data.color,
         quantity: parsed.data.quantity,
       })
       .onConflictDoUpdate({
-        target: [cartItemsTable.userId, cartItemsTable.productId, cartItemsTable.size],
+        target: [
+          cartItemsTable.userId,
+          cartItemsTable.productId,
+          cartItemsTable.size,
+          cartItemsTable.color,
+        ],
         set: {
           quantity: sql`${cartItemsTable.quantity} + ${parsed.data.quantity}`,
         },
@@ -574,7 +597,7 @@ protectedRouter.post("/shopping/cart/items", async (req, res): Promise<void> => 
 });
 
 protectedRouter.patch(
-  "/shopping/cart/items/:productId/:size",
+  "/shopping/cart/items/:productId/:size/:color",
   async (req, res): Promise<void> => {
     const params = UpdateCartItemParams.safeParse(req.params);
     const body = UpdateCartItemBody.safeParse(req.body);
@@ -595,6 +618,7 @@ protectedRouter.patch(
             eq(cartItemsTable.userId, userId),
             eq(cartItemsTable.productId, params.data.productId),
             eq(cartItemsTable.size, params.data.size),
+            eq(cartItemsTable.color, params.data.color),
           ),
         );
     } else {
@@ -606,6 +630,7 @@ protectedRouter.patch(
             eq(cartItemsTable.userId, userId),
             eq(cartItemsTable.productId, params.data.productId),
             eq(cartItemsTable.size, params.data.size),
+            eq(cartItemsTable.color, params.data.color),
           ),
         );
     }
@@ -616,7 +641,7 @@ protectedRouter.patch(
 );
 
 protectedRouter.delete(
-  "/shopping/cart/items/:productId/:size",
+  "/shopping/cart/items/:productId/:size/:color",
   async (req, res): Promise<void> => {
     const params = RemoveCartItemParams.safeParse(req.params);
     if (!params.success) {
@@ -631,6 +656,7 @@ protectedRouter.delete(
           eq(cartItemsTable.userId, userId),
           eq(cartItemsTable.productId, params.data.productId),
           eq(cartItemsTable.size, params.data.size),
+          eq(cartItemsTable.color, params.data.color),
         ),
       );
     res.json(

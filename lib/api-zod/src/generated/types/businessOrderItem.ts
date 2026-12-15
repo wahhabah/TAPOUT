@@ -13,6 +13,8 @@ export interface BusinessOrderItem {
   unit: string;
   /** @nullable */
   size: string | null;
+  /** @nullable */
+  color: string | null;
   price: number;
   quantity: number;
   lineTotal: number;

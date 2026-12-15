@@ -1,6 +1,7 @@
 import {
   boolean,
   integer,
+  jsonb,
   pgTable,
   real,
   text,
@@ -20,6 +21,13 @@ export const storesTable = pgTable("tapout_stores", {
   rating: real("rating").notNull().default(4.8),
   productCount: integer("product_count").notNull().default(0),
 });
+
+export interface ProductColorOption {
+  value: string;
+  name: string;
+  hex: string;
+  imageUrl: string;
+}
 
 export const insertStoreSchema = createInsertSchema(storesTable);
 export type InsertStore = z.infer<typeof insertStoreSchema>;
@@ -41,6 +49,10 @@ export const productsTable = pgTable("tapout_products", {
   inStock: boolean("in_stock").notNull().default(true),
   specifications: text("specifications").array().notNull().default([]),
   sizes: text("sizes").array().notNull().default([]),
+  colorOptions: jsonb("color_options")
+    .$type<ProductColorOption[]>()
+    .notNull()
+    .default([]),
 });
 
 export const insertProductSchema = createInsertSchema(productsTable);
