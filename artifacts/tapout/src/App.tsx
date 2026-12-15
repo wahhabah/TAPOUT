@@ -195,7 +195,7 @@ function ProductCard({ product, storeName }: {product:Product; storeName?:string
          <span className="sr-only">{t("Choose a size for {product}",{product:t(product.name)})}</span>
          <select value={selectedSize} onChange={event=>setSelectedSize(event.target.value)} className="h-9 w-full rounded-lg border border-border bg-background px-2 text-xs font-semibold outline-none focus:border-primary" data-testid={`select-size-${product.id}`}>
            <option value="">{t("Choose size")}</option>
-           {product.sizes.map(size=><option value={size} key={size}>{t("Size {size}",{size})}</option>)}
+           {product.sizes.map(size=><option value={size} key={size}>{t(size)}</option>)}
          </select>
        </label>
        <div className="mt-2 flex items-center justify-between">
@@ -686,7 +686,7 @@ function ProductDetail({product}: {product:Product}) {
         <ProductColorSwatches productId={product.id} options={colorOptions} selected={selectedColor} onSelect={setSelectedColor}/>
         <div className="mt-7">
           <div className="mb-2 text-xs font-bold">{t("Available sizes")}</div>
-          <div className="flex flex-wrap gap-2" role="group" aria-label={t("Available sizes")}>{product.sizes.map(size=><button type="button" key={size} onClick={()=>setSelectedSize(size)} aria-pressed={selectedSize===size} className={`min-w-12 rounded-xl border px-3 py-2 text-xs font-bold transition ${selectedSize===size?'border-primary bg-primary text-primary-foreground':'border-border bg-card hover:border-primary/50'}`} data-testid={`button-product-size-${product.id}-${size.replaceAll(' ','-')}`}>{t("Size {size}",{size})}</button>)}</div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t("Available sizes")}>{product.sizes.map(size=><button type="button" key={size} onClick={()=>setSelectedSize(size)} aria-pressed={selectedSize===size} className={`min-w-12 rounded-xl border px-3 py-2 text-xs font-bold transition ${selectedSize===size?'border-primary bg-primary text-primary-foreground':'border-border bg-card hover:border-primary/50'}`} data-testid={`button-product-size-${product.id}-${size.replaceAll(' ','-')}`}>{t(size)}</button>)}</div>
         </div>
         <div className="mt-8 flex items-center gap-2 text-xs text-muted-foreground"><span className={`size-2 rounded-full ${product.inStock===false?'bg-amber-500':'bg-emerald-500'}`}/>{t(product.inStock===false?'Currently unavailable':'Available at this shop')}</div>
         <div className="mt-7 flex gap-3"><AddButton product={product} size={selectedSize} color={selectedColor}/><span className="self-center text-xs text-muted-foreground">{t("Add to your active shop basket")}</span></div>

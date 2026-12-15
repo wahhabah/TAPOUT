@@ -10,9 +10,9 @@ const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(catalogRouter);
+router.use(storageRouter);
 router.use(shoppingRouter);
 router.use(ordersRouter);
 router.use(businessRouter);
-router.use(storageRouter);
 
 export default router;
