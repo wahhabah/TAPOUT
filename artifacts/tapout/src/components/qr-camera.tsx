@@ -21,7 +21,7 @@ export default function QrCamera({ onScan }: QrCameraProps) {
     const reader = new BrowserQRCodeReader();
 
     if (!navigator.mediaDevices?.getUserMedia) {
-      setError(t("Camera scanning is not available in this browser. Use the store directory or paste QR data below."));
+      setError(t("Camera scanning is not available in this browser. Paste a product or store code below."));
       return;
     }
 
@@ -39,7 +39,7 @@ export default function QrCamera({ onScan }: QrCameraProps) {
           !(scanError instanceof NotFoundException) &&
           !disposed
         ) {
-          setError(t("The camera could not read that code. Adjust the lighting or use manual store selection."));
+          setError(t("The camera could not read that code. Adjust the lighting or paste the code below."));
         }
       })
       .then((controls) => {
@@ -48,7 +48,7 @@ export default function QrCamera({ onScan }: QrCameraProps) {
       })
       .catch(() => {
         if (!disposed) {
-          setError(t("Camera access was blocked or unavailable. Use the store directory or paste QR data below."));
+          setError(t("Camera access was blocked or unavailable. Paste a product or store code below."));
         }
       });
 
@@ -66,7 +66,7 @@ export default function QrCamera({ onScan }: QrCameraProps) {
         className="aspect-video w-full object-cover"
         muted
         playsInline
-          aria-label={t("Live camera preview for scanning a store QR code")}
+          aria-label={t("Live camera preview for scanning a product or store QR code")}
         data-testid="video-qr-camera"
       />
       {error ? (
@@ -79,7 +79,7 @@ export default function QrCamera({ onScan }: QrCameraProps) {
         </p>
       ) : (
         <p className="border-t border-white/10 px-4 py-3 text-sm text-slate-200">
-          {t("Point your camera at a TAPOUT store QR code.")}
+          {t("Point your camera at a TAPOUT product or store QR code.")}
         </p>
       )}
     </div>

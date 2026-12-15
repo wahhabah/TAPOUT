@@ -4,8 +4,9 @@ import { ClerkProvider, Show, SignIn, SignUp, useClerk, useUser } from '@clerk/r
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import { arSA } from '@clerk/localizations';
+import { QRCodeSVG } from 'qrcode.react';
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Check, Clock3, Heart, MapPin, Menu, Minus, Moon,
+  ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Check, Clock3, Download, Heart, MapPin, Menu, Minus, Moon,
   PackageCheck, Plus, Search, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Sun, X,
   LogOut, ReceiptText, UserRound, QrCode, Activity, CheckCircle2,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ import type { Product, Store } from '@workspace/api-client-react';
 import { LanguageProvider, useLanguage } from '@/lib/i18n';
 import { GuestStoreProvider, useGuestStore } from '@/lib/guest-store';
 import { BusinessAdminPage, BusinessDashboardPage } from '@/components/business-dashboard';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import NotFound from '@/pages/not-found';
 import './index.css';
 
@@ -165,11 +167,67 @@ function ProductCard({ product, storeName }: {product:Product; storeName?:string
   const client = useQueryClient();
   const guest = useGuestStore();
   const isGuestSaved = guest.favoriteProductIds.includes(product.id);
+  const [qrOpen, setQrOpen] = useState(false);
   const updateFavorite = () => toggle.mutate({data:{targetType:'product',targetId:product.id}},{onSuccess:()=>{client.invalidateQueries({queryKey:getListFavoritesQueryKey()});client.invalidateQueries({queryKey:getGetShoppingSummaryQueryKey()});}});
+  const productUrl = getProductQrUrl(product.id);
   return <article className="group overflow-hidden rounded-[24px] border border-border bg-card card-lift" data-testid={`card-product-${product.id}`}>
      <Link href={`/products/${product.id}`} className="product-image relative flex h-60 items-center justify-center overflow-hidden" data-testid={`link-product-${product.id}`}><img src={product.imageUrl} alt={t(product.name)} className="h-full w-full object-cover object-[50%_22%] transition duration-500 group-hover:scale-[1.04]" onError={e=>{(e.currentTarget as HTMLImageElement).style.display='none'}}/><span className="absolute left-3 top-3 rounded-full bg-background/90 px-3 py-1 text-[10px] font-bold text-muted-foreground">{t(product.category)}</span>{product.featured&&<span className="absolute right-3 top-3 rounded-full bg-cyan-300 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wide text-slate-950">{t("Staff pick")}</span>}</Link>
-     <div className="p-4"><div className="flex items-start justify-between gap-2"><Link href={`/products/${product.id}`} className="font-bold leading-5 tracking-tight hover:text-primary" data-testid={`text-product-name-${product.id}`}>{t(product.name)}</Link><Show when="signed-in"><button onClick={updateFavorite} disabled={toggle.isPending} className="grid size-8 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition hover:border-primary hover:text-primary" aria-label={t("Save product")} data-testid={`button-favorite-product-${product.id}`}><Heart size={15}/></button></Show><Show when="signed-out"><button onClick={()=>guest.toggleFavoriteProduct(product.id)} className={`grid size-8 shrink-0 place-items-center rounded-full border border-border transition hover:border-primary hover:text-primary ${isGuestSaved?'text-primary':'text-muted-foreground'}`} aria-label={t("Save product")} data-testid={`button-favorite-product-${product.id}`}><Heart size={15} className={isGuestSaved?'fill-current':''}/></button></Show></div><p className="mt-1 text-xs text-muted-foreground">{t(product.unit)}</p><div className="mt-4 flex items-center justify-between"><span className="text-lg font-extrabold tracking-tight" data-testid={`text-price-${product.id}`}>{formatMoney(product.price)}</span><AddButton product={product} storeName={storeName}/></div></div>
+     <div className="p-4">
+       <div className="flex items-start justify-between gap-2">
+         <Link href={`/products/${product.id}`} className="font-bold leading-5 tracking-tight hover:text-primary" data-testid={`text-product-name-${product.id}`}>{t(product.name)}</Link>
+         <div className="flex shrink-0 items-center gap-2">
+           <Show when="signed-in"><button onClick={updateFavorite} disabled={toggle.isPending} className="grid size-8 place-items-center rounded-full border border-border text-muted-foreground transition hover:border-primary hover:text-primary" aria-label={t("Save product")} data-testid={`button-favorite-product-${product.id}`}><Heart size={15}/></button></Show>
+           <Show when="signed-out"><button onClick={()=>guest.toggleFavoriteProduct(product.id)} className={`grid size-8 place-items-center rounded-full border border-border transition hover:border-primary hover:text-primary ${isGuestSaved?'text-primary':'text-muted-foreground'}`} aria-label={t("Save product")} data-testid={`button-favorite-product-${product.id}`}><Heart size={15} className={isGuestSaved?'fill-current':''}/></button></Show>
+         </div>
+       </div>
+       <div className="mt-1 flex min-h-12 items-center justify-between gap-3">
+         <p className="text-xs text-muted-foreground">{t(product.unit)}</p>
+         <button type="button" onClick={()=>setQrOpen(true)} className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-white p-1 transition hover:border-primary/60 hover:shadow-sm" aria-label={`${t("Show product QR code")}: ${t(product.name)}`} title={t("Show product QR code")} data-testid={`button-product-qr-${product.id}`}>
+           <QRCodeSVG value={productUrl} size={40} level="M" fgColor="#102b4a" bgColor="#ffffff" />
+         </button>
+       </div>
+       <div className="mt-2 flex items-center justify-between">
+         <span className="text-lg font-extrabold tracking-tight" data-testid={`text-price-${product.id}`}>{formatMoney(product.price)}</span>
+         <AddButton product={product} storeName={storeName}/>
+       </div>
+       <ProductQrDialog product={product} value={productUrl} open={qrOpen} onOpenChange={setQrOpen}/>
+     </div>
   </article>;
+}
+
+function getProductQrUrl(productId: string) {
+  return `${window.location.origin}${basePath}/products/${encodeURIComponent(productId)}`;
+}
+
+function ProductQrDialog({product, value, open, onOpenChange}: {product:Product;value:string;open:boolean;onOpenChange:(open:boolean)=>void}) {
+  const {t}=useLanguage();
+  const downloadQr = () => {
+    const svg = document.getElementById(`product-qr-large-${product.id}`);
+    if (!(svg instanceof SVGSVGElement)) return;
+    const source = new XMLSerializer().serializeToString(svg);
+    const url = URL.createObjectURL(new Blob([source], {type:"image/svg+xml;charset=utf-8"}));
+    const link = document.createElement("a");
+    const filename = product.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `product-${product.id}`;
+    link.href = url;
+    link.download = `tapout-${filename}-qr.svg`;
+    link.click();
+    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  return <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-2xl">
+      <DialogHeader className="pr-7 text-center">
+        <DialogTitle>{t("Product QR code")}</DialogTitle>
+        <DialogDescription>{t("Scan to open {product}",{product:t(product.name)})}</DialogDescription>
+      </DialogHeader>
+      <div className="mx-auto rounded-xl bg-white p-4 shadow-sm" data-testid={`image-product-qr-${product.id}`}>
+        <QRCodeSVG id={`product-qr-large-${product.id}`} value={value} size={256} level="H" includeMargin fgColor="#102b4a" bgColor="#ffffff" />
+      </div>
+      <p className="text-center text-sm font-bold">{t(product.name)}</p>
+      <button type="button" onClick={downloadQr} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground transition hover:opacity-90" data-testid={`button-download-product-qr-${product.id}`}>
+        <Download size={16}/>{t("Download QR code")}
+      </button>
+    </DialogContent>
+  </Dialog>;
 }
 
 function AddButton({product, storeName}: {product:Product; storeName?:string}) {
@@ -299,24 +357,52 @@ function findStoreFromQr(value: string, stores: Store[]) {
   }
 }
 
+function findProductFromQr(value: string) {
+  const raw = value.trim();
+  let candidate = "";
+  try {
+    const url = new URL(raw, window.location.origin);
+    candidate =
+      url.pathname.match(/\/products\/([^/]+)\/?$/)?.[1] ??
+      (url.protocol === "tapout:" && url.hostname === "product"
+        ? url.pathname.split("/").filter(Boolean)[0]
+        : "");
+  } catch {
+    candidate = "";
+  }
+  try {
+    return decodeURIComponent(candidate || "");
+  } catch {
+    return "";
+  }
+}
+
 function QRScannerPage() {
   const {t}=useLanguage();
   const stores = useListStores();
   const [qrValue, setQrValue] = useState("");
   const [storeId, setStoreId] = useState("");
   const [message, setMessage] = useState("");
+  const [, setLocation] = useLocation();
   const handleScan = useCallback(
     (value: string) => {
       setQrValue(value);
+      const productId = findProductFromQr(value);
+      if (productId) {
+        setStoreId("");
+        setMessage("");
+        setLocation(`/products/${encodeURIComponent(productId)}`);
+        return;
+      }
       const match = findStoreFromQr(value, stores.data ?? []);
       setStoreId(match);
       setMessage(
         match
           ? ""
-          : t("That code is not connected to a TAPOUT store. Choose a store manually instead."),
+          : t("That code is not connected to a TAPOUT product or store. Try another code or browse the store directory."),
       );
     },
-    [stores.data,t],
+    [stores.data,t,setLocation],
   );
   const onManualSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -327,9 +413,9 @@ function QRScannerPage() {
   return (
     <PageFrame>
       <PageTitle
-        eyebrow={t("Store check-in")}
-        title={t("Scan a store QR code.")}
-        body={t("Use a participating store’s TAPOUT code to identify it, or choose a store from the directory without scanning.")}
+        eyebrow={t("Quick scan")}
+        title={t("Scan a store or product QR code.")}
+        body={t("Scan a product to open it directly, or scan a store code to identify the shop.")}
       />
       {stores.isError ? (
         <ErrorState retry={() => void stores.refetch()} />
@@ -358,7 +444,7 @@ function QRScannerPage() {
                   id="qr-code-data"
                   value={qrValue}
                   onChange={(event) => setQrValue(event.target.value)}
-                  placeholder={t("Store ID or TAPOUT store link")}
+                  placeholder={t("Paste a product link, store ID, or QR data")}
                   className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
                   data-testid="input-qr-code-data"
                 />
@@ -367,7 +453,7 @@ function QRScannerPage() {
                   className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white"
                   data-testid="button-lookup-qr-code"
                 >
-                  {t("Find store")}
+                  {t("Open product or find store")}
                 </button>
               </div>
               {message && (

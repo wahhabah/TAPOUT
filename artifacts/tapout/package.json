@@ -79,6 +79,7 @@
     "zod": "catalog:"
   },
   "dependencies": {
-    "@clerk/localizations": "^4.29.5"
+    "@clerk/localizations": "^4.29.5",
+    "qrcode.react": "^4.2.0"
   }
 }
