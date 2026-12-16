@@ -2,11 +2,12 @@ import { randomUUID } from "node:crypto";
 import { rateLimit } from "express-rate-limit";
 import { Router, type IRouter } from "express";
 import {
-  CheckoutGuestBody, CheckoutGuestResponse, CheckoutResponse,
+  CheckoutBody, CheckoutGuestBody, CheckoutGuestResponse, CheckoutResponse,
   CreateCheckoutSessionParams, CreateCheckoutSessionResponse,
   CreateExitVerificationParams, CreateExitVerificationResponse,
   CreateGuestCheckoutSessionHeader, CreateGuestCheckoutSessionParams,
-  CreateGuestCheckoutSessionResponse, GetGuestOrderHeader, GetGuestOrderParams,
+  CreateGuestCheckoutSessionBody, CreateGuestCheckoutSessionResponse,
+  GetGuestOrderHeader, GetGuestOrderParams,
   GetGuestOrderResponse, GetOrderParams, GetOrderResponse,
   GetLatestExitVerificationResponse, ListOrdersResponse,
 } from "@workspace/api-zod";
@@ -130,6 +131,7 @@ async function orderPayload(client: Client, order: any) {
     status: orderStatus(order.status),
     paymentStatus: paymentStatus(order.payment_status),
     createdAt: order.created_at,
+    paymentEmail: order.payment_email ?? null,
   };
 }
 
@@ -143,10 +145,22 @@ protectedRouter.get("/orders", async (_req, res): Promise<void> => {
 
 protectedRouter.post("/orders", async (req, res): Promise<void> => {
   const client = clientFor(res);
+  const body = CheckoutBody.safeParse(req.body ?? {});
+  if (!body.success) {
+    res.status(400).json({ error: "Enter a valid email address for the payment link." });
+    return;
+  }
+  const user = res.locals.user as { email?: string; is_anonymous?: boolean } | undefined;
+  const paymentEmail = (user?.is_anonymous ? body.data.paymentEmail : user?.email)?.trim();
+  if (!paymentEmail) {
+    res.status(400).json({ error: "Add an email address to your signed-in account before placing an order." });
+    return;
+  }
   const orderNumber = `TO-${new Date().toISOString().slice(2, 10).replaceAll("-", "")}-${randomUUID().slice(0, 6).toUpperCase()}`;
   const { data: orderId, error } = await adminSupabase.rpc("checkout_tapout_order", {
     p_user_id: userFor(res),
     p_order_number: orderNumber,
+    p_payment_email: paymentEmail,
   });
   if (error) {
     req.log.warn({ errorCode: error.code }, "Checkout transaction failed");
@@ -163,8 +177,7 @@ protectedRouter.post("/orders", async (req, res): Promise<void> => {
   let checkoutUrl: string | null = null;
   let message: string | undefined;
   try {
-    const user = res.locals.user as { email?: string } | undefined;
-    checkoutUrl = await createCheckoutSessionForOrder(order.id, user?.email);
+    checkoutUrl = await createCheckoutSessionForOrder(order.id, paymentEmail);
   } catch (checkoutError) {
     reportCheckoutError(req, checkoutError);
     message = checkoutMessage(checkoutError);
@@ -190,6 +203,7 @@ router.post("/orders/guest/checkout", guestCheckoutRateLimit, async (req, res): 
     p_store_id: parsed.data.storeId,
     p_items: parsed.data.items,
     p_guest_access_token_hash: hashGuestAccessToken(guestAccessToken),
+    p_payment_email: parsed.data.paymentEmail.trim(),
   });
   if (error) {
     req.log.warn({ errorCode: error.code }, "Guest order validation failed");
@@ -216,7 +230,7 @@ router.post("/orders/guest/checkout", guestCheckoutRateLimit, async (req, res): 
   let checkoutUrl: string | null = null;
   let message: string | undefined;
   try {
-    checkoutUrl = await createCheckoutSessionForOrder(order.id);
+    checkoutUrl = await createCheckoutSessionForOrder(order.id, parsed.data.paymentEmail);
   } catch (checkoutError) {
     reportCheckoutError(req, checkoutError);
     message = checkoutMessage(checkoutError);
@@ -258,6 +272,7 @@ router.get("/orders/guest/:orderId", async (req, res): Promise<void> => {
 
 router.post("/orders/guest/:orderId/checkout-session", guestCheckoutRateLimit, async (req, res): Promise<void> => {
   const params = CreateGuestCheckoutSessionParams.safeParse(req.params);
+  const body = CreateGuestCheckoutSessionBody.safeParse(req.body);
   const headers = CreateGuestCheckoutSessionHeader.safeParse({
     "x-guest-access-token": req.header("x-guest-access-token"),
   });
@@ -265,13 +280,28 @@ router.post("/orders/guest/:orderId/checkout-session", guestCheckoutRateLimit, a
     res.status(404).json({ error: "Guest receipt not found." });
     return;
   }
+  if (!body.success) {
+    res.status(400).json({ error: "Enter a valid email address for the payment link." });
+    return;
+  }
   const order = await guestOrderForToken(params.data.orderId, headers.data["x-guest-access-token"]);
   if (!order) {
     res.status(404).json({ error: "Guest receipt not found." });
     return;
   }
+  const paymentEmail = typeof order.payment_email === "string"
+    ? order.payment_email
+    : body.data.paymentEmail.trim();
+  if (!order.payment_email) {
+    const { error: saveEmailError } = await adminSupabase
+      .from("orders")
+      .update({ payment_email: paymentEmail, updated_at: new Date().toISOString() })
+      .eq("id", order.id)
+      .is("payment_email", null);
+    if (saveEmailError) throw saveEmailError;
+  }
   try {
-    const checkoutUrl = await createCheckoutSessionForOrder(order.id);
+    const checkoutUrl = await createCheckoutSessionForOrder(order.id, paymentEmail);
     res.json(CreateGuestCheckoutSessionResponse.parse({ checkoutUrl }));
   } catch (error) {
     reportCheckoutError(req, error);

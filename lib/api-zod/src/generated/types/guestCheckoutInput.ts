@@ -14,6 +14,11 @@ export interface GuestCheckoutInput {
      */
   storeId: string;
   /**
+     * @minLength 3
+     * @maxLength 320
+     */
+  paymentEmail: string;
+  /**
      * @minItems 1
      * @maxItems 50
      */

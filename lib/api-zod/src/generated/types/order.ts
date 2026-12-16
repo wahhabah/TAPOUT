@@ -25,6 +25,8 @@ export interface Order {
   paymentStatus: OrderPaymentStatus;
   createdAt: Date;
   /** @nullable */
+  paymentEmail: string | null;
+  /** @nullable */
   checkoutUrl?: string | null;
   checkoutMessage?: string;
 }

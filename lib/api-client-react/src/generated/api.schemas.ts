@@ -217,8 +217,18 @@ export interface Order {
   paymentStatus: OrderPaymentStatus;
   createdAt: string;
   /** @nullable */
+  paymentEmail: string | null;
+  /** @nullable */
   checkoutUrl?: string | null;
   checkoutMessage?: string;
+}
+
+export interface CheckoutInput {
+  /**
+     * @minLength 3
+     * @maxLength 320
+     */
+  paymentEmail?: string;
 }
 
 export type GuestCheckoutInputItemsItem = {
@@ -251,10 +261,23 @@ export interface GuestCheckoutInput {
      */
   storeId: string;
   /**
+     * @minLength 3
+     * @maxLength 320
+     */
+  paymentEmail: string;
+  /**
      * @minItems 1
      * @maxItems 50
      */
   items: GuestCheckoutInputItemsItem[];
+}
+
+export interface GuestPaymentEmailInput {
+  /**
+     * @minLength 3
+     * @maxLength 320
+     */
+  paymentEmail: string;
 }
 
 export interface GuestCheckoutResult {

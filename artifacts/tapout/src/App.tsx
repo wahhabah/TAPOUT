@@ -20,6 +20,7 @@ import type { Cart, Product, ProductColorOption, ShoppingSummary, Store } from '
 import { LanguageProvider, useLanguage } from '@/lib/i18n';
 import { GuestStoreProvider, useGuestStore } from '@/lib/guest-store';
 import { hasSavedVariantDetails, isWearableProductCategory, isWearableStoreCategory } from '@/lib/catalog-display';
+import { buildPaymentDraftUrl, loadPaymentLink, savePaymentLink } from '@/lib/payment-links';
 import { Show, SignIn, SignUp, SupabaseAuthProvider, useSupabaseAuth, useUser } from '@/lib/supabase-auth';
 import { BusinessAdminPage, BusinessDashboardPage } from '@/components/business-dashboard';
 import { ChatbotWidget } from '@/components/chatbot-widget';
@@ -799,19 +800,22 @@ function GuestCartContents({bagMode=false}: {bagMode?:boolean}) {
   const guest=useGuestStore();
   const [,setLocation]=useLocation();
   const checkout=useCheckoutGuest();
+  const [paymentEmail,setPaymentEmail]=useState("");
   const c=guest.cart;
-  const onCheckout=()=>{
-    if(!c.storeId) return;
+  const onCheckout=(event:FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();
+    if(!c.storeId||!paymentEmail.trim()) return;
     checkout.mutate({
       data:{
         storeId:c.storeId,
+        paymentEmail:paymentEmail.trim(),
         items:c.items.map(({product,size,color,quantity})=>({productId:product.id,size,color,quantity})),
       },
     },{
       onSuccess:result=>{
+        if(result.checkoutUrl) savePaymentLink(result.order.id,result.checkoutUrl);
         guest.addGuestOrder(result.order,result.guestAccessToken);
-        if(result.checkoutUrl) window.location.assign(result.checkoutUrl);
-        else setLocation(`/purchases/${result.order.id}?checkout=setup`);
+        setLocation(`/purchases/${result.order.id}${result.checkoutUrl?"":"?checkout=setup"}`);
       },
     });
   };
@@ -851,8 +855,14 @@ function GuestCartContents({bagMode=false}: {bagMode?:boolean}) {
           <Link href="/sign-up" className="font-bold text-primary underline-offset-4 hover:underline" data-testid="link-guest-checkout-sign-up">{t("Sign up")}</Link>
           <span className="block">{t("You can also complete this order as a guest.")}</span>
         </div>
-        <button onClick={onCheckout} disabled={checkout.isPending} className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-50" data-testid="button-checkout">{checkout.isPending?t("Starting secure checkout"):t("Continue to test payment")}<ArrowRight size={15}/></button>
-        {checkout.isError&&<p className="mt-3 text-xs text-red-500" data-testid="status-checkout-error">{t("We couldn’t submit the order. Please try again.")}</p>}
+        <form onSubmit={onCheckout} className="mt-5">
+          <label className="block text-xs font-semibold">{t("Email for the payment link")}
+            <input type="email" autoComplete="email" required maxLength={320} value={paymentEmail} onChange={event=>setPaymentEmail(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-normal outline-none focus:border-primary" data-testid="input-guest-payment-email"/>
+          </label>
+          <p className="mt-2 text-[11px] leading-5 text-muted-foreground">{t("We’ll open a prefilled email draft. You need to press Send in your email app.")}</p>
+          <button type="submit" disabled={checkout.isPending} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-50" data-testid="button-checkout">{checkout.isPending?t("Creating order and payment link"):t("Create order and payment link")}<ArrowRight size={15}/></button>
+          {checkout.isError&&<p className="mt-3 text-xs text-red-500" data-testid="status-checkout-error">{t("We couldn’t submit the order. Please try again.")}</p>}
+        </form>
         <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground"><ShieldCheck size={13}/>{t("Guest checkout active")}</div>
       </aside>
     </div>
@@ -863,6 +873,7 @@ function CartContents({bagMode=false}: {bagMode?:boolean}) {
   const {user}=useUser();
   const cart=useGetCart();const update=useUpdateCartItem();const remove=useRemoveCartItem();const clear=useClearCart();const checkout=useCheckout();const client=useQueryClient();const [,setLocation]=useLocation();
   const [cartActionError,setCartActionError]=useState(false);
+  const [anonymousPaymentEmail,setAnonymousPaymentEmail]=useState("");
   const refresh=()=>Promise.all([client.invalidateQueries({queryKey:getGetCartQueryKey()}),client.invalidateQueries({queryKey:getGetShoppingSummaryQueryKey()})]);
   const mutateCart=(change:(current:Cart)=>Cart,request:()=>Promise<Cart>)=>{
     setCartActionError(false);
@@ -875,7 +886,17 @@ function CartContents({bagMode=false}: {bagMode?:boolean}) {
     });
   };
   const cartMutationPending=update.isPending||remove.isPending||clear.isPending;
-  const onCheckout=()=>checkout.mutate(undefined,{onSuccess:order=>{void refresh();void client.invalidateQueries({queryKey:getListOrdersQueryKey()});if(order.checkoutUrl)window.location.assign(order.checkoutUrl);else setLocation(`/purchases/${order.id}?checkout=setup`);}});
+  const onCheckout=(event?:FormEvent<HTMLFormElement>)=>{
+    event?.preventDefault();
+    const paymentEmail=user?.isAnonymous?anonymousPaymentEmail.trim():"";
+    if(user?.isAnonymous&&!paymentEmail) return;
+    checkout.mutate({data:paymentEmail?{paymentEmail}:{}},{onSuccess:order=>{
+      void refresh();
+      void client.invalidateQueries({queryKey:getListOrdersQueryKey()});
+      if(order.checkoutUrl) savePaymentLink(order.id,order.checkoutUrl);
+      setLocation(`/purchases/${order.id}${order.checkoutUrl?"":"?checkout=setup"}`);
+    }});
+  };
   if(cart.isLoading) return <><PageTitle eyebrow={t(bagMode?"Shopping bags":"Your basket")} title={t(bagMode?"Loading your active bag":"Loading your basket")}/><div className="h-64 animate-pulse rounded-3xl bg-muted"/></>;
   if(cart.isError) return <><PageTitle eyebrow={t(bagMode?"Shopping bags":"Your basket")} title={t(bagMode?"Your active bag":"Your basket")}/><ErrorState retry={()=>void cart.refetch()}/></>;
   if(!cart.data?.items?.length) {
@@ -914,8 +935,20 @@ function CartContents({bagMode=false}: {bagMode?:boolean}) {
           <Link href="/sign-up" className="ms-1 font-bold text-primary underline-offset-4 hover:underline" data-testid="link-guest-checkout-create-account">{t("Create an account")}</Link>
           <span className="block">{t("You can still place this order as a guest.")}</span>
         </div>}
-        <button onClick={onCheckout} disabled={checkout.isPending} className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-50" data-testid="button-checkout">{checkout.isPending?t("Starting secure checkout"):t("Continue to test payment")}<ArrowRight size={15}/></button>
-        {checkout.isError&&<p className="mt-3 text-xs text-red-500" data-testid="status-checkout-error">{t("We couldn’t submit the order. Please try again.")}</p>}
+        {user?.isAnonymous
+          ? <form onSubmit={onCheckout} className="mt-5">
+              <label className="block text-xs font-semibold">{t("Email for the payment link")}
+                <input type="email" autoComplete="email" required maxLength={320} value={anonymousPaymentEmail} onChange={event=>setAnonymousPaymentEmail(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-normal outline-none focus:border-primary" data-testid="input-guest-payment-email"/>
+              </label>
+              <p className="mt-2 text-[11px] leading-5 text-muted-foreground">{t("We’ll open a prefilled email draft. You need to press Send in your email app.")}</p>
+              <button type="submit" disabled={checkout.isPending} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-50" data-testid="button-checkout">{checkout.isPending?t("Creating order and payment link"):t("Create order and payment link")}<ArrowRight size={15}/></button>
+              {checkout.isError&&<p className="mt-3 text-xs text-red-500" data-testid="status-checkout-error">{t("We couldn’t submit the order. Please try again.")}</p>}
+            </form>
+          : <>
+              <p className="mt-3 rounded-xl border border-border p-3 text-[11px] leading-5 text-muted-foreground">{t("A prefilled email draft will be addressed to {email}. Press Send in your email app, then use the link in your inbox.",{email:user?.primaryEmailAddress?.emailAddress??""})}</p>
+              <button onClick={()=>onCheckout()} disabled={checkout.isPending} className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-50" data-testid="button-checkout">{checkout.isPending?t("Creating order and payment link"):t("Create order and payment link")}<ArrowRight size={15}/></button>
+              {checkout.isError&&<p className="mt-3 text-xs text-red-500" data-testid="status-checkout-error">{t("We couldn’t submit the order. Please try again.")}</p>}
+            </>}
         <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground"><ShieldCheck size={13}/>{t("Secure order details")}</div>
       </aside>
     </div>
@@ -959,10 +992,12 @@ function PurchasesContents() {
 }
 function PurchaseDetailPage() {
   const {t,formatDate,formatMoney}=useLanguage();
-  const {isSignedIn}=useUser();
+  const {isSignedIn,user}=useUser();
   const guest=useGuestStore();
   const {orderId=''}=useParams();
   const guestOrder=guest.orders.find(o=>o.id===orderId);
+  const [paymentLink,setPaymentLink]=useState(()=>loadPaymentLink(orderId));
+  const [guestPaymentEmail,setGuestPaymentEmail]=useState(()=>guestOrder?.paymentEmail??"");
   const checkoutReturn=new URLSearchParams(window.location.search).get("checkout");
   const confirmPayment=checkoutReturn==="success";
   const pollPaymentUntil=useState(()=>Date.now()+60_000)[0];
@@ -983,10 +1018,25 @@ function PurchaseDetailPage() {
     request:{headers:{"x-guest-access-token":guestOrder?.guestAccessToken??""}},
   });
   useEffect(()=>{
-    if(guestOrderQuery.data) guest.updateGuestOrder(guestOrderQuery.data);
+    if(guestOrderQuery.data) {
+      guest.updateGuestOrder(guestOrderQuery.data);
+      if(guestOrderQuery.data.paymentEmail) setGuestPaymentEmail(guestOrderQuery.data.paymentEmail);
+    }
   },[guestOrderQuery.data,guest.updateGuestOrder]);
-  const retrySignedCheckout=()=>signedRetry.mutate({orderId},{onSuccess:result=>window.location.assign(result.checkoutUrl)});
-  const retryGuestCheckout=()=>guestRetry.mutate({orderId},{onSuccess:result=>window.location.assign(result.checkoutUrl)});
+  const retrySignedCheckout=()=>signedRetry.mutate({orderId},{onSuccess:result=>{
+    savePaymentLink(orderId,result.checkoutUrl);
+    setPaymentLink(result.checkoutUrl);
+  }});
+  const retryGuestCheckout=(event:FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();
+    if(!guestPaymentEmail.trim()) return;
+    guestRetry.mutate({orderId,data:{paymentEmail:guestPaymentEmail.trim()}},{onSuccess:result=>{
+      savePaymentLink(orderId,result.checkoutUrl);
+      setPaymentLink(result.checkoutUrl);
+      if(guestOrder) guest.updateGuestOrder({...guestOrder,paymentEmail:guestPaymentEmail.trim()});
+    }});
+  };
+  const signedPaymentEmail=order.data?.paymentEmail??user?.primaryEmailAddress?.emailAddress??"";
   if(guestOrder) {
     return <PageFrame>
       <Link href="/purchases" className="mb-7 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground" data-testid="link-orders-back"><ArrowLeft size={14}/>{t("Purchase history")}</Link>
@@ -1000,7 +1050,14 @@ function PurchaseDetailPage() {
         {checkoutReturn==="cancelled"&&<p className="mt-3 text-xs text-muted-foreground">{t("Checkout was cancelled. No payment was completed.")}</p>}
         {checkoutReturn==="setup"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe test checkout setup is incomplete. Check the Stripe test keys and webhook secret in Replit Secrets, then retry.")}</p>}
         {guestOrder.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t(guestOrder.checkoutMessage)}</p>}
-        {guestOrder.paymentStatus!=="paid"&&<button onClick={retryGuestCheckout} disabled={guestRetry.isPending} className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-retry-payment">{guestRetry.isPending?t("Starting secure checkout"):t("Pay in Stripe test mode")}<ArrowRight size={15}/></button>}
+        {guestOrder.paymentStatus!=="paid"&&<form onSubmit={retryGuestCheckout} className="mt-5">
+          {!guestOrder.paymentEmail&&<label className="block max-w-sm text-xs font-semibold">{t("Email for the payment link")}
+            <input type="email" autoComplete="email" required maxLength={320} value={guestPaymentEmail} onChange={event=>setGuestPaymentEmail(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-normal outline-none focus:border-primary" data-testid="input-guest-payment-email-retry"/>
+          </label>}
+          {paymentLink&&guestPaymentEmail&&<a href={buildPaymentDraftUrl(guestPaymentEmail,paymentLink,guestOrder.orderNumber)} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white" data-testid="link-payment-email-draft">{t("Open prefilled email draft")}<ArrowRight size={15}/></a>}
+          {(!paymentLink||!guestPaymentEmail)&&<button type="submit" disabled={guestRetry.isPending||!guestPaymentEmail.trim()} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-retry-payment">{guestRetry.isPending?t("Creating payment link"):t("Create payment link")}<ArrowRight size={15}/></button>}
+          <p className="mt-3 max-w-lg text-xs leading-5 text-muted-foreground">{t("The draft is not sent automatically. Press Send in your email app, then open the payment link from your inbox.")}</p>
+        </form>}
         {guestRetry.isError&&<p className="mt-3 text-xs text-red-500">{guestRetry.error.message}</p>}
       </div>
     </PageFrame>;
@@ -1017,7 +1074,13 @@ function PurchaseDetailPage() {
       {checkoutReturn==="cancelled"&&<p className="mt-3 text-xs text-muted-foreground">{t("Checkout was cancelled. No payment was completed.")}</p>}
       {checkoutReturn==="setup"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe test checkout setup is incomplete. Check the Stripe test keys and webhook secret in Replit Secrets, then retry.")}</p>}
       {order.data.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t(order.data.checkoutMessage)}</p>}
-      {order.data.paymentStatus!=="paid"&&<button onClick={retrySignedCheckout} disabled={signedRetry.isPending} className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-retry-payment">{signedRetry.isPending?t("Starting secure checkout"):t("Pay in Stripe test mode")}<ArrowRight size={15}/></button>}
+      {order.data.paymentStatus!=="paid"&&signedPaymentEmail&&<div className="mt-5">
+        {paymentLink
+          ? <a href={buildPaymentDraftUrl(signedPaymentEmail,paymentLink,order.data.orderNumber)} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white" data-testid="link-payment-email-draft">{t("Open prefilled email draft")}<ArrowRight size={15}/></a>
+          : <button onClick={retrySignedCheckout} disabled={signedRetry.isPending} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-retry-payment">{signedRetry.isPending?t("Creating payment link"):t("Create payment link")}<ArrowRight size={15}/></button>}
+        <p className="mt-3 max-w-lg text-xs leading-5 text-muted-foreground">{t("The draft is addressed to {email}. Press Send in your email app, then open the payment link from your inbox.",{email:signedPaymentEmail})}</p>
+      </div>}
+      {order.data.paymentStatus!=="paid"&&!signedPaymentEmail&&<p className="mt-5 text-xs text-red-500">{t("Add an email address to your account before creating a payment link.")}</p>}
       {signedRetry.isError&&<p className="mt-3 text-xs text-red-500">{signedRetry.error.message}</p>}
       <Link href={`/verification/${order.data.id}`} className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white" data-testid="link-exit-verification"><ShieldCheck size={15}/>{t("Check exit status")}<ArrowRight size={15}/></Link>
     </div>

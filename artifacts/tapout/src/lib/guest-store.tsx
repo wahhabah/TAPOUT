@@ -22,7 +22,8 @@ export interface GuestCart {
   items: GuestCartItem[];
 }
 
-export type GuestOrder = Omit<Order, "checkoutUrl"> & {
+export type GuestOrder = Omit<Order, "checkoutUrl" | "paymentEmail"> & {
+  paymentEmail?: string | null;
   guestAccessToken: string;
 };
 
@@ -88,7 +89,15 @@ export function GuestStoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(guestStorageKey, JSON.stringify(data));
+      const persistable: GuestData = {
+        ...data,
+        orders: data.orders.map((order) => {
+          const savedOrder = { ...order };
+          delete savedOrder.paymentEmail;
+          return savedOrder;
+        }),
+      };
+      window.localStorage.setItem(guestStorageKey, JSON.stringify(persistable));
     } catch {
       // The in-memory guest session remains usable if browser storage is unavailable.
     }

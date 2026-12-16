@@ -762,6 +762,7 @@ export const ListOrdersResponseItem = zod.object({
   "status": zod.enum(['received', 'preparing', 'ready', 'completed']),
   "paymentStatus": zod.enum(['pending', 'paid']),
   "createdAt": zod.coerce.date(),
+  "paymentEmail": zod.email().nullable(),
   "checkoutUrl": zod.url().nullish(),
   "checkoutMessage": zod.string().optional()
 })
@@ -771,6 +772,15 @@ export const ListOrdersResponse = zod.array(ListOrdersResponseItem)
 /**
  * @summary Create an order and a Stripe test checkout session
  */
+export const checkoutBodyPaymentEmailMin = 3;
+export const checkoutBodyPaymentEmailMax = 320;
+
+
+
+export const CheckoutBody = zod.object({
+  "paymentEmail": zod.email().min(checkoutBodyPaymentEmailMin).max(checkoutBodyPaymentEmailMax).optional()
+})
+
 export const CheckoutResponse = zod.object({
   "id": zod.string(),
   "orderNumber": zod.string(),
@@ -805,6 +815,7 @@ export const CheckoutResponse = zod.object({
   "status": zod.enum(['received', 'preparing', 'ready', 'completed']),
   "paymentStatus": zod.enum(['pending', 'paid']),
   "createdAt": zod.coerce.date(),
+  "paymentEmail": zod.email().nullable(),
   "checkoutUrl": zod.url().nullish(),
   "checkoutMessage": zod.string().optional()
 })
@@ -815,6 +826,9 @@ export const CheckoutResponse = zod.object({
  */
 export const checkoutGuestBodyStoreIdMin = 1;
 export const checkoutGuestBodyStoreIdMax = 120;
+
+export const checkoutGuestBodyPaymentEmailMin = 3;
+export const checkoutGuestBodyPaymentEmailMax = 320;
 
 export const checkoutGuestBodyItemsItemProductIdMin = 1;
 export const checkoutGuestBodyItemsItemProductIdMax = 160;
@@ -835,6 +849,7 @@ export const checkoutGuestBodyItemsMax = 50;
 
 export const CheckoutGuestBody = zod.object({
   "storeId": zod.string().min(checkoutGuestBodyStoreIdMin).max(checkoutGuestBodyStoreIdMax),
+  "paymentEmail": zod.email().min(checkoutGuestBodyPaymentEmailMin).max(checkoutGuestBodyPaymentEmailMax),
   "items": zod.array(zod.object({
   "productId": zod.string().min(checkoutGuestBodyItemsItemProductIdMin).max(checkoutGuestBodyItemsItemProductIdMax),
   "size": zod.string().min(checkoutGuestBodyItemsItemSizeMin).max(checkoutGuestBodyItemsItemSizeMax),
@@ -883,6 +898,7 @@ export const CheckoutGuestResponse = zod.object({
   "status": zod.enum(['received', 'preparing', 'ready', 'completed']),
   "paymentStatus": zod.enum(['pending', 'paid']),
   "createdAt": zod.coerce.date(),
+  "paymentEmail": zod.email().nullable(),
   "checkoutUrl": zod.url().nullish(),
   "checkoutMessage": zod.string().optional()
 }),
@@ -937,6 +953,7 @@ export const GetGuestOrderResponse = zod.object({
   "status": zod.enum(['received', 'preparing', 'ready', 'completed']),
   "paymentStatus": zod.enum(['pending', 'paid']),
   "createdAt": zod.coerce.date(),
+  "paymentEmail": zod.email().nullable(),
   "checkoutUrl": zod.url().nullish(),
   "checkoutMessage": zod.string().optional()
 })
@@ -951,6 +968,15 @@ export const CreateGuestCheckoutSessionParams = zod.object({
 
 export const CreateGuestCheckoutSessionHeader = zod.object({
   "x-guest-access-token": zod.string()
+})
+
+export const createGuestCheckoutSessionBodyPaymentEmailMin = 3;
+export const createGuestCheckoutSessionBodyPaymentEmailMax = 320;
+
+
+
+export const CreateGuestCheckoutSessionBody = zod.object({
+  "paymentEmail": zod.email().min(createGuestCheckoutSessionBodyPaymentEmailMin).max(createGuestCheckoutSessionBodyPaymentEmailMax)
 })
 
 export const CreateGuestCheckoutSessionResponse = zod.object({
@@ -1011,6 +1037,7 @@ export const GetOrderResponse = zod.object({
   "status": zod.enum(['received', 'preparing', 'ready', 'completed']),
   "paymentStatus": zod.enum(['pending', 'paid']),
   "createdAt": zod.coerce.date(),
+  "paymentEmail": zod.email().nullable(),
   "checkoutUrl": zod.url().nullish(),
   "checkoutMessage": zod.string().optional()
 })

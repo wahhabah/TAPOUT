@@ -95,7 +95,7 @@ export async function createCheckoutSessionForOrder(
 
   const { data: order, error: orderError } = await adminSupabase
     .from("orders")
-    .select("id, currency, total_amount, payment_status, stripe_checkout_session_id")
+    .select("id, currency, total_amount, payment_status, stripe_checkout_session_id, payment_email")
     .eq("id", orderId)
     .maybeSingle();
   if (orderError) throw orderError;
@@ -109,6 +109,7 @@ export async function createCheckoutSessionForOrder(
   if (order.currency !== "KWD") {
     throw new Error("TAPOUT test checkout currently supports KWD orders only.");
   }
+  const checkoutEmail = order.payment_email ?? customerEmail;
 
   if (order.stripe_checkout_session_id) {
     let previous: Stripe.Checkout.Session;
@@ -162,7 +163,7 @@ export async function createCheckoutSessionForOrder(
       mode: "payment",
       allowed_payment_method_types: ["card"],
       line_items: lineItems,
-      ...(customerEmail ? { customer_email: customerEmail } : {}),
+      ...(checkoutEmail ? { customer_email: checkoutEmail } : {}),
       client_reference_id: order.id,
       metadata: { tapout_order_id: order.id },
       payment_intent_data: { metadata: { tapout_order_id: order.id } },
