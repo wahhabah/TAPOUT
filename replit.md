@@ -31,6 +31,7 @@ A fashion-first cashierless shopping platform where customers discover clothing 
 
 ## Architecture decisions
 
+- Run TAPOUT on Replit, keep Supabase as its only application database and authentication provider, and use Stripe only as the payment processor. Do not configure Vercel.
 - Supabase is TAPOUT's only application database and authentication provider. Do not introduce another database or memory provider.
 - Customer-owned records use Supabase Auth UUIDs and row-level security. Never store passwords in TAPOUT tables.
 - Signed-in chatbot conversations and account preferences persist in owner-only Supabase rows; guest chat is not retained.
