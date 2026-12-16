@@ -127,7 +127,7 @@ function Header() {
 }
 
 function PageFrame({ children }: {children: ReactNode}) { return <><Header/><main className="shell mobile-safe-bottom min-h-[calc(100dvh-73px)] pb-20 pt-10 md:pt-14">{children}</main><Footer/></>; }
-function Footer() { const {t}=useLanguage(); return <footer className="border-t border-border py-8"><div className="shell flex flex-col justify-between gap-4 text-xs text-muted-foreground sm:flex-row"><div className="flex items-center gap-2"><span className="tapout-mark scale-[.72]"/><span className="font-bold tracking-tight text-foreground">TAPOUT</span><span className="mx-1">·</span>{t("Shop. Pay. Go.")}</div><span>{t("Fast checkout. Clear receipts. Every time.")}</span></div></footer>; }
+function Footer() { const {t}=useLanguage(); return <footer className="border-t border-border py-8"><div className="shell flex flex-col justify-between gap-4 text-xs text-muted-foreground sm:flex-row sm:items-center"><div className="flex items-center gap-2"><span className="tapout-mark scale-[.72]"/><span className="font-bold tracking-tight text-foreground">TAPOUT</span><span className="mx-1">·</span>{t("Shop. Pay. Go.")}</div><div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-5"><a href="mailto:wahhabah@gmail.com" className="w-fit transition hover:text-primary"><span>{t("Contact")}:</span> wahhabah@gmail.com</a><span>{t("Fast checkout. Clear receipts. Every time.")}</span></div></div></footer>; }
 function PageTitle({ eyebrow, title, body }: {eyebrow:string;title:string;body?:string}) { return <div className="mb-8 reveal"><div className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.2em] text-primary"><span className="h-px w-5 bg-cyan-400"/>{eyebrow}</div><h1 className="text-3xl font-extrabold tracking-[-.055em] md:text-[42px]">{title}</h1>{body&&<p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{body}</p>}</div>; }
 function LoadingGrid() { return <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{[1,2,3,4,5,6].map(i=><div key={i} className="overflow-hidden rounded-3xl border border-border bg-card"><div className="h-48 animate-pulse bg-muted"/><div className="space-y-3 p-5"><div className="h-4 w-2/3 animate-pulse rounded bg-muted"/><div className="h-3 w-1/2 animate-pulse rounded bg-muted"/></div></div>)}</div>; }
 function ErrorState({ retry }: {retry:()=>void}) { const {t}=useLanguage(); return <div className="rounded-3xl border border-border bg-card px-6 py-14 text-center"><div className="mx-auto mb-4 grid size-12 place-items-center rounded-2xl bg-red-50 text-red-600 dark:bg-red-950/40"><X size={20}/></div><h3 className="font-bold">{t("That didn’t load")}</h3><p className="mt-2 text-sm text-muted-foreground">{t("Give it another try in a moment.")}</p><button onClick={retry} className="mt-5 rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-white" data-testid="button-retry">{t("Try again")}</button></div>; }
@@ -316,7 +316,7 @@ function HomePage() {
       </div>
       <div className="relative reveal reveal-delay-2">
         <div className="relative aspect-[4/3.6] overflow-hidden bg-[#eaf3ff] dark:bg-[#102238]">
-          <img src="/images/catalog/demo-neighborhood-market.svg" alt={t("Local shopping, made easy")} className="h-full w-full object-cover"/>
+          <img src="/images/catalog/hero-editorial-menswear_2.jpg" alt={t("A navy jacket and white sneakers")} className="h-full w-full object-cover"/>
           <div className="absolute bottom-5 start-5 bg-card/95 px-4 py-2.5 font-mono text-[11px] font-medium text-foreground shadow-sm backdrop-blur-sm">
             {t("Fashion, books, mugs, groceries, and more")}
           </div>
@@ -1193,6 +1193,12 @@ function WelcomeEntryPage({ onContinueGuest, guestError }: { onContinueGuest: ()
 
           <p className="mt-6 text-center text-xs text-muted-foreground">
             {t("By continuing, you agree to shop with clarity.")}
+          </p>
+          <p className="mt-3 text-center text-xs text-muted-foreground">
+            <span>{t("Contact")}:</span>{" "}
+            <a href="mailto:wahhabah@gmail.com" className="font-medium underline-offset-4 hover:text-primary hover:underline">
+              wahhabah@gmail.com
+            </a>
           </p>
         </div>
       </div>
