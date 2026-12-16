@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Check, Clock3, Download, Heart, MapPin, Menu, Minus, Moon,
+  ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Check, Clock3, Download, Heart, Loader2, MapPin, Menu, Minus, Moon,
   PackageCheck, Plus, Search, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Sun, X,
   LogOut, ReceiptText, UserRound, QrCode, Activity, CheckCircle2,
 } from 'lucide-react';
@@ -160,11 +160,17 @@ function ProductCard({ product, storeName }: {product:Product; storeName?:string
   const [selectedSize, setSelectedSize] = useState(() => product.sizes.length === 1 ? product.sizes[0] : "");
   const colorOptions = getProductColorOptions(product);
   const [selectedColor, setSelectedColor] = useState(() => colorOptions[0].value);
+  const [imageUpdating, setImageUpdating] = useState(false);
   const selectedColorOption = colorOptions.find((option) => option.value === selectedColor) ?? colorOptions[0];
+  const selectColor = (value: string) => {
+    const nextOption = colorOptions.find((option) => option.value === value);
+    if (nextOption && nextOption.imageUrl !== selectedColorOption.imageUrl) setImageUpdating(true);
+    setSelectedColor(value);
+  };
   const updateFavorite = () => toggle.mutate({data:{targetType:'product',targetId:product.id}},{onSuccess:()=>{client.invalidateQueries({queryKey:getListFavoritesQueryKey()});client.invalidateQueries({queryKey:getGetShoppingSummaryQueryKey()});}});
   const productUrl = getProductQrUrl(product.id);
   return <article className="group overflow-hidden rounded-[24px] border border-border bg-card card-lift" data-testid={`card-product-${product.id}`}>
-     <Link href={`/products/${product.id}`} className="product-image relative flex h-60 items-center justify-center overflow-hidden" data-testid={`link-product-${product.id}`}><img src={selectedColorOption.imageUrl} alt={`${t(product.name)} · ${t(selectedColorOption.name)}`} className="h-full w-full object-cover object-[50%_22%] transition duration-500 group-hover:scale-[1.04]" onError={e=>{(e.currentTarget as HTMLImageElement).style.display='none'}}/><span className="absolute left-3 top-3 rounded-full bg-background/90 px-3 py-1 text-[10px] font-bold text-muted-foreground">{t(product.category)}</span>{product.featured&&<span className="absolute right-3 top-3 rounded-full bg-cyan-300 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wide text-slate-950">{t("Staff pick")}</span>}</Link>
+      <Link href={`/products/${product.id}`} className="product-image relative flex h-60 items-center justify-center overflow-hidden" data-testid={`link-product-${product.id}`}><img key={selectedColorOption.imageUrl} src={selectedColorOption.imageUrl} alt={`${t(product.name)} · ${t(selectedColorOption.name)}`} className="h-full w-full object-cover object-[50%_22%] transition duration-500 group-hover:scale-[1.04]" onLoad={()=>setImageUpdating(false)} onError={e=>{setImageUpdating(false);(e.currentTarget as HTMLImageElement).style.display='none'}}/><span className="absolute left-3 top-3 rounded-full bg-background/90 px-3 py-1 text-[10px] font-bold text-muted-foreground">{t(product.category)}</span>{imageUpdating&&<span role="status" className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-background/25 backdrop-blur-[1px]" data-testid={`status-product-image-${product.id}`}><Loader2 size={22} className="animate-spin text-primary"/><span className="sr-only">{t("Updating photo")}</span></span>}{product.featured&&<span className="absolute right-3 top-3 rounded-full bg-cyan-300 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wide text-slate-950">{t("Staff pick")}</span>}</Link>
      <div className="p-4">
        <div className="flex items-start justify-between gap-2">
          <Link href={`/products/${product.id}`} className="font-bold leading-5 tracking-tight hover:text-primary" data-testid={`text-product-name-${product.id}`}>{t(product.name)}</Link>
@@ -179,7 +185,7 @@ function ProductCard({ product, storeName }: {product:Product; storeName?:string
            <QRCodeSVG value={productUrl} size={40} level="M" fgColor="#102b4a" bgColor="#ffffff" />
          </button>
        </div>
-        {showVariants&&<ProductColorSwatches productId={product.id} options={colorOptions} selected={selectedColor} onSelect={setSelectedColor} compact/>}
+         {showVariants&&<ProductColorSwatches productId={product.id} options={colorOptions} selected={selectedColor} onSelect={selectColor} compact/>}
         {showVariants&&<label className="mt-2 block">
          <span className="sr-only">{t("Choose a size for {product}",{product:t(product.name)})}</span>
          <select value={selectedSize} onChange={event=>setSelectedSize(event.target.value)} className="h-9 w-full rounded-lg border border-border bg-background px-2 text-xs font-semibold outline-none focus:border-primary" data-testid={`select-size-${product.id}`}>
@@ -202,13 +208,22 @@ function getProductColorOptions(product: Product): ProductColorOption[] {
     : [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: product.imageUrl }];
 }
 
+const preloadedProductImages = new Set<string>();
+function preloadProductImage(imageUrl: string) {
+  if (!imageUrl || preloadedProductImages.has(imageUrl)) return;
+  preloadedProductImages.add(imageUrl);
+  const image = new Image();
+  image.decoding = "async";
+  image.src = imageUrl;
+}
+
 function ProductColorSwatches({productId,options,selected,onSelect,compact=false}: {productId:string;options:ProductColorOption[];selected:string;onSelect:(value:string)=>void;compact?:boolean}) {
   const {t}=useLanguage();
   const selectedOption=options.find(option=>option.value===selected)??options[0];
   return <div className={compact?"mt-2":"mt-7"}>
     <div className="mb-2 flex items-center gap-1.5 text-[11px] text-muted-foreground"><span>{t("Color")}</span><span className="font-bold text-foreground">{t(selectedOption.name)}</span></div>
     <div className="flex flex-wrap gap-2" role="group" aria-label={t("Available colors")}>
-      {options.map(option=><button key={option.value} type="button" onClick={()=>onSelect(option.value)} aria-pressed={selected===option.value} aria-label={t("Choose color {color}",{color:t(option.name)})} title={t(option.name)} className={`grid size-7 place-items-center rounded-full border transition ${selected===option.value?"border-primary ring-2 ring-primary/25 ring-offset-2 ring-offset-background":"border-border hover:border-primary/60"}`} style={{backgroundColor:option.hex}} data-testid={`button-product-color-${productId}-${option.value}`}><span className="sr-only">{t(option.name)}</span></button>)}
+      {options.map(option=><button key={option.value} type="button" onPointerEnter={()=>preloadProductImage(option.imageUrl)} onFocus={()=>preloadProductImage(option.imageUrl)} onClick={()=>onSelect(option.value)} aria-pressed={selected===option.value} aria-label={t("Choose color {color}",{color:t(option.name)})} title={t(option.name)} className={`grid size-7 place-items-center rounded-full border transition ${selected===option.value?"border-primary ring-2 ring-primary/25 ring-offset-2 ring-offset-background":"border-border hover:border-primary/60"}`} style={{backgroundColor:option.hex}} data-testid={`button-product-color-${productId}-${option.value}`}><span className="sr-only">{t(option.name)}</span></button>)}
     </div>
   </div>;
 }
@@ -263,7 +278,7 @@ function GuestCartAddAction({product,size,color,storeName}: {product:Product;siz
     setAdded(true);
     window.setTimeout(()=>setAdded(false),1300);
   };
-  return <button onClick={addItem} disabled={product.inStock===false||!size} className="grid size-9 place-items-center rounded-full bg-primary text-white transition hover:bg-blue-700 disabled:opacity-50" aria-label={t("Add to cart")} data-testid={`button-add-product-${product.id}`}>{added?<Check size={16}/>:<Plus size={17}/>}</button>;
+  return <button onClick={addItem} disabled={product.inStock===false||!size} className="grid size-9 place-items-center rounded-full bg-primary text-white transition hover:bg-blue-700 disabled:opacity-50" aria-label={t(added?"Added to cart":"Add to cart")} data-testid={`button-add-product-${product.id}`}>{added?<Check size={16}/>:<Plus size={17}/>}</button>;
 }
 function CartAddAction({product,size,color}: {product:Product;size:string;color:string}) {
   const {t}=useLanguage();
@@ -277,10 +292,11 @@ function CartAddAction({product,size,color}: {product:Product;size:string;color:
       await select.mutateAsync({data:{storeId:product.storeId}});
     } else if(cart.data?.storeId!==product.storeId) await select.mutateAsync({data:{storeId:product.storeId}});
     await add.mutateAsync({data:{productId:product.id,quantity:1,size,color}});
-    await Promise.all([client.invalidateQueries({queryKey:getGetCartQueryKey()}),client.invalidateQueries({queryKey:getGetShoppingSummaryQueryKey()})]);
     setAdded(true);window.setTimeout(()=>setAdded(false),1300);
+    void Promise.all([client.invalidateQueries({queryKey:getGetCartQueryKey()}),client.invalidateQueries({queryKey:getGetShoppingSummaryQueryKey()})]);
   };
-  return <button onClick={()=>void addItem()} disabled={!size||add.isPending||select.isPending||clear.isPending||product.inStock===false} className="grid size-9 place-items-center rounded-full bg-primary text-white transition hover:bg-blue-700 disabled:opacity-50" aria-label={t("Add to cart")} data-testid={`button-add-product-${product.id}`}>{added?<Check size={16}/>:<Plus size={17}/>}</button>;
+  const adding = add.isPending || select.isPending || clear.isPending;
+  return <button onClick={()=>void addItem()} disabled={!size||adding||product.inStock===false} className="grid size-9 place-items-center rounded-full bg-primary text-white transition hover:bg-blue-700 disabled:opacity-50" aria-label={t(adding?"Adding to cart":added?"Added to cart":"Add to cart")} data-testid={`button-add-product-${product.id}`}>{adding?<Loader2 size={16} className="animate-spin"/>:added?<Check size={16}/>:<Plus size={17}/>}</button>;
 }
 
 function HomePage() {
@@ -670,22 +686,29 @@ function ProductDetail({product}: {product:Product}) {
   const [selectedSize,setSelectedSize]=useState(()=>product.sizes.length===1?product.sizes[0]:"");
   const colorOptions=useMemo(()=>getProductColorOptions(product),[product]);
   const [selectedColor,setSelectedColor]=useState(()=>colorOptions[0].value);
+  const [imageUpdating,setImageUpdating]=useState(false);
   const selectedColorOption=colorOptions.find(option=>option.value===selectedColor)??colorOptions[0];
+  const selectColor=(value:string)=>{
+    const nextOption=colorOptions.find(option=>option.value===value);
+    if(nextOption&&nextOption.imageUrl!==selectedColorOption.imageUrl)setImageUpdating(true);
+    setSelectedColor(value);
+  };
   useEffect(()=>{
     setSelectedSize(product.sizes.length===1?product.sizes[0]:"");
     setSelectedColor(colorOptions[0].value);
+    setImageUpdating(false);
   },[product.id,product.sizes,colorOptions]);
   return <>
     <Link href={`/stores/${product.storeId}`} className="mb-7 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground hover:text-primary" data-testid="link-product-store"><ArrowLeft size={14}/>{t("Back to shop")}</Link>
     <div className="grid gap-8 md:grid-cols-[1.08fr_.92fr]">
-      <div className="product-image overflow-hidden rounded-[30px] border border-border"><img src={selectedColorOption.imageUrl} alt={`${t(product.name)} · ${t(selectedColorOption.name)}`} className="h-full min-h-[320px] w-full object-cover md:min-h-[490px]" data-testid={`img-product-${product.id}`}/></div>
+      <div className="product-image relative overflow-hidden rounded-[30px] border border-border"><img key={selectedColorOption.imageUrl} src={selectedColorOption.imageUrl} alt={`${t(product.name)} · ${t(selectedColorOption.name)}`} className="h-full min-h-[320px] w-full object-cover md:min-h-[490px]" onLoad={()=>setImageUpdating(false)} onError={()=>setImageUpdating(false)} data-testid={`img-product-${product.id}`}/>{imageUpdating&&<span role="status" className="pointer-events-none absolute inset-0 grid place-items-center bg-background/25 backdrop-blur-[1px]" data-testid={`status-product-image-${product.id}`}><Loader2 size={26} className="animate-spin text-primary"/><span className="sr-only">{t("Updating photo")}</span></span>}</div>
       <div className="flex flex-col justify-center">
         <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-primary">{showWearableVariants&&<><span>{t(sectionLabel)}</span><span className="size-1 rounded-full bg-cyan-400"/></>}<span>{t(product.category)}</span></div>
         <h1 className="mt-3 text-4xl font-extrabold tracking-[-.06em] md:text-5xl" data-testid={`text-product-title-${product.id}`}>{t(product.name)}</h1>
         <p className="mt-3 text-sm text-muted-foreground">{t(product.unit)}</p>
         <div className="mt-7 text-3xl font-extrabold">{formatMoney(product.price)}</div>
         <p className="mt-6 max-w-lg text-sm leading-7 text-muted-foreground">{t(product.description)}</p>
-        {showWearableVariants&&<ProductColorSwatches productId={product.id} options={colorOptions} selected={selectedColor} onSelect={setSelectedColor}/>}
+        {showWearableVariants&&<ProductColorSwatches productId={product.id} options={colorOptions} selected={selectedColor} onSelect={selectColor}/>}
         {showWearableVariants&&<div className="mt-7">
           <div className="mb-2 text-xs font-bold">{t("Available sizes")}</div>
           <div className="flex flex-wrap gap-2" role="group" aria-label={t("Available sizes")}>{product.sizes.map(size=><button type="button" key={size} onClick={()=>setSelectedSize(size)} aria-pressed={selectedSize===size} className={`min-w-12 rounded-xl border px-3 py-2 text-xs font-bold transition ${selectedSize===size?'border-primary bg-primary text-primary-foreground':'border-border bg-card hover:border-primary/50'}`} data-testid={`button-product-size-${product.id}-${size.replaceAll(' ','-')}`}>{t(size)}</button>)}</div>
