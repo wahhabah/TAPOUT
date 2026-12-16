@@ -1,403 +1,171 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import {
-  CheckoutResponse,
-  CreateExitVerificationParams,
-  CreateExitVerificationResponse,
-  GetOrderParams,
-  GetOrderResponse,
-  GetLatestExitVerificationResponse,
+  CheckoutResponse, CreateExitVerificationParams, CreateExitVerificationResponse,
+  GetOrderParams, GetOrderResponse, GetLatestExitVerificationResponse,
   ListOrdersResponse,
 } from "@workspace/api-zod";
-import {
-  cartItemsTable,
-  cartsTable,
-  db,
-  exitVerificationsTable,
-  orderItemsTable,
-  ordersTable,
-  productsTable,
-  shoppingSessionsTable,
-  storesTable,
-} from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
+import { adminSupabase, type SupabaseDatabaseClient } from "../lib/supabase";
 
 const router: IRouter = Router();
 const protectedRouter: IRouter = Router();
 protectedRouter.use(requireAuth);
-const apparelStoreCategories = new Set(["menswear", "fashion", "clothing", "apparel", "sneakers"]);
+type Client = SupabaseDatabaseClient;
+const clientFor = (res: import("express").Response) => res.locals.supabase as Client;
+const userFor = (res: import("express").Response) => res.locals.userId as string;
 
-async function orderPayload(orderId: string) {
-  const [order] = await db
-    .select()
-    .from(ordersTable)
-    .where(eq(ordersTable.id, orderId))
-    .limit(1);
-  if (!order) return null;
-  const [store] = await db
-    .select()
-    .from(storesTable)
-    .where(eq(storesTable.id, order.storeId))
-    .limit(1);
-  if (!store) return null;
-  const [session] = order.sessionId
-    ? await db
-        .select({ sessionNumber: shoppingSessionsTable.sessionNumber })
-        .from(shoppingSessionsTable)
-        .where(eq(shoppingSessionsTable.id, order.sessionId))
-        .limit(1)
-    : [];
-  const items = await db
-    .select()
-    .from(orderItemsTable)
-    .where(eq(orderItemsTable.orderId, order.id));
+function orderStatus(status: string): "received" | "preparing" | "ready" | "completed" {
+  if (status === "processing" || status === "preparing") return "preparing";
+  if (status === "shipped" || status === "ready") return "ready";
+  if (status === "delivered" || status === "completed") return "completed";
+  return "received";
+}
+function paymentStatus(status: string): "pending" | "paid" {
+  return status === "paid" ? "paid" : "pending";
+}
+function publicStore(store: any) {
   return {
-    id: order.id,
-    orderNumber: order.orderNumber,
-    store,
-    sessionId: order.sessionId,
-    sessionNumber: session?.sessionNumber ?? null,
-    items: items.map((item) => ({
-      id: item.id,
-      name: item.name,
-      imageUrl: item.imageUrl,
-      unit: item.unit,
-      size: item.size,
-      color: item.color,
-      price: item.price,
-      quantity: item.quantity,
-      lineTotal: item.lineTotal,
-      verifiedAt: item.verifiedAt?.toISOString() ?? null,
-    })),
-    subtotal: order.subtotal,
-    total: order.total,
-    status: order.status,
-    paymentStatus: order.paymentStatus,
-    createdAt: order.createdAt.toISOString(),
+    id: store.id, name: store.name, category: store.category,
+    description: store.description, imageUrl: store.image_url,
+    logoText: store.logo_text, status: store.status, location: store.location,
+    rating: store.rating, productCount: store.product_count,
   };
 }
 
-protectedRouter.get("/orders", async (req, res): Promise<void> => {
-  const userId = res.locals.userId as string;
-  const orders = await db
-    .select()
-    .from(ordersTable)
-    .where(eq(ordersTable.userId, userId))
-    .orderBy(desc(ordersTable.createdAt));
-  const payloads = await Promise.all(
-    orders.map((order) => orderPayload(order.id)),
-  );
+async function orderPayload(client: Client, order: any) {
+  if (!order?.store_id) return null;
+  const [{ data: store, error: storeError }, { data: session, error: sessionError }, { data: items, error: itemsError }] = await Promise.all([
+    client.from("stores").select("*").eq("id", order.store_id).maybeSingle(),
+    order.session_id ? client.from("shopping_sessions").select("session_number").eq("id", order.session_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    client.from("order_items").select("*").eq("order_id", order.id).order("created_at"),
+  ]);
+  if (storeError) throw storeError;
+  if (sessionError) throw sessionError;
+  if (itemsError) throw itemsError;
+  if (!store) return null;
+  return {
+    id: order.id,
+    orderNumber: order.order_number ?? order.id,
+    store: publicStore(store),
+    sessionId: order.session_id,
+    sessionNumber: session?.session_number ?? null,
+    items: (items ?? []).map((item: any) => ({
+      id: item.id,
+      name: item.product_name,
+      imageUrl: item.image_url,
+      unit: item.unit,
+      size: item.size,
+      color: item.color,
+      price: Number(item.unit_price),
+      quantity: item.quantity,
+      lineTotal: Number(item.line_total),
+      verifiedAt: item.verified_at,
+    })),
+    subtotal: Number(order.subtotal),
+    total: Number(order.total_amount),
+    status: orderStatus(order.status),
+    paymentStatus: paymentStatus(order.payment_status),
+    createdAt: order.created_at,
+  };
+}
+
+protectedRouter.get("/orders", async (_req, res): Promise<void> => {
+  const client = clientFor(res);
+  const { data: orders, error } = await client.from("orders").select("*").eq("user_id", userFor(res)).not("store_id", "is", null).order("created_at", { ascending: false });
+  if (error) throw error;
+  const payloads = await Promise.all((orders ?? []).map((order: any) => orderPayload(client, order)));
   res.json(ListOrdersResponse.parse(payloads.filter(Boolean)));
 });
 
 protectedRouter.post("/orders", async (req, res): Promise<void> => {
-  const userId = res.locals.userId as string;
-  await db
-    .insert(cartsTable)
-    .values({ userId })
-    .onConflictDoNothing({ target: cartsTable.userId });
-
-  const orderId = randomUUID();
-  const suffix = randomUUID().slice(0, 6).toUpperCase();
-  const orderNumber = `TO-${new Date().toISOString().slice(2, 10).replaceAll("-", "")}-${suffix}`;
-  const result = await db.transaction(async (tx) => {
-    const [cart] = await tx
-      .select()
-      .from(cartsTable)
-      .where(eq(cartsTable.userId, userId))
-      .for("update")
-      .limit(1);
-    if (!cart?.storeId) {
-      return { error: "Choose a store and add products before checkout" as const };
-    }
-    const [store] = await tx
-      .select()
-      .from(storesTable)
-      .where(eq(storesTable.id, cart.storeId))
-      .limit(1);
-    if (
-      store &&
-      !apparelStoreCategories.has(store.category.toLowerCase())
-    ) {
-      return {
-        error:
-          "This store is no longer available. Clear your cart and choose a clothing store." as const,
-      };
-    }
-    const rows = await tx
-      .select({
-        product: productsTable,
-        quantity: cartItemsTable.quantity,
-        size: cartItemsTable.size,
-        color: cartItemsTable.color,
-      })
-      .from(cartItemsTable)
-      .innerJoin(
-        productsTable,
-        eq(cartItemsTable.productId, productsTable.id),
-      )
-      .where(eq(cartItemsTable.userId, userId));
-    if (!store || rows.length === 0) {
-      return { error: "Choose a store and add products before checkout" as const };
-    }
-    if (rows.some(({ product }) => product.storeId !== store.id)) {
-      return { error: "Your cart contains products from another store" as const };
-    }
-    if (rows.some(({ product, size }) => !product.sizes.includes(size))) {
-      return { error: "A selected size is no longer available. Update your cart before checkout." as const };
-    }
-    if (
-      rows.some(({ product, color }) =>
-        product.colorOptions.length
-          ? !product.colorOptions.some((option) => option.value === color)
-          : color !== "original",
-      )
-    ) {
-      return { error: "A selected color is no longer available. Update your cart before checkout." as const };
-    }
-
-    let sessionId = cart.sessionId ?? null;
-    let [session] = sessionId
-      ? await tx
-          .select()
-          .from(shoppingSessionsTable)
-          .where(
-            and(
-              eq(shoppingSessionsTable.id, sessionId),
-              eq(shoppingSessionsTable.userId, userId),
-              eq(shoppingSessionsTable.storeId, store.id),
-              eq(shoppingSessionsTable.status, "active"),
-            ),
-          )
-          .limit(1)
-      : [];
-    if (!session) {
-      const [activeSession] = await tx
-        .select()
-        .from(shoppingSessionsTable)
-        .where(
-          and(
-            eq(shoppingSessionsTable.userId, userId),
-            eq(shoppingSessionsTable.status, "active"),
-          ),
-        )
-        .limit(1);
-      if (activeSession?.storeId === store.id) {
-        session = activeSession;
-      } else {
-        if (activeSession) {
-          await tx
-            .update(shoppingSessionsTable)
-            .set({ status: "abandoned", endedAt: new Date() })
-            .where(eq(shoppingSessionsTable.id, activeSession.id));
-        }
-        const date = new Date().toISOString().slice(2, 10).replaceAll("-", "");
-        sessionId = randomUUID();
-        [session] = await tx
-          .insert(shoppingSessionsTable)
-          .values({
-            id: sessionId,
-            sessionNumber: `TS-${date}-${randomUUID().slice(0, 6).toUpperCase()}`,
-            userId,
-            storeId: store.id,
-          })
-          .returning();
-      }
-    }
-    sessionId = session.id;
-
-    const items = rows.map(({ product, quantity, size, color }) => {
-      const price = product.priceCents / 100;
-      const selectedColor = product.colorOptions.find((option) => option.value === color);
-      return {
-        orderId,
-        name: product.name,
-        imageUrl: selectedColor?.imageUrl ?? product.imageUrl,
-        unit: product.unit,
-        size,
-        color: selectedColor?.name ?? "Original",
-        price,
-        quantity,
-        lineTotal: Math.round(price * quantity * 100) / 100,
-      };
-    });
-    const subtotal = Math.round(
-      items.reduce((sum, item) => sum + item.lineTotal, 0) * 100,
-    ) / 100;
-    await tx.insert(ordersTable).values({
-      id: orderId,
-      orderNumber,
-      userId,
-      storeId: store.id,
-      sessionId,
-      subtotal,
-      total: subtotal,
-      status: "received",
-      paymentStatus: "pending",
-    });
-    await tx.insert(orderItemsTable).values(items);
-    await tx
-      .update(shoppingSessionsTable)
-      .set({ status: "checked_out", endedAt: new Date() })
-      .where(eq(shoppingSessionsTable.id, sessionId));
-    await tx.delete(cartItemsTable).where(eq(cartItemsTable.userId, userId));
-    await tx
-      .update(cartsTable)
-      .set({ storeId: null, sessionId: null })
-      .where(and(eq(cartsTable.userId, userId), eq(cartsTable.storeId, store.id)));
-    return { error: null as null };
+  const client = clientFor(res);
+  const orderNumber = `TO-${new Date().toISOString().slice(2, 10).replaceAll("-", "")}-${randomUUID().slice(0, 6).toUpperCase()}`;
+  const { data: orderId, error } = await adminSupabase.rpc("checkout_tapout_order", {
+    p_user_id: userFor(res),
+    p_order_number: orderNumber,
   });
-  if (result.error) {
-    res.status(400).json({ error: result.error });
+  if (error) {
+    req.log.warn({ errorCode: error.code }, "Checkout transaction failed");
+    res.status(400).json({ error: "The order could not be completed. Check your basket and try again." });
     return;
   }
-  const payload = await orderPayload(orderId);
+  const { data: order, error: orderError } = await client.from("orders").select("*").eq("id", orderId).eq("user_id", userFor(res)).single();
+  if (orderError) throw orderError;
+  const payload = await orderPayload(client, order);
+  if (!payload) {
+    res.status(500).json({ error: "The order was created but its receipt could not be loaded." });
+    return;
+  }
   res.status(201).json(CheckoutResponse.parse(payload));
 });
 
-protectedRouter.get(
-  "/orders/:orderId/exit-verifications",
-  async (req, res): Promise<void> => {
-    const params = GetOrderParams.safeParse(req.params);
-    if (!params.success) {
-      res.status(400).json({ error: params.error.message });
-      return;
-    }
-    const userId = res.locals.userId as string;
-    const [order] = await db
-      .select({ id: ordersTable.id })
-      .from(ordersTable)
-      .where(
-        and(
-          eq(ordersTable.id, params.data.orderId),
-          eq(ordersTable.userId, userId),
-        ),
-      )
-      .limit(1);
-    if (!order) {
-      res.status(404).json({ error: "Order not found" });
-      return;
-    }
-    const [verification] = await db
-      .select()
-      .from(exitVerificationsTable)
-      .where(
-        and(
-          eq(exitVerificationsTable.orderId, order.id),
-          eq(exitVerificationsTable.userId, userId),
-        ),
-      )
-      .orderBy(desc(exitVerificationsTable.checkedAt))
-      .limit(1);
-    res.json(
-      GetLatestExitVerificationResponse.parse({
-        verification: verification
-          ? {
-              ...verification,
-              checkedAt: verification.checkedAt.toISOString(),
-            }
-          : null,
-      }),
-    );
-  },
-);
+protectedRouter.get("/orders/:orderId/exit-verifications", async (req, res): Promise<void> => {
+  const params = GetOrderParams.safeParse(req.params);
+  if (!params.success) return void res.status(400).json({ error: params.error.message });
+  const client = clientFor(res);
+  const userId = userFor(res);
+  const { data: order, error: orderError } = await client.from("orders").select("id").eq("id", params.data.orderId).eq("user_id", userId).maybeSingle();
+  if (orderError) throw orderError;
+  if (!order) return void res.status(404).json({ error: "Order not found" });
+  const { data: verification, error } = await client.from("exit_verifications").select("*").eq("order_id", order.id).eq("user_id", userId).order("checked_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  res.json(GetLatestExitVerificationResponse.parse({
+    verification: verification ? {
+      id: verification.id, sessionId: verification.session_id, orderId: verification.order_id,
+      result: verification.result, orderStatus: verification.order_status,
+      paymentStatus: verification.payment_status, verifiedItemCount: verification.verified_item_count,
+      totalItemCount: verification.total_item_count, checkedAt: verification.checked_at,
+    } : null,
+  }));
+});
 
-protectedRouter.post(
-  "/orders/:orderId/exit-verifications",
-  async (req, res): Promise<void> => {
-    const params = CreateExitVerificationParams.safeParse(req.params);
-    if (!params.success) {
-      res.status(400).json({ error: params.error.message });
-      return;
-    }
-    const userId = res.locals.userId as string;
-    const [order] = await db
-      .select()
-      .from(ordersTable)
-      .where(
-        and(
-          eq(ordersTable.id, params.data.orderId),
-          eq(ordersTable.userId, userId),
-        ),
-      )
-      .limit(1);
-    if (!order) {
-      res.status(404).json({ error: "Order not found" });
-      return;
-    }
-    const items = await db
-      .select()
-      .from(orderItemsTable)
-      .where(eq(orderItemsTable.orderId, order.id));
-    const verifiedItemCount = items.filter((item) => item.verifiedAt).length;
-    let result:
-      | "cleared"
-      | "blocked_pending_payment"
-      | "blocked_order_not_ready"
-      | "blocked_unverified_products"
-      | "blocked_missing_session";
-    if (!order.sessionId) {
-      result = "blocked_missing_session";
-    } else if (!["ready", "completed"].includes(order.status)) {
-      result = "blocked_order_not_ready";
-    } else if (verifiedItemCount !== items.length) {
-      result = "blocked_unverified_products";
-    } else if (order.paymentStatus !== "paid") {
-      result = "blocked_pending_payment";
-    } else {
-      result = "cleared";
-    }
-    const id = randomUUID();
-    const [verification] = await db
-      .insert(exitVerificationsTable)
-      .values({
-        id,
-        sessionId: order.sessionId,
-        orderId: order.id,
-        userId,
-        result,
-        orderStatus: order.status,
-        paymentStatus: order.paymentStatus,
-        verifiedItemCount,
-        totalItemCount: items.length,
-      })
-      .returning();
-    res.status(201).json(
-      CreateExitVerificationResponse.parse({
-        ...verification,
-        checkedAt: verification.checkedAt.toISOString(),
-      }),
-    );
-  },
-);
+protectedRouter.post("/orders/:orderId/exit-verifications", async (req, res): Promise<void> => {
+  const params = CreateExitVerificationParams.safeParse(req.params);
+  if (!params.success) return void res.status(400).json({ error: params.error.message });
+  const client = clientFor(res);
+  const userId = userFor(res);
+  const { data: order, error: orderError } = await client.from("orders").select("*").eq("id", params.data.orderId).eq("user_id", userId).maybeSingle();
+  if (orderError) throw orderError;
+  if (!order) return void res.status(404).json({ error: "Order not found" });
+  const { data: items, error: itemsError } = await client.from("order_items").select("verified_at").eq("order_id", order.id);
+  if (itemsError) throw itemsError;
+  const verifiedItemCount = (items ?? []).filter((item: any) => item.verified_at).length;
+  let result: "cleared" | "blocked_pending_payment" | "blocked_order_not_ready" | "blocked_unverified_products" | "blocked_missing_session";
+  const status = orderStatus(order.status);
+  if (!order.session_id) result = "blocked_missing_session";
+  else if (!["ready", "completed"].includes(status)) result = "blocked_order_not_ready";
+  else if (verifiedItemCount !== (items ?? []).length) result = "blocked_unverified_products";
+  else if (paymentStatus(order.payment_status) !== "paid") result = "blocked_pending_payment";
+  else result = "cleared";
+  const { data: verification, error } = await client.from("exit_verifications").insert({
+    session_id: order.session_id,
+    order_id: order.id,
+    user_id: userId,
+    result,
+    order_status: order.status,
+    payment_status: order.payment_status,
+    verified_item_count: verifiedItemCount,
+    total_item_count: (items ?? []).length,
+  }).select("*").single();
+  if (error) throw error;
+  res.status(201).json(CreateExitVerificationResponse.parse({
+    id: verification.id, sessionId: verification.session_id, orderId: verification.order_id,
+    result: verification.result, orderStatus: verification.order_status,
+    paymentStatus: verification.payment_status, verifiedItemCount: verification.verified_item_count,
+    totalItemCount: verification.total_item_count, checkedAt: verification.checked_at,
+  }));
+});
 
 protectedRouter.get("/orders/:orderId", async (req, res): Promise<void> => {
   const params = GetOrderParams.safeParse(req.params);
-  if (!params.success) {
-    res.status(400).json({ error: params.error.message });
-    return;
-  }
-  const userId = res.locals.userId as string;
-  const [order] = await db
-    .select()
-    .from(ordersTable)
-    .where(
-      and(
-        eq(ordersTable.id, params.data.orderId),
-        eq(ordersTable.userId, userId),
-      ),
-    )
-    .limit(1);
-  if (!order) {
-    res.status(404).json({ error: "Order not found" });
-    return;
-  }
-  const payload = await orderPayload(order.id);
-  if (!payload) {
-    res.status(404).json({ error: "Order not found" });
-    return;
-  }
+  if (!params.success) return void res.status(400).json({ error: params.error.message });
+  const client = clientFor(res);
+  const { data: order, error } = await client.from("orders").select("*").eq("id", params.data.orderId).eq("user_id", userFor(res)).maybeSingle();
+  if (error) throw error;
+  if (!order) return void res.status(404).json({ error: "Order not found" });
+  const payload = await orderPayload(client, order);
+  if (!payload) return void res.status(404).json({ error: "Order not found" });
   res.json(GetOrderResponse.parse(payload));
 });
 

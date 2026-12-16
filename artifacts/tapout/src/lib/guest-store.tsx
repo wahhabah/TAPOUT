@@ -2,7 +2,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -55,55 +54,12 @@ interface GuestData {
   orders: GuestOrder[];
 }
 
-const STORAGE_KEY = "tapout-guest-data-v1";
-
 const emptyData: GuestData = {
   cart: { storeId: null, storeName: null, items: [] },
   favoriteStoreIds: [],
   favoriteProductIds: [],
   orders: [],
 };
-
-function loadGuestData(): GuestData {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return emptyData;
-    const parsed = JSON.parse(raw) as Partial<GuestData>;
-    return {
-      cart: {
-        storeId: parsed.cart?.storeId ?? null,
-        storeName: parsed.cart?.storeName ?? null,
-        items: Array.isArray(parsed.cart?.items)
-          ? parsed.cart.items.map((item) => ({
-              ...item,
-              size: item.size ?? item.product.sizes?.[0] ?? "One Size",
-              color: item.color ?? item.product.colorOptions?.[0]?.value ?? "original",
-            }))
-          : [],
-      },
-      favoriteStoreIds: Array.isArray(parsed.favoriteStoreIds)
-        ? parsed.favoriteStoreIds
-        : [],
-      favoriteProductIds: Array.isArray(parsed.favoriteProductIds)
-        ? parsed.favoriteProductIds
-        : [],
-      orders: Array.isArray(parsed.orders)
-        ? parsed.orders.map((order) => ({
-            ...order,
-            items: Array.isArray(order.items)
-              ? order.items.map((item) => ({
-                  ...item,
-                  size: item.size ?? "One Size",
-                  color: item.color ?? "Original",
-                }))
-              : [],
-          }))
-        : [],
-    };
-  } catch {
-    return emptyData;
-  }
-}
 
 interface GuestStoreContextValue {
   cart: GuestCart & { itemCount: number; subtotal: number };
@@ -123,15 +79,7 @@ interface GuestStoreContextValue {
 const GuestStoreContext = createContext<GuestStoreContextValue | null>(null);
 
 export function GuestStoreProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<GuestData>(loadGuestData);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [data]);
+  const [data, setData] = useState<GuestData>(emptyData);
 
   const selectStore = useCallback((store: Store) => {
     setData((prev) => ({

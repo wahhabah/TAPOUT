@@ -7,7 +7,7 @@
  */
 
 export interface BusinessOrderItem {
-  id: number;
+  id: string;
   name: string;
   imageUrl: string;
   unit: string;

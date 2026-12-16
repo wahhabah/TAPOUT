@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useUser } from "@clerk/react";
+import { useUser } from "@/lib/supabase-auth";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
@@ -50,7 +50,7 @@ function Skeleton({ rows = 3 }: { rows?: number }) {
 
 function SignInRequired() {
   const { t } = useLanguage();
-  return <div className="w-full"><div className="mx-auto max-w-2xl rounded-[30px] border border-border bg-card p-7 text-center shadow-[0_24px_70px_rgba(31,57,91,.08)] sm:p-12"><div className="mx-auto grid size-14 place-items-center rounded-[18px] bg-primary/10 text-primary"><ShieldCheck size={25}/></div><p className="mt-6 text-[10px] font-extrabold uppercase tracking-[.2em] text-primary">{t("TAPOUT / BUSINESS")}</p><h1 className="mt-3 text-3xl font-extrabold tracking-tight">{t("Sign in to your business workspace")}</h1><p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">{t("Your business access is assigned by a platform administrator. Sign in with the Clerk account that was granted store membership.")}</p><Link href="/sign-in" className="mt-7 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-white" data-testid="link-business-sign-in">{t("Sign in")}<ArrowRight size={16}/></Link><div className="mt-6 text-xs text-muted-foreground">{t("No self-service role claim is available.")}</div></div></div>;
+  return <div className="w-full"><div className="mx-auto max-w-2xl rounded-[30px] border border-border bg-card p-7 text-center shadow-[0_24px_70px_rgba(31,57,91,.08)] sm:p-12"><div className="mx-auto grid size-14 place-items-center rounded-[18px] bg-primary/10 text-primary"><ShieldCheck size={25}/></div><p className="mt-6 text-[10px] font-extrabold uppercase tracking-[.2em] text-primary">{t("TAPOUT / BUSINESS")}</p><h1 className="mt-3 text-3xl font-extrabold tracking-tight">{t("Sign in to your business workspace")}</h1><p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">{t("Your business access is assigned by a platform administrator. Sign in with the Supabase account that was granted store membership.")}</p><Link href="/sign-in" className="mt-7 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-white" data-testid="link-business-sign-in">{t("Sign in")}<ArrowRight size={16}/></Link><div className="mt-6 text-xs text-muted-foreground">{t("No self-service role claim is available.")}</div></div></div>;
 }
 
 function useSignedIn() {
@@ -70,7 +70,7 @@ export function BusinessDashboardPage() {
   return <div className="w-full">
     <PageHeading kicker="Store operations" title="Your stores, in motion." description="Manage product availability, prepare incoming orders, and verify each item at the store. Payments remain pending in this workspace."/>
     {dashboard.data?.isPlatformAdmin && <div className="mb-6 flex items-center justify-between gap-4 rounded-2xl border border-primary/20 bg-primary/[.055] p-4"><div className="flex items-center gap-3"><ShieldCheck className="shrink-0 text-primary" size={19}/><div><div className="text-sm font-extrabold">{t("Platform administrator access")}</div><div className="mt-1 text-xs text-muted-foreground">{t("Membership assignments are managed centrally.")}</div></div></div><Link href="/business/admin" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-primary/20 bg-card px-4 py-2.5 text-xs font-bold text-primary" data-testid="link-business-admin">{t("Manage access")}<ArrowRight size={14}/></Link></div>}
-    {!stores.length ? <Surface className="px-6 py-16 text-center"><div className="mx-auto grid size-14 place-items-center rounded-2xl bg-secondary text-primary"><StoreIcon size={23}/></div><h2 className="mt-5 text-xl font-extrabold">{t("No store access assigned")}</h2><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">{t("A platform administrator must assign your Clerk account as an owner or staff member before you can manage a store.")}</p></Surface> :
+    {!stores.length ? <Surface className="px-6 py-16 text-center"><div className="mx-auto grid size-14 place-items-center rounded-2xl bg-secondary text-primary"><StoreIcon size={23}/></div><h2 className="mt-5 text-xl font-extrabold">{t("No store access assigned")}</h2><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">{t("A platform administrator must assign your Supabase account as an owner or staff member before you can manage a store.")}</p></Surface> :
       <div className="space-y-5">{stores.map(({ store, role }) => <BusinessStorePanel key={store.id} store={store} role={role}/>)}</div>}
   </div>;
 }
@@ -116,7 +116,7 @@ function BusinessStorePanel({ store, role }: { store: Store; role: "owner" | "st
       onError: () => setNotice({ tone: "error", text: "Order status could not be updated. Retry in a moment." }),
     });
   };
-  const verifyItem = (orderId: string, itemId: number, verified: boolean) => {
+  const verifyItem = (orderId: string, itemId: string, verified: boolean) => {
     setNotice(null);
     updateItem.mutate({ orderId, itemId, data: { verified } }, {
       onSuccess: () => { setNotice({ tone: "success", text: "Item verification updated." }); void refreshOrders(); },
@@ -179,7 +179,7 @@ function Field({ label, name, defaultValue, type = "text", required, min, step }
   return <label className="block"><span className="mb-1.5 block text-xs font-bold">{t(label)}</span><input name={name} type={type} required={required} min={min} step={step} defaultValue={defaultValue} className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm outline-none focus:border-primary" data-testid={`input-${name}`}/></label>;
 }
 
-function OrderCard({ order, pending, onVerify, onMove }: { order: BusinessOrder; pending: boolean; onVerify: (orderId: string, itemId: number, verified: boolean) => void; onMove: (order: BusinessOrder, status: "preparing" | "ready" | "completed") => void }) {
+function OrderCard({ order, pending, onVerify, onMove }: { order: BusinessOrder; pending: boolean; onVerify: (orderId: string, itemId: string, verified: boolean) => void; onMove: (order: BusinessOrder, status: "preparing" | "ready" | "completed") => void }) {
   const { t, formatMoney, formatDate } = useLanguage();
   const allVerified = order.items.every(item => Boolean(item.verifiedAt));
   const nextStatus: "preparing" | "ready" | "completed" | null = order.status === "received" ? "preparing" : order.status === "preparing" && allVerified ? "ready" : order.status === "ready" && order.paymentStatus === "paid" ? "completed" : null;
@@ -211,10 +211,10 @@ export function BusinessAdminPage() {
    if (!isAdmin) return <div className="w-full"><Surface className="px-6 py-14 text-center"><div className="mx-auto grid size-12 place-items-center rounded-2xl bg-muted text-muted-foreground"><ShieldCheck size={21}/></div><h1 className="mt-4 text-xl font-extrabold">{t("Administrator access required")}</h1><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">{t("This page is reserved for platform administrators. Store access is assigned centrally.")}</p><Link href="/business" className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-white">{t("Back to business dashboard")}<ArrowRight size={15}/></Link></Surface></div>;
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setNotice(null);
-    if (!storeId || !userId.trim()) { setNotice({ tone: "error", text: "Choose a store and enter a Clerk user ID." }); return; }
+    if (!storeId || !userId.trim()) { setNotice({ tone: "error", text: "Choose a store and enter a Supabase user ID." }); return; }
     assign.mutate({ data: { storeId, userId: userId.trim(), role } }, {
       onSuccess: () => { setUserId(""); setNotice({ tone: "success", text: "Store membership assigned." }); void client.invalidateQueries({ queryKey: getListBusinessMembershipsQueryKey() }); void client.invalidateQueries({ queryKey: getGetBusinessDashboardQueryKey() }); },
-      onError: () => setNotice({ tone: "error", text: "Membership could not be assigned. Check the Clerk ID and retry." }),
+      onError: () => setNotice({ tone: "error", text: "Membership could not be assigned. Check the Supabase Auth user ID and retry." }),
     });
   };
   const deleteMembership = (membership: BusinessMembership) => {
@@ -225,13 +225,13 @@ export function BusinessAdminPage() {
     });
   };
    return <div className="w-full">
-    <PageHeading kicker="Platform controls" title="Store access, assigned." description="Grant TAPOUT business access to a specific Clerk user ID. Membership is administrator-assigned; users cannot claim a store role themselves."/>
+    <PageHeading kicker="Platform controls" title="Store access, assigned." description="Grant TAPOUT business access to a specific Supabase Auth user ID. Membership is administrator-assigned; users cannot claim a store role themselves."/>
     <Feedback notice={notice}/>
     <div className="grid gap-6 xl:grid-cols-[.82fr_1.18fr]">
-      <Surface className="h-fit p-5 sm:p-7"><div className="mb-5 flex items-start gap-3"><div className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><UserRound size={19}/></div><div><h2 className="font-extrabold">{t("Assign store access")}</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">{t("Use the exact Clerk user ID. There is no user directory lookup.")}</p></div></div>
+      <Surface className="h-fit p-5 sm:p-7"><div className="mb-5 flex items-start gap-3"><div className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><UserRound size={19}/></div><div><h2 className="font-extrabold">{t("Assign store access")}</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">{t("Use the exact Supabase Auth user ID.")}</p></div></div>
         {stores.isError ? <InlineError retry={() => void stores.refetch()}/> : <form onSubmit={submit} className="space-y-4">
           <label className="block"><span className="mb-1.5 block text-xs font-bold">{t("Store")}</span><div className="relative"><select required value={storeId} onChange={e => setStoreId(e.target.value)} className="h-12 w-full appearance-none rounded-xl border border-input bg-background px-3 pe-9 text-sm outline-none focus:border-primary" data-testid="select-membership-store"><option value="">{t(stores.isLoading ? "Loading stores…" : "Select a store")}</option>{(stores.data ?? []).map(store => <option key={store.id} value={store.id}>{t(store.name)} · {t(store.location)}</option>)}</select><ChevronDown className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={15}/></div></label>
-          <label className="block"><span className="mb-1.5 block text-xs font-bold">{t("Clerk user ID")}</span><input required value={userId} onChange={event => setUserId(event.target.value)} placeholder={t("user_…")} className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm outline-none focus:border-primary" data-testid="input-clerk-user-id"/></label>
+          <label className="block"><span className="mb-1.5 block text-xs font-bold">{t("Supabase Auth user ID")}</span><input required value={userId} onChange={event => setUserId(event.target.value)} placeholder={t("UUID from Supabase Auth")} className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm outline-none focus:border-primary" data-testid="input-supabase-user-id"/></label>
           <label className="block"><span className="mb-1.5 block text-xs font-bold">{t("Store role")}</span><select value={role} onChange={e => setRole(e.target.value as "owner" | "staff")} className="h-12 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:border-primary" data-testid="select-membership-role"><option value="staff">{t("staff")}</option><option value="owner">{t("owner")}</option></select></label>
           <button disabled={assign.isPending || stores.isLoading || !stores.data?.length} className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-assign-membership">{assign.isPending ? <LoaderCircle className="animate-spin" size={15} /> : <Plus size={15} />}{t(assign.isPending ? "Assigning access…" : "Assign membership")}</button>
         </form>}

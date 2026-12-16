@@ -9,4 +9,6 @@
 export interface ChatResponse {
   /** @minLength 1 */
   reply: string;
+  /** @nullable */
+  conversationId: string | null;
 }

@@ -1,4 +1,3 @@
-import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import {
   GetProductParams,
@@ -10,32 +9,81 @@ import {
   ListStoresQueryParams,
   ListStoresResponse,
 } from "@workspace/api-zod";
-import { db, productsTable, storesTable } from "@workspace/db";
+import { publicSupabase } from "../lib/supabase";
 
 const router: IRouter = Router();
-const apparelStoreFilter = sql`lower(${storesTable.category}) IN ('menswear', 'fashion', 'clothing', 'apparel', 'sneakers')`;
+const apparelCategories = new Set(["menswear", "fashion", "clothing", "apparel", "sneakers"]);
+type StoreRow = {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  image_url: string;
+  logo_text: string;
+  status: string;
+  location: string;
+  rating: number;
+  product_count: number;
+};
+type ProductRow = {
+  id: string;
+  store_id: string;
+  name: string;
+  category: string;
+  gender: string;
+  description: string;
+  image_url: string;
+  price_cents: number;
+  unit: string;
+  featured: boolean;
+  in_stock: boolean;
+  specifications: string[];
+  sizes: string[];
+  color_options: Array<{ value: string; name: string; hex: string; imageUrl: string }>;
+};
 
-function publicProduct(
-  product: typeof productsTable.$inferSelect,
-) {
-  return {
-    id: product.id,
-    storeId: product.storeId,
-    name: product.name,
-    category: product.category,
-    gender: (product.gender === "women" || product.gender === "unisex" ? product.gender : "men") as "men" | "women" | "unisex",
-    description: product.description,
-    imageUrl: product.imageUrl,
-    colorOptions: product.colorOptions.length
-      ? product.colorOptions
-      : [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: product.imageUrl }],
-    price: product.priceCents / 100,
-    unit: product.unit,
-    featured: product.featured,
-    inStock: product.inStock,
-    specifications: product.specifications,
-    sizes: product.sizes,
-  };
+const isApparel = (category: string) => apparelCategories.has(category.toLowerCase());
+const toStore = (row: StoreRow) => ({
+  id: row.id,
+  name: row.name,
+  category: row.category,
+  description: row.description,
+  imageUrl: row.image_url,
+  logoText: row.logo_text,
+  status: row.status,
+  location: row.location,
+  rating: row.rating,
+  productCount: row.product_count,
+});
+const toProduct = (row: ProductRow) => ({
+  id: row.id,
+  storeId: row.store_id,
+  name: row.name,
+  category: row.category,
+  gender: (row.gender === "women" || row.gender === "unisex" ? row.gender : "men") as "men" | "women" | "unisex",
+  description: row.description,
+  imageUrl: row.image_url,
+  colorOptions: row.color_options?.length
+    ? row.color_options
+    : [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: row.image_url }],
+  price: row.price_cents / 100,
+  unit: row.unit,
+  featured: row.featured,
+  inStock: row.in_stock,
+  specifications: row.specifications ?? [],
+  sizes: row.sizes ?? [],
+});
+
+async function loadStores(): Promise<StoreRow[]> {
+  const { data, error } = await publicSupabase.from("stores").select("*");
+  if (error) throw error;
+  return ((data ?? []) as StoreRow[]).filter((store) => isApparel(store.category));
+}
+
+async function loadProducts(): Promise<ProductRow[]> {
+  const { data, error } = await publicSupabase.from("products").select("*");
+  if (error) throw error;
+  return ((data ?? []) as ProductRow[]);
 }
 
 router.get("/stores", async (req, res): Promise<void> => {
@@ -44,31 +92,16 @@ router.get("/stores", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-
   const { search, category } = parsed.data;
-  const clauses = [apparelStoreFilter];
-  if (search) {
-    clauses.push(
-      or(
-        ilike(storesTable.name, `%${search}%`),
-        ilike(storesTable.category, `%${search}%`),
-        ilike(storesTable.description, `%${search}%`),
-      )!,
-    );
-  }
-  if (category && category !== "All") {
-    clauses.push(eq(storesTable.category, category));
-  }
-
-  const stores = await db
-    .select()
-    .from(storesTable)
-    .where(clauses.length ? and(...clauses) : undefined)
-    .orderBy(
-      sql`CASE WHEN lower(${storesTable.category}) = 'menswear' THEN 0 WHEN lower(${storesTable.category}) IN ('fashion', 'clothing', 'apparel') THEN 1 WHEN lower(${storesTable.category}) = 'sneakers' THEN 2 ELSE 3 END`,
-      asc(storesTable.name),
-    );
-  res.json(ListStoresResponse.parse(stores));
+  const query = search?.toLocaleLowerCase();
+  const stores = (await loadStores())
+    .filter((store) => !category || category === "All" || store.category === category)
+    .filter((store) => !query || `${store.name} ${store.category} ${store.description}`.toLocaleLowerCase().includes(query))
+    .sort((a, b) => {
+      const rank = (value: string) => value.toLowerCase() === "menswear" ? 0 : ["fashion", "clothing", "apparel"].includes(value.toLowerCase()) ? 1 : value.toLowerCase() === "sneakers" ? 2 : 3;
+      return rank(a.category) - rank(b.category) || a.name.localeCompare(b.name);
+    });
+  res.json(ListStoresResponse.parse(stores.map(toStore)));
 });
 
 router.get("/stores/:storeId", async (req, res): Promise<void> => {
@@ -77,16 +110,13 @@ router.get("/stores/:storeId", async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
-  const [store] = await db
-    .select()
-    .from(storesTable)
-    .where(and(eq(storesTable.id, params.data.storeId), apparelStoreFilter))
-    .limit(1);
+  const stores = await loadStores();
+  const store = stores.find((row) => row.id === params.data.storeId);
   if (!store) {
     res.status(404).json({ error: "Store not found" });
     return;
   }
-  res.json(GetStoreResponse.parse(store));
+  res.json(GetStoreResponse.parse(toStore(store)));
 });
 
 router.get("/products", async (req, res): Promise<void> => {
@@ -96,44 +126,22 @@ router.get("/products", async (req, res): Promise<void> => {
     return;
   }
   const { storeId, search, category, gender, sort } = parsed.data;
-  const apparelStoreIds = db
-    .select({ id: storesTable.id })
-    .from(storesTable)
-    .where(apparelStoreFilter);
-  const clauses = [
-    eq(productsTable.storeId, storeId),
-    inArray(productsTable.storeId, apparelStoreIds),
-  ];
-  if (search) {
-    clauses.push(
-      or(
-        ilike(productsTable.name, `%${search}%`),
-        ilike(productsTable.category, `%${search}%`),
-        ilike(productsTable.description, `%${search}%`),
-      )!,
-    );
+  const stores = await loadStores();
+  if (!stores.some((store) => store.id === storeId)) {
+    res.json(ListProductsResponse.parse([]));
+    return;
   }
-  if (category && category !== "All") {
-    clauses.push(eq(productsTable.category, category));
-  }
-  if (gender === "men" || gender === "women") {
-    clauses.push(inArray(productsTable.gender, [gender, "unisex"]));
-  }
-
-  const ordering =
-    sort === "price-asc"
-      ? asc(productsTable.priceCents)
-      : sort === "price-desc"
-        ? desc(productsTable.priceCents)
-        : sort === "name"
-          ? asc(productsTable.name)
-          : desc(productsTable.featured);
-  const products = await db
-    .select()
-    .from(productsTable)
-    .where(and(...clauses))
-    .orderBy(ordering);
-  res.json(ListProductsResponse.parse(products.map(publicProduct)));
+  const query = search?.toLocaleLowerCase();
+  const products = (await loadProducts())
+    .filter((product) => product.store_id === storeId)
+    .filter((product) => !query || `${product.name} ${product.category} ${product.description}`.toLocaleLowerCase().includes(query))
+    .filter((product) => !category || category === "All" || product.category === category)
+    .filter((product) => !gender || product.gender === gender || product.gender === "unisex")
+    .sort((a, b) => sort === "price-asc" ? a.price_cents - b.price_cents
+      : sort === "price-desc" ? b.price_cents - a.price_cents
+        : sort === "name" ? a.name.localeCompare(b.name)
+          : Number(b.featured) - Number(a.featured));
+  res.json(ListProductsResponse.parse(products.map(toProduct)));
 });
 
 router.get("/products/:productId", async (req, res): Promise<void> => {
@@ -142,25 +150,14 @@ router.get("/products/:productId", async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
-  const apparelStoreIds = db
-    .select({ id: storesTable.id })
-    .from(storesTable)
-    .where(apparelStoreFilter);
-  const [product] = await db
-    .select()
-    .from(productsTable)
-    .where(
-      and(
-        eq(productsTable.id, params.data.productId),
-        inArray(productsTable.storeId, apparelStoreIds),
-      ),
-    )
-    .limit(1);
-  if (!product) {
+  const products = await loadProducts();
+  const product = products.find((row) => row.id === params.data.productId);
+  const stores = product ? await loadStores() : [];
+  if (!product || !stores.some((store) => store.id === product.store_id)) {
     res.status(404).json({ error: "Product not found" });
     return;
   }
-  res.json(GetProductResponse.parse(publicProduct(product)));
+  res.json(GetProductResponse.parse(toProduct(product)));
 });
 
 export default router;

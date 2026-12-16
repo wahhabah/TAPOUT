@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { supabase, useSupabaseAuth } from "@/lib/supabase-auth";
 
 export type Language = "en" | "ar";
 
@@ -365,13 +366,13 @@ const arabic: Record<string, string> = {
   "Access could not be confirmed, or the service is temporarily unavailable. Please retry; this does not determine your membership.": "تعذّر تأكيد الوصول أو أن الخدمة غير متاحة مؤقتًا. أعد المحاولة؛ ولا يعني ذلك تحديد حالة عضويتك.",
   "Retry": "إعادة المحاولة",
   "Sign in to your business workspace": "سجّل الدخول إلى مساحة أعمالك",
-  "Your business access is assigned by a platform administrator. Sign in with the Clerk account that was granted store membership.": "يُعيّن مسؤول المنصة صلاحية وصولك إلى الأعمال. سجّل الدخول بحساب Clerk الذي مُنح عضوية المتجر.",
   "No self-service role claim is available.": "لا يمكن طلب دور ذاتيًا.",
   "Platform administrator access": "صلاحية مسؤول المنصة",
   "Membership assignments are managed centrally.": "تُدار تعيينات العضوية مركزيًا.",
   "Manage access": "إدارة الوصول",
   "No store access assigned": "لم يتم تعيين صلاحية لمتجر",
-  "A platform administrator must assign your Clerk account as an owner or staff member before you can manage a store.": "يجب أن يعيّن مسؤول المنصة حساب Clerk الخاص بك كمالك أو موظف قبل أن تتمكن من إدارة متجر.",
+  "Your business access is assigned by a platform administrator. Sign in with the Supabase account that was granted store membership.": "يعيّن مسؤول المنصة صلاحية الوصول للأعمال. سجّل الدخول بحساب Supabase الذي مُنح عضوية المتجر.",
+  "A platform administrator must assign your Supabase account as an owner or staff member before you can manage a store.": "يجب أن يعيّن مسؤول المنصة حساب Supabase الخاص بك كمالك أو موظف قبل أن تتمكن من إدارة المتجر.",
   "Catalog": "الكتالوج",
   "Control the products shoppers can discover.": "تحكّم في المنتجات التي يمكن للمتسوقين اكتشافها.",
   "Add product": "إضافة منتج",
@@ -419,10 +420,7 @@ const arabic: Record<string, string> = {
   "Order received": "تم استلام الطلب",
   "Platform controls": "إعدادات المنصة",
   "Store access, assigned.": "صلاحية المتجر، بتعيين إداري.",
-  "Grant TAPOUT business access to a specific Clerk user ID. Membership is administrator-assigned; users cannot claim a store role themselves.": "امنح صلاحية TAPOUT للأعمال لمعرّف مستخدم Clerk محدد. يعيّن المسؤول العضوية، ولا يمكن للمستخدمين طلب دور متجر بأنفسهم.",
   "Assign store access": "تعيين صلاحية المتجر",
-  "Use the exact Clerk user ID. There is no user directory lookup.": "استخدم معرّف مستخدم Clerk الصحيح. لا يتوفر دليل للمستخدمين.",
-  "Clerk user ID": "معرّف مستخدم Clerk",
   "user_…": "user_…",
   "Store": "المتجر",
   "Loading stores…": "جارٍ تحميل المتاجر…",
@@ -441,9 +439,7 @@ const arabic: Record<string, string> = {
   "Added {date}": "أُضيف في {date}",
   "Remove access": "إزالة الصلاحية",
   "Remove {user} from {store}?": "هل تريد إزالة {user} من {store}؟",
-  "Choose a store and enter a Clerk user ID.": "اختر متجرًا وأدخل معرّف مستخدم Clerk.",
   "Store membership assigned.": "تم تعيين عضوية المتجر.",
-  "Membership could not be assigned. Check the Clerk ID and retry.": "تعذّر تعيين العضوية. تحقق من معرّف Clerk وأعد المحاولة.",
   "Membership removed.": "تمت إزالة العضوية.",
   "Membership could not be removed.": "تعذّرت إزالة العضوية.",
   "Administrator access required": "يتطلب الوصول صلاحية مسؤول",
@@ -476,7 +472,20 @@ const arabic: Record<string, string> = {
   "Run demo check": "تشغيل تحقق تجريبي",
   "The check could not be recorded. Try again.": "تعذّر تسجيل التحقق. حاول مرة أخرى.",
   "Could not load the previous check. You can still run a new one.": "تعذّر تحميل نتيجة التحقق السابقة. يمكنك تشغيل تحقق جديد.",
-  "Your Clerk user ID": "معرّف مستخدم Clerk الخاص بك",
+  "Your Supabase Auth user ID": "معرّف مستخدم Supabase Auth الخاص بك",
+  "Saved to your account": "محفوظة في حسابك",
+  "Could not load your saved conversation.": "تعذّر تحميل محادثتك المحفوظة.",
+  "Loading your saved conversation…": "جارٍ تحميل محادثتك المحفوظة…",
+  "Want to keep this basket in your account?": "هل تريد الاحتفاظ بهذه السلة في حسابك؟",
+  "Create an account": "إنشاء حساب",
+  "You can still place this order as a guest.": "يمكنك إتمام هذا الطلب كزائر.",
+  "Create an account to keep this basket": "أنشئ حسابًا للاحتفاظ بهذه السلة",
+  "Grant TAPOUT business access to a specific Supabase Auth user ID. Membership is administrator-assigned; users cannot claim a store role themselves.": "امنح صلاحية TAPOUT للأعمال لمعرّف مستخدم Supabase Auth محدد. يعيّن المسؤول العضوية ولا يمكن للمستخدمين اختيار دور متجر بأنفسهم.",
+  "Use the exact Supabase Auth user ID.": "استخدم معرّف مستخدم Supabase Auth بدقة.",
+  "Supabase Auth user ID": "معرّف مستخدم Supabase Auth",
+  "UUID from Supabase Auth": "معرّف UUID من Supabase Auth",
+  "Choose a store and enter a Supabase user ID.": "اختر متجرًا وأدخل معرّف مستخدم Supabase.",
+  "Membership could not be assigned. Check the Supabase Auth user ID and retry.": "تعذّر تعيين العضوية. تحقق من معرّف مستخدم Supabase Auth وأعد المحاولة.",
   "Copy ID": "نسخ المعرّف",
   "Copied": "تم النسخ",
   "Add this ID to TAPOUT_BUSINESS_ADMIN_USER_IDS in Replit environment settings to enable membership administration.": "أضف هذا المعرّف إلى TAPOUT_BUSINESS_ADMIN_USER_IDS في إعدادات بيئة Replit لتفعيل إدارة العضويات.",
@@ -750,6 +759,8 @@ type Values = Record<string, string | number>;
 type LanguageContextValue = {
   language: Language;
   setLanguage: (language: Language) => void;
+  dark: boolean;
+  setDark: (dark: boolean) => void;
   t: (text: string, values?: Values) => string;
   formatMoney: (amount: number) => string;
   formatDate: (date: string | Date, options?: Intl.DateTimeFormatOptions) => string;
@@ -760,18 +771,66 @@ const LanguageContext = createContext<LanguageContextValue | null>(null);
 function initialLanguage(): Language {
   const queryLanguage = new URLSearchParams(window.location.search).get("lang");
   if (queryLanguage === "ar" || queryLanguage === "en") return queryLanguage;
-  const savedLanguage = localStorage.getItem("tapout-language");
-  if (savedLanguage === "ar" || savedLanguage === "en") return savedLanguage;
   return navigator.language.toLowerCase().startsWith("ar") ? "ar" : "en";
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
+  const { isLoaded, user } = useSupabaseAuth();
   const [language, setLanguage] = useState<Language>(initialLanguage);
+  const [dark, setDark] = useState(false);
+  const [preferenceId, setPreferenceId] = useState<string | null>(null);
+  const [preferencesLoadedFor, setPreferencesLoadedFor] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (!user) {
+      setPreferenceId(null);
+      setPreferencesLoadedFor(null);
+      return;
+    }
+    let active = true;
+    void (async () => {
+      const { data, error } = await supabase
+        .from("user_inputs")
+        .select("id,data")
+        .eq("user_id", user.id)
+        .eq("input_type", "preferences")
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!active) return;
+      if (error) {
+        console.error("Could not load Supabase preferences", error.message);
+        setPreferencesLoadedFor(user.id);
+        return;
+      }
+      const saved = data?.data as { language?: unknown; dark?: unknown } | undefined;
+      if (saved?.language === "en" || saved?.language === "ar") setLanguage(saved.language);
+      if (typeof saved?.dark === "boolean") setDark(saved.dark);
+      setPreferenceId(data?.id ?? null);
+      setPreferencesLoadedFor(user.id);
+    })();
+    return () => { active = false; };
+  }, [isLoaded, user?.id]);
+
+  useEffect(() => {
+    if (!user || preferencesLoadedFor !== user.id) return;
+    const data = { language, dark };
+    void (async () => {
+      const result = preferenceId
+        ? await supabase.from("user_inputs").update({ data }).eq("id", preferenceId).eq("user_id", user.id)
+        : await supabase.from("user_inputs").insert({ user_id: user.id, input_type: "preferences", data }).select("id").single();
+      if (result.error) {
+        console.error("Could not save Supabase preferences", result.error.message);
+      } else if (!preferenceId && result.data && "id" in result.data) {
+        setPreferenceId(result.data.id);
+      }
+    })();
+  }, [user?.id, preferencesLoadedFor, preferenceId, language, dark]);
 
   useEffect(() => {
     document.documentElement.lang = language;
     document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
-    localStorage.setItem("tapout-language", language);
     const url = new URL(window.location.href);
     if (url.searchParams.has("lang")) {
       url.searchParams.delete("lang");
@@ -782,6 +841,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       );
     }
   }, [language]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
 
   const value = useMemo<LanguageContextValue>(() => {
     const locale = language === "ar" ? "ar-KW" : "en-US";
@@ -802,6 +865,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     return {
       language,
       setLanguage,
+      dark,
+      setDark,
       t,
       formatMoney: (amount) =>
         new Intl.NumberFormat(locale, {
@@ -811,7 +876,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       formatDate: (date, options) =>
         new Intl.DateTimeFormat(locale, options).format(new Date(date)),
     };
-  }, [language]);
+  }, [language, dark]);
 
   return (
     <LanguageContext.Provider value={value}>

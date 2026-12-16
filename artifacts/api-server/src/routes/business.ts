@@ -1,632 +1,284 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Response } from "express";
 import {
-  AssignBusinessMembershipBody,
-  AssignBusinessMembershipResponse,
-  CreateBusinessProductBody,
-  CreateBusinessProductParams,
-  CreateBusinessProductResponse,
-  GetBusinessDashboardResponse,
-  ListBusinessMembershipsResponse,
-  ListBusinessOrdersParams,
-  ListBusinessOrdersResponse,
-  ListBusinessProductsParams,
-  ListBusinessProductsResponse,
-  RemoveBusinessMembershipParams,
-  UpdateBusinessOrderBody,
-  UpdateBusinessOrderItemBody,
-  UpdateBusinessOrderItemParams,
-  UpdateBusinessOrderItemResponse,
-  UpdateBusinessOrderParams,
-  UpdateBusinessOrderResponse,
-  UpdateBusinessProductBody,
-  UpdateBusinessProductParams,
+  AssignBusinessMembershipBody, AssignBusinessMembershipResponse,
+  CreateBusinessProductBody, CreateBusinessProductParams, CreateBusinessProductResponse,
+  GetBusinessDashboardResponse, ListBusinessMembershipsResponse, ListBusinessOrdersParams,
+  ListBusinessOrdersResponse, ListBusinessProductsParams, ListBusinessProductsResponse,
+  RemoveBusinessMembershipParams, UpdateBusinessOrderBody, UpdateBusinessOrderItemBody,
+  UpdateBusinessOrderItemParams, UpdateBusinessOrderItemResponse, UpdateBusinessOrderParams,
+  UpdateBusinessOrderResponse, UpdateBusinessProductBody, UpdateBusinessProductParams,
   UpdateBusinessProductResponse,
 } from "@workspace/api-zod";
-import {
-  businessMembershipsTable,
-  db,
-  orderItemsTable,
-  ordersTable,
-  productsTable,
-  shoppingSessionsTable,
-  storesTable,
-} from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
+import { adminSupabase, type SupabaseDatabaseClient } from "../lib/supabase";
 
 const router: IRouter = Router();
 const protectedRouter: IRouter = Router();
 protectedRouter.use(requireAuth);
-
+type Client = SupabaseDatabaseClient;
 type StoreRole = "owner" | "staff";
+const clientFor = (res: Response) => res.locals.supabase as Client;
+const userFor = (res: Response) => res.locals.userId as string;
+const adminIds = () => (process.env.TAPOUT_BUSINESS_ADMIN_USER_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+const isPlatformAdmin = (userId: string) => adminIds().includes(userId);
 
-function isPlatformAdmin(userId: string) {
-  const allowlist = (process.env.TAPOUT_BUSINESS_ADMIN_USER_IDS ?? "")
-    .split(",")
-    .map((id) => id.trim())
-    .filter(Boolean);
-  return allowlist.includes(userId);
-}
-
-async function getStoreRole(userId: string, storeId: string) {
-  const [membership] = await db
-    .select({ role: businessMembershipsTable.role })
-    .from(businessMembershipsTable)
-    .where(
-      and(
-        eq(businessMembershipsTable.userId, userId),
-        eq(businessMembershipsTable.storeId, storeId),
-      ),
-    )
-    .limit(1);
-  return membership?.role as StoreRole | undefined;
-}
-
-function publicProduct(product: typeof productsTable.$inferSelect) {
+function productPayload(product: any) {
   return {
-    id: product.id,
-    storeId: product.storeId,
-    name: product.name,
-    category: product.category,
-    gender: (product.gender === "women" || product.gender === "unisex" ? product.gender : "men") as "men" | "women" | "unisex",
-    description: product.description,
-    imageUrl: product.imageUrl,
-    colorOptions: product.colorOptions.length
-      ? product.colorOptions
-      : [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: product.imageUrl }],
-    price: product.priceCents / 100,
-    unit: product.unit,
-    featured: product.featured,
-    inStock: product.inStock,
-    specifications: product.specifications,
-    sizes: product.sizes,
+    id: product.id, storeId: product.store_id, name: product.name, category: product.category,
+    gender: product.gender === "women" || product.gender === "unisex" ? product.gender : "men",
+    description: product.description, imageUrl: product.image_url,
+    colorOptions: product.color_options?.length ? product.color_options : [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: product.image_url }],
+    price: Number(product.price_cents) / 100, unit: product.unit, featured: product.featured,
+    inStock: product.in_stock, specifications: product.specifications ?? [], sizes: product.sizes ?? [],
   };
 }
-
-async function businessOrderPayload(orderId: string) {
-  const [order] = await db
-    .select()
-    .from(ordersTable)
-    .where(eq(ordersTable.id, orderId))
-    .limit(1);
-  if (!order) return null;
-
-  const [session] = order.sessionId
-    ? await db
-        .select({ sessionNumber: shoppingSessionsTable.sessionNumber })
-        .from(shoppingSessionsTable)
-        .where(eq(shoppingSessionsTable.id, order.sessionId))
-        .limit(1)
-    : [];
-  const items = await db
-    .select()
-    .from(orderItemsTable)
-    .where(eq(orderItemsTable.orderId, order.id));
+function storePayload(store: any) {
   return {
-    id: order.id,
-    orderNumber: order.orderNumber,
-    customerId: order.userId,
-    sessionNumber: session?.sessionNumber ?? null,
-    status: order.status,
-    paymentStatus: order.paymentStatus,
-    total: order.total,
-    createdAt: order.createdAt.toISOString(),
-    items: items.map((item) => ({
-      id: item.id,
-      name: item.name,
-      imageUrl: item.imageUrl,
-      unit: item.unit,
-      size: item.size,
-      color: item.color,
-      price: item.price,
-      quantity: item.quantity,
-      lineTotal: item.lineTotal,
-      verifiedAt: item.verifiedAt?.toISOString() ?? null,
+    id: store.id, name: store.name, category: store.category, description: store.description,
+    imageUrl: store.image_url, logoText: store.logo_text, status: store.status,
+    location: store.location, rating: store.rating, productCount: store.product_count,
+  };
+}
+function toStatus(status: string): "received" | "preparing" | "ready" | "completed" {
+  if (status === "processing" || status === "preparing") return "preparing";
+  if (status === "shipped" || status === "ready") return "ready";
+  if (status === "delivered" || status === "completed") return "completed";
+  return "received";
+}
+function fromStatus(status: string) {
+  return status === "preparing" ? "processing" : status === "ready" ? "shipped" : status === "completed" ? "delivered" : "confirmed";
+}
+async function storeRole(client: Client, userId: string, storeId: string): Promise<StoreRole | undefined> {
+  const { data, error } = await client.from("business_memberships").select("role").eq("user_id", userId).eq("store_id", storeId).maybeSingle();
+  if (error) throw error;
+  return data?.role as StoreRole | undefined;
+}
+async function businessOrderPayload(client: Client, order: any) {
+  const [{ data: session, error: sessionError }, { data: items, error: itemsError }] = await Promise.all([
+    order.session_id ? client.from("shopping_sessions").select("session_number").eq("id", order.session_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    client.from("order_items").select("*").eq("order_id", order.id).order("created_at"),
+  ]);
+  if (sessionError) throw sessionError;
+  if (itemsError) throw itemsError;
+  return {
+    id: order.id, orderNumber: order.order_number ?? order.id, customerId: order.user_id ?? "",
+    sessionNumber: session?.session_number ?? null, status: toStatus(order.status),
+    paymentStatus: order.payment_status === "paid" ? "paid" : "pending",
+    total: Number(order.total_amount), createdAt: order.created_at,
+    items: (items ?? []).map((item: any) => ({
+      id: item.id, name: item.product_name, imageUrl: item.image_url, unit: item.unit,
+      size: item.size, color: item.color, price: Number(item.unit_price),
+      quantity: item.quantity, lineTotal: Number(item.line_total), verifiedAt: item.verified_at,
     })),
   };
 }
 
-protectedRouter.get("/business/stores", async (req, res): Promise<void> => {
-  const userId = res.locals.userId as string;
-  const rows = await db
-    .select({ role: businessMembershipsTable.role, store: storesTable })
-    .from(businessMembershipsTable)
-    .innerJoin(
-      storesTable,
-      eq(businessMembershipsTable.storeId, storesTable.id),
-    )
-    .where(eq(businessMembershipsTable.userId, userId))
-    .orderBy(desc(businessMembershipsTable.createdAt));
-  res.json(
-    GetBusinessDashboardResponse.parse({
-      isPlatformAdmin: isPlatformAdmin(userId),
-      stores: rows,
+protectedRouter.get("/business/stores", async (_req, res): Promise<void> => {
+  const client = clientFor(res);
+  const userId = userFor(res);
+  const { data: memberships, error } = await client.from("business_memberships").select("store_id,role,created_at").eq("user_id", userId).order("created_at", { ascending: false });
+  if (error) throw error;
+  const storeIds = (memberships ?? []).map((membership: any) => membership.store_id);
+  const { data: stores, error: storesError } = storeIds.length ? await client.from("stores").select("*").in("id", storeIds) : { data: [], error: null };
+  if (storesError) throw storesError;
+  const byId = new Map((stores ?? []).map((store: any) => [store.id, store]));
+  res.json(GetBusinessDashboardResponse.parse({
+    isPlatformAdmin: isPlatformAdmin(userId),
+    stores: (memberships ?? []).flatMap((membership: any) => {
+      const store = byId.get(membership.store_id);
+      return store ? [{ role: membership.role, store: storePayload(store) }] : [];
     }),
-  );
+  }));
 });
 
-protectedRouter.get(
-  "/business/admin/memberships",
-  async (req, res): Promise<void> => {
-    const userId = res.locals.userId as string;
-    if (!isPlatformAdmin(userId)) {
-      res.status(403).json({ error: "Platform administrator access required" });
-      return;
-    }
-    const memberships = await db
-      .select({
-        id: businessMembershipsTable.id,
-        storeId: businessMembershipsTable.storeId,
-        storeName: storesTable.name,
-        userId: businessMembershipsTable.userId,
-        role: businessMembershipsTable.role,
-        grantedBy: businessMembershipsTable.grantedBy,
-        createdAt: businessMembershipsTable.createdAt,
-      })
-      .from(businessMembershipsTable)
-      .innerJoin(
-        storesTable,
-        eq(businessMembershipsTable.storeId, storesTable.id),
-      )
-      .orderBy(desc(businessMembershipsTable.createdAt));
-    res.json(ListBusinessMembershipsResponse.parse(memberships));
-  },
-);
+protectedRouter.get("/business/admin/memberships", async (_req, res): Promise<void> => {
+  const userId = userFor(res);
+  if (!isPlatformAdmin(userId)) return void res.status(403).json({ error: "Platform administrator access required" });
+  const [{ data: memberships, error }, { data: stores, error: storeError }] = await Promise.all([
+    adminSupabase.from("business_memberships").select("*").order("created_at", { ascending: false }),
+    adminSupabase.from("stores").select("id,name"),
+  ]);
+  if (error) throw error;
+  if (storeError) throw storeError;
+  const names = new Map((stores ?? []).map((store: any) => [store.id, store.name]));
+  res.json(ListBusinessMembershipsResponse.parse((memberships ?? []).map((membership: any) => ({
+    id: membership.id, storeId: membership.store_id, storeName: names.get(membership.store_id) ?? "",
+    userId: membership.user_id, role: membership.role, grantedBy: membership.granted_by ?? "",
+    createdAt: membership.created_at,
+  }))));
+});
 
-protectedRouter.post(
-  "/business/admin/memberships",
-  async (req, res): Promise<void> => {
-    const adminId = res.locals.userId as string;
-    if (!isPlatformAdmin(adminId)) {
-      res.status(403).json({ error: "Platform administrator access required" });
-      return;
-    }
-    const parsed = AssignBusinessMembershipBody.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.message });
-      return;
-    }
-    const [store] = await db
-      .select({ id: storesTable.id, name: storesTable.name })
-      .from(storesTable)
-      .where(eq(storesTable.id, parsed.data.storeId))
-      .limit(1);
-    if (!store) {
-      res.status(404).json({ error: "Store not found" });
-      return;
-    }
-    const [existing] = await db
-      .select()
-      .from(businessMembershipsTable)
-      .where(
-        and(
-          eq(businessMembershipsTable.storeId, store.id),
-          eq(businessMembershipsTable.userId, parsed.data.userId),
-        ),
-      )
-      .limit(1);
-    if (existing?.role === "owner" && parsed.data.role === "staff") {
-      const owners = await db
-        .select({ id: businessMembershipsTable.id })
-        .from(businessMembershipsTable)
-        .where(
-          and(
-            eq(businessMembershipsTable.storeId, store.id),
-            eq(businessMembershipsTable.role, "owner"),
-          ),
-        );
-      if (owners.length <= 1) {
-        res.status(409).json({ error: "A store must retain at least one owner" });
-        return;
-      }
-    }
-    const [membership] = await db
-      .insert(businessMembershipsTable)
-      .values({
-        storeId: store.id,
-        userId: parsed.data.userId,
-        role: parsed.data.role,
-        grantedBy: adminId,
-      })
-      .onConflictDoUpdate({
-        target: [
-          businessMembershipsTable.storeId,
-          businessMembershipsTable.userId,
-        ],
-        set: {
-          role: parsed.data.role,
-          grantedBy: adminId,
-          updatedAt: new Date(),
-        },
-      })
-      .returning();
-    res.status(201).json(
-      AssignBusinessMembershipResponse.parse({
-        ...membership,
-        storeName: store.name,
-      }),
-    );
-  },
-);
+protectedRouter.post("/business/admin/memberships", async (req, res): Promise<void> => {
+  const adminId = userFor(res);
+  if (!isPlatformAdmin(adminId)) return void res.status(403).json({ error: "Platform administrator access required" });
+  const parsed = AssignBusinessMembershipBody.safeParse(req.body);
+  if (!parsed.success) return void res.status(400).json({ error: parsed.error.message });
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(parsed.data.userId)) return void res.status(400).json({ error: "Use the Supabase Auth user ID." });
+  const { data: target, error: targetError } = await adminSupabase.auth.admin.getUserById(parsed.data.userId);
+  if (targetError || !target.user || target.user.is_anonymous) return void res.status(404).json({ error: "A registered Supabase Auth user was not found." });
+  const [{ data: store, error: storeError }, { data: existing, error: existingError }] = await Promise.all([
+    adminSupabase.from("stores").select("id,name").eq("id", parsed.data.storeId).maybeSingle(),
+    adminSupabase.from("business_memberships").select("*").eq("store_id", parsed.data.storeId).eq("user_id", parsed.data.userId).maybeSingle(),
+  ]);
+  if (storeError) throw storeError;
+  if (existingError) throw existingError;
+  if (!store) return void res.status(404).json({ error: "Store not found" });
+  if (existing?.role === "owner" && parsed.data.role === "staff") {
+    const { count, error } = await adminSupabase.from("business_memberships").select("id", { count: "exact", head: true }).eq("store_id", store.id).eq("role", "owner");
+    if (error) throw error;
+    if ((count ?? 0) <= 1) return void res.status(409).json({ error: "A store must retain at least one owner" });
+  }
+  const { data: membership, error } = await adminSupabase.from("business_memberships")
+    .upsert({ store_id: store.id, user_id: parsed.data.userId, role: parsed.data.role, granted_by: adminId }, { onConflict: "store_id,user_id" })
+    .select("*").single();
+  if (error) throw error;
+  res.status(201).json(AssignBusinessMembershipResponse.parse({
+    id: membership.id, storeId: membership.store_id, storeName: store.name,
+    userId: membership.user_id, role: membership.role, grantedBy: membership.granted_by,
+    createdAt: membership.created_at,
+  }));
+});
 
-protectedRouter.delete(
-  "/business/admin/memberships/:membershipId",
-  async (req, res): Promise<void> => {
-    const adminId = res.locals.userId as string;
-    if (!isPlatformAdmin(adminId)) {
-      res.status(403).json({ error: "Platform administrator access required" });
-      return;
-    }
-    const parsed = RemoveBusinessMembershipParams.safeParse(req.params);
-    if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.message });
-      return;
-    }
-    const [membership] = await db
-      .select()
-      .from(businessMembershipsTable)
-      .where(eq(businessMembershipsTable.id, parsed.data.membershipId))
-      .limit(1);
-    if (!membership) {
-      res.status(404).json({ error: "Membership not found" });
-      return;
-    }
-    if (membership.role === "owner") {
-      const owners = await db
-        .select({ id: businessMembershipsTable.id })
-        .from(businessMembershipsTable)
-        .where(
-          and(
-            eq(businessMembershipsTable.storeId, membership.storeId),
-            eq(businessMembershipsTable.role, "owner"),
-          ),
-        );
-      if (owners.length <= 1) {
-        res.status(409).json({ error: "A store must retain at least one owner" });
-        return;
-      }
-    }
-    const [removed] = await db
-      .delete(businessMembershipsTable)
-      .where(eq(businessMembershipsTable.id, parsed.data.membershipId))
-      .returning({ id: businessMembershipsTable.id });
-    if (!removed) {
-      res.status(404).json({ error: "Membership not found" });
-      return;
-    }
-    res.sendStatus(204);
-  },
-);
+protectedRouter.delete("/business/admin/memberships/:membershipId", async (req, res): Promise<void> => {
+  if (!isPlatformAdmin(userFor(res))) return void res.status(403).json({ error: "Platform administrator access required" });
+  const parsed = RemoveBusinessMembershipParams.safeParse(req.params);
+  if (!parsed.success) return void res.status(400).json({ error: parsed.error.message });
+  const { data: membership, error } = await adminSupabase.from("business_memberships").select("*").eq("id", parsed.data.membershipId).maybeSingle();
+  if (error) throw error;
+  if (!membership) return void res.status(404).json({ error: "Membership not found" });
+  if (membership.role === "owner") {
+    const { count, error: countError } = await adminSupabase.from("business_memberships").select("id", { count: "exact", head: true }).eq("store_id", membership.store_id).eq("role", "owner");
+    if (countError) throw countError;
+    if ((count ?? 0) <= 1) return void res.status(409).json({ error: "A store must retain at least one owner" });
+  }
+  const { error: deleteError } = await adminSupabase.from("business_memberships").delete().eq("id", membership.id);
+  if (deleteError) throw deleteError;
+  res.sendStatus(204);
+});
 
-protectedRouter.get(
-  "/business/stores/:storeId/products",
-  async (req, res): Promise<void> => {
-    const params = ListBusinessProductsParams.safeParse(req.params);
-    if (!params.success) {
-      res.status(400).json({ error: params.error.message });
-      return;
-    }
-    const role = await getStoreRole(
-      res.locals.userId as string,
-      params.data.storeId,
-    );
-    if (!role) {
-      res.status(403).json({ error: "Store membership required" });
-      return;
-    }
-    const products = await db
-      .select()
-      .from(productsTable)
-      .where(eq(productsTable.storeId, params.data.storeId))
-      .orderBy(productsTable.name);
-    res.json(ListBusinessProductsResponse.parse(products.map(publicProduct)));
-  },
-);
+protectedRouter.get("/business/stores/:storeId/products", async (req, res): Promise<void> => {
+  const params = ListBusinessProductsParams.safeParse(req.params);
+  if (!params.success) return void res.status(400).json({ error: params.error.message });
+  const client = clientFor(res);
+  const role = await storeRole(client, userFor(res), params.data.storeId);
+  if (!role) return void res.status(403).json({ error: "Store membership required" });
+  const { data, error } = await client.from("products").select("*").eq("store_id", params.data.storeId).order("name");
+  if (error) throw error;
+  res.json(ListBusinessProductsResponse.parse((data ?? []).map(productPayload)));
+});
 
-protectedRouter.post(
-  "/business/stores/:storeId/products",
-  async (req, res): Promise<void> => {
-    const params = CreateBusinessProductParams.safeParse(req.params);
-    const body = CreateBusinessProductBody.safeParse(req.body);
-    if (!params.success) {
-      res.status(400).json({ error: params.error.message });
-      return;
-    }
-    if (!body.success) {
-      res.status(400).json({ error: body.error.message });
-      return;
-    }
-    const userId = res.locals.userId as string;
-    const role = await getStoreRole(userId, params.data.storeId);
-    if (role !== "owner") {
-      res.status(403).json({ error: "Store owner membership required" });
-      return;
-    }
-    const [store] = await db
-      .select({ id: storesTable.id })
-      .from(storesTable)
-      .where(eq(storesTable.id, params.data.storeId))
-      .limit(1);
-    if (!store) {
-      res.status(404).json({ error: "Store not found" });
-      return;
-    }
-    const [product] = await db
-      .insert(productsTable)
-      .values({
-        id: randomUUID(),
-        storeId: store.id,
-        name: body.data.name.trim(),
-        category: body.data.category.trim(),
-        gender: body.data.gender ?? "men",
-        description: body.data.description,
-        imageUrl: body.data.imageUrl.trim(),
-        priceCents: Math.round(body.data.price * 100),
-        unit: body.data.unit.trim(),
-        featured: body.data.featured ?? false,
-        inStock: body.data.inStock ?? true,
-        specifications: body.data.specifications ?? [],
-        sizes: body.data.sizes,
-        colorOptions: body.data.colorOptions ?? [
-          {
-            value: "original",
-            name: "Original",
-            hex: "#8A8A84",
-            imageUrl: body.data.imageUrl.trim(),
-          },
-        ],
-      })
-      .returning();
-    await db
-      .update(storesTable)
-      .set({ productCount: sql`${storesTable.productCount} + 1` })
-      .where(eq(storesTable.id, store.id));
-    res.status(201).json(CreateBusinessProductResponse.parse(publicProduct(product)));
-  },
-);
+protectedRouter.post("/business/stores/:storeId/products", async (req, res): Promise<void> => {
+  const params = CreateBusinessProductParams.safeParse(req.params);
+  const body = CreateBusinessProductBody.safeParse(req.body);
+  if (!params.success) return void res.status(400).json({ error: params.error.message });
+  if (!body.success) return void res.status(400).json({ error: body.error.message });
+  const client = clientFor(res);
+  if (await storeRole(client, userFor(res), params.data.storeId) !== "owner") return void res.status(403).json({ error: "Store owner membership required" });
+  const { data: store, error: storeError } = await client.from("stores").select("id").eq("id", params.data.storeId).maybeSingle();
+  if (storeError) throw storeError;
+  if (!store) return void res.status(404).json({ error: "Store not found" });
+  const { data: product, error } = await client.from("products").insert({
+    id: randomUUID(), store_id: store.id, name: body.data.name.trim(), category: body.data.category.trim(),
+    gender: body.data.gender ?? "men", description: body.data.description, image_url: body.data.imageUrl.trim(),
+    price_cents: Math.round(body.data.price * 100), unit: body.data.unit.trim(), featured: body.data.featured ?? false,
+    in_stock: body.data.inStock ?? true, specifications: body.data.specifications ?? [], sizes: body.data.sizes,
+    color_options: body.data.colorOptions ?? [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: body.data.imageUrl.trim() }],
+  }).select("*").single();
+  if (error) throw error;
+  const { count, error: countError } = await client.from("products").select("id", { count: "exact", head: true }).eq("store_id", store.id);
+  if (!countError) await client.from("stores").update({ product_count: count ?? 0 }).eq("id", store.id);
+  res.status(201).json(CreateBusinessProductResponse.parse(productPayload(product)));
+});
 
-protectedRouter.patch(
-  "/business/stores/:storeId/products/:productId",
-  async (req, res): Promise<void> => {
-    const params = UpdateBusinessProductParams.safeParse(req.params);
-    const body = UpdateBusinessProductBody.safeParse(req.body);
-    if (!params.success) {
-      res.status(400).json({ error: params.error.message });
-      return;
+protectedRouter.patch("/business/stores/:storeId/products/:productId", async (req, res): Promise<void> => {
+  const params = UpdateBusinessProductParams.safeParse(req.params);
+  const body = UpdateBusinessProductBody.safeParse(req.body);
+  if (!params.success) return void res.status(400).json({ error: params.error.message });
+  if (!body.success || !Object.keys(body.data ?? {}).length) return void res.status(400).json({ error: body.success ? "At least one product field is required" : body.error.message });
+  const client = clientFor(res);
+  if (await storeRole(client, userFor(res), params.data.storeId) !== "owner") return void res.status(403).json({ error: "Store owner membership required" });
+  const { data: existing, error: existingError } = await client.from("products").select("*").eq("id", params.data.productId).eq("store_id", params.data.storeId).maybeSingle();
+  if (existingError) throw existingError;
+  if (!existing) return void res.status(404).json({ error: "Product not found" });
+  const patch: Record<string, unknown> = {};
+  const keys: Array<[keyof typeof body.data, string]> = [
+    ["name","name"],["category","category"],["gender","gender"],["description","description"],
+    ["unit","unit"],["featured","featured"],["inStock","in_stock"],["specifications","specifications"],
+    ["sizes","sizes"],["colorOptions","color_options"],
+  ];
+  for (const [source, target] of keys) if (body.data[source] !== undefined) patch[target] = body.data[source];
+  if (body.data.price !== undefined) patch.price_cents = Math.round(body.data.price * 100);
+  if (body.data.imageUrl !== undefined) {
+    patch.image_url = body.data.imageUrl.trim();
+    if (body.data.colorOptions === undefined) {
+      const colors = existing.color_options?.length ? [...existing.color_options] : [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: existing.image_url }];
+      colors[0] = { ...colors[0], imageUrl: body.data.imageUrl.trim() };
+      patch.color_options = colors;
     }
-    if (!body.success || Object.keys(body.data ?? {}).length === 0) {
-      res.status(400).json({
-        error: body.success ? "At least one product field is required" : body.error.message,
-      });
-      return;
-    }
-    const userId = res.locals.userId as string;
-    const role = await getStoreRole(userId, params.data.storeId);
-    if (role !== "owner") {
-      res.status(403).json({ error: "Store owner membership required" });
-      return;
-    }
-    const [existingProduct] = await db
-      .select()
-      .from(productsTable)
-      .where(
-        and(
-          eq(productsTable.id, params.data.productId),
-          eq(productsTable.storeId, params.data.storeId),
-        ),
-      )
-      .limit(1);
-    const updatedImageUrl = body.data.imageUrl?.trim();
-    const patch = {
-      ...body.data,
-      ...(body.data.name !== undefined ? { name: body.data.name.trim() } : {}),
-      ...(body.data.category !== undefined
-        ? { category: body.data.category.trim() }
-        : {}),
-      ...(body.data.imageUrl !== undefined
-        ? { imageUrl: body.data.imageUrl.trim() }
-        : {}),
-      ...(body.data.unit !== undefined ? { unit: body.data.unit.trim() } : {}),
-      ...(body.data.price !== undefined
-        ? { priceCents: Math.round(body.data.price * 100) }
-        : {}),
-      ...(body.data.colorOptions === undefined &&
-      updatedImageUrl !== undefined &&
-      existingProduct
-        ? {
-            colorOptions: existingProduct.colorOptions.map((option, index) =>
-              index === 0 ? { ...option, imageUrl: updatedImageUrl } : option,
-            ),
-          }
-        : {}),
-    };
-    delete (patch as Partial<typeof body.data>).price;
-    const [product] = await db
-      .update(productsTable)
-      .set(patch)
-      .where(
-        and(
-          eq(productsTable.id, params.data.productId),
-          eq(productsTable.storeId, params.data.storeId),
-        ),
-      )
-      .returning();
-    if (!product) {
-      res.status(404).json({ error: "Product not found" });
-      return;
-    }
-    res.json(UpdateBusinessProductResponse.parse(publicProduct(product)));
-  },
-);
+  }
+  const { data: product, error } = await client.from("products").update(patch).eq("id", existing.id).eq("store_id", params.data.storeId).select("*").single();
+  if (error) throw error;
+  res.json(UpdateBusinessProductResponse.parse(productPayload(product)));
+});
 
-protectedRouter.get(
-  "/business/stores/:storeId/orders",
-  async (req, res): Promise<void> => {
-    const params = ListBusinessOrdersParams.safeParse(req.params);
-    if (!params.success) {
-      res.status(400).json({ error: params.error.message });
-      return;
-    }
-    const role = await getStoreRole(
-      res.locals.userId as string,
-      params.data.storeId,
-    );
-    if (!role) {
-      res.status(403).json({ error: "Store membership required" });
-      return;
-    }
-    const orders = await db
-      .select({ id: ordersTable.id })
-      .from(ordersTable)
-      .where(eq(ordersTable.storeId, params.data.storeId))
-      .orderBy(desc(ordersTable.createdAt));
-    const payloads = await Promise.all(
-      orders.map(({ id }) => businessOrderPayload(id)),
-    );
-    res.json(ListBusinessOrdersResponse.parse(payloads.filter(Boolean)));
-  },
-);
+protectedRouter.get("/business/stores/:storeId/orders", async (req, res): Promise<void> => {
+  const params = ListBusinessOrdersParams.safeParse(req.params);
+  if (!params.success) return void res.status(400).json({ error: params.error.message });
+  const client = clientFor(res);
+  if (!await storeRole(client, userFor(res), params.data.storeId)) return void res.status(403).json({ error: "Store membership required" });
+  const { data: orders, error } = await client.from("orders").select("*").eq("store_id", params.data.storeId).order("created_at", { ascending: false });
+  if (error) throw error;
+  const payloads = await Promise.all((orders ?? []).map((order: any) => businessOrderPayload(client, order)));
+  res.json(ListBusinessOrdersResponse.parse(payloads));
+});
 
-protectedRouter.patch(
-  "/business/orders/:orderId",
-  async (req, res): Promise<void> => {
-    const params = UpdateBusinessOrderParams.safeParse(req.params);
-    const body = UpdateBusinessOrderBody.safeParse(req.body);
-    if (!params.success) {
-      res.status(400).json({ error: params.error.message });
-      return;
-    }
-    if (!body.success) {
-      res.status(400).json({ error: body.error.message });
-      return;
-    }
-    const [order] = await db
-      .select()
-      .from(ordersTable)
-      .where(eq(ordersTable.id, params.data.orderId))
-      .limit(1);
-    if (!order) {
-      res.status(404).json({ error: "Order not found" });
-      return;
-    }
-    const userId = res.locals.userId as string;
-    const role = await getStoreRole(userId, order.storeId);
-    if (!role) {
-      res.status(403).json({ error: "Store membership required" });
-      return;
-    }
-    const allowedNext: Record<string, string[]> = {
-      received: ["preparing"],
-      preparing: ["ready"],
-      ready: ["completed"],
-      completed: [],
-    };
-    if (
-      body.data.status !== order.status &&
-      !allowedNext[order.status]?.includes(body.data.status)
-    ) {
-      res.status(409).json({ error: "Order status cannot move backwards" });
-      return;
-    }
-    if (body.data.status === "ready" || body.data.status === "completed") {
-      const items = await db
-        .select()
-        .from(orderItemsTable)
-        .where(eq(orderItemsTable.orderId, order.id));
-      if (items.some((item) => !item.verifiedAt)) {
-        res.status(409).json({ error: "Verify every product before advancing this order" });
-        return;
-      }
-    }
-    if (body.data.status === "completed" && order.paymentStatus !== "paid") {
-      res.status(409).json({ error: "Payment must be confirmed before completing the order" });
-      return;
-    }
-    await db
-      .update(ordersTable)
-      .set({ status: body.data.status })
-      .where(eq(ordersTable.id, order.id));
-    const payload = await businessOrderPayload(order.id);
-    if (!payload) {
-      res.status(404).json({ error: "Order not found" });
-      return;
-    }
-    res.json(UpdateBusinessOrderResponse.parse(payload));
-  },
-);
+protectedRouter.patch("/business/orders/:orderId", async (req, res): Promise<void> => {
+  const params = UpdateBusinessOrderParams.safeParse(req.params);
+  const body = UpdateBusinessOrderBody.safeParse(req.body);
+  if (!params.success) return void res.status(400).json({ error: params.error.message });
+  if (!body.success) return void res.status(400).json({ error: body.error.message });
+  const client = clientFor(res);
+  const { data: order, error } = await client.from("orders").select("*").eq("id", params.data.orderId).maybeSingle();
+  if (error) throw error;
+  if (!order) return void res.status(404).json({ error: "Order not found" });
+  if (!await storeRole(client, userFor(res), order.store_id)) return void res.status(403).json({ error: "Store membership required" });
+  const current = toStatus(order.status);
+  const allowedNext: Record<string, string[]> = { received: ["preparing"], preparing: ["ready"], ready: ["completed"], completed: [] };
+  if (body.data.status !== current && !allowedNext[current]?.includes(body.data.status)) return void res.status(409).json({ error: "Order status cannot move backwards" });
+  if (body.data.status === "ready" || body.data.status === "completed") {
+    const { data: items, error: itemsError } = await client.from("order_items").select("verified_at").eq("order_id", order.id);
+    if (itemsError) throw itemsError;
+    if ((items ?? []).some((item: any) => !item.verified_at)) return void res.status(409).json({ error: "Verify every product before advancing this order" });
+  }
+  if (body.data.status === "completed" && order.payment_status !== "paid") return void res.status(409).json({ error: "Payment must be confirmed before completing the order" });
+  const { data: updated, error: updateError } = await client.from("orders").update({ status: fromStatus(body.data.status), updated_at: new Date().toISOString() }).eq("id", order.id).select("*").single();
+  if (updateError) throw updateError;
+  res.json(UpdateBusinessOrderResponse.parse(await businessOrderPayload(client, updated)));
+});
 
-protectedRouter.patch(
-  "/business/orders/:orderId/items/:itemId",
-  async (req, res): Promise<void> => {
-    const params = UpdateBusinessOrderItemParams.safeParse(req.params);
-    const body = UpdateBusinessOrderItemBody.safeParse(req.body);
-    if (!params.success) {
-      res.status(400).json({ error: params.error.message });
-      return;
-    }
-    if (!body.success) {
-      res.status(400).json({ error: body.error.message });
-      return;
-    }
-    const [order] = await db
-      .select()
-      .from(ordersTable)
-      .where(eq(ordersTable.id, params.data.orderId))
-      .limit(1);
-    if (!order) {
-      res.status(404).json({ error: "Order not found" });
-      return;
-    }
-    const userId = res.locals.userId as string;
-    const role = await getStoreRole(userId, order.storeId);
-    if (!role) {
-      res.status(403).json({ error: "Store membership required" });
-      return;
-    }
-    if (order.status === "completed") {
-      res.status(409).json({ error: "Completed orders cannot be changed" });
-      return;
-    }
-    const [item] = await db
-      .update(orderItemsTable)
-      .set({
-        verifiedAt: body.data.verified ? new Date() : null,
-        verifiedByUserId: body.data.verified ? userId : null,
-      })
-      .where(
-        and(
-          eq(orderItemsTable.id, params.data.itemId),
-          eq(orderItemsTable.orderId, order.id),
-        ),
-      )
-      .returning();
-    if (!item) {
-      res.status(404).json({ error: "Order item not found" });
-      return;
-    }
-    if (!body.data.verified && order.status === "ready") {
-      await db
-        .update(ordersTable)
-        .set({ status: "preparing" })
-        .where(eq(ordersTable.id, order.id));
-    }
-    res.json(
-      UpdateBusinessOrderItemResponse.parse({
-        id: item.id,
-        name: item.name,
-        imageUrl: item.imageUrl,
-        unit: item.unit,
-        size: item.size,
-        color: item.color,
-        price: item.price,
-        quantity: item.quantity,
-        lineTotal: item.lineTotal,
-        verifiedAt: item.verifiedAt?.toISOString() ?? null,
-      }),
-    );
-  },
-);
+protectedRouter.patch("/business/orders/:orderId/items/:itemId", async (req, res): Promise<void> => {
+  const params = UpdateBusinessOrderItemParams.safeParse(req.params);
+  const body = UpdateBusinessOrderItemBody.safeParse(req.body);
+  if (!params.success) return void res.status(400).json({ error: params.error.message });
+  if (!body.success) return void res.status(400).json({ error: body.error.message });
+  const client = clientFor(res);
+  const { data: order, error } = await client.from("orders").select("*").eq("id", params.data.orderId).maybeSingle();
+  if (error) throw error;
+  if (!order) return void res.status(404).json({ error: "Order not found" });
+  if (!await storeRole(client, userFor(res), order.store_id)) return void res.status(403).json({ error: "Store membership required" });
+  if (toStatus(order.status) === "completed") return void res.status(409).json({ error: "Completed orders cannot be changed" });
+  const verifiedAt = body.data.verified ? new Date().toISOString() : null;
+  const { data: item, error: itemError } = await client.from("order_items").update({ verified_at: verifiedAt, verified_by_user_id: body.data.verified ? userFor(res) : null }).eq("id", params.data.itemId).eq("order_id", order.id).select("*").maybeSingle();
+  if (itemError) throw itemError;
+  if (!item) return void res.status(404).json({ error: "Order item not found" });
+  if (!body.data.verified && toStatus(order.status) === "ready") await client.from("orders").update({ status: "processing", updated_at: new Date().toISOString() }).eq("id", order.id);
+  res.json(UpdateBusinessOrderItemResponse.parse({
+    id: item.id, name: item.product_name, imageUrl: item.image_url, unit: item.unit,
+    size: item.size, color: item.color, price: Number(item.unit_price), quantity: item.quantity,
+    lineTotal: Number(item.line_total), verifiedAt: item.verified_at,
+  }));
+});
 
 router.use(protectedRouter);
 export default router;

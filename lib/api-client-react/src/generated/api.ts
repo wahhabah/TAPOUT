@@ -44,6 +44,7 @@ import type {
   FavoriteResult,
   Favorites,
   HealthStatus,
+  LatestChatConversation,
   LatestExitVerification,
   ListProductsParams,
   ListStoresParams,
@@ -288,6 +289,107 @@ export const useSendChatbotMessage = <TError = ErrorType<ErrorEnvelope>,
       > => {
       return useMutation(getSendChatbotMessageMutationOptions(options), queryClient);
     }
+
+export const getGetLatestChatConversationUrl = () => {
+
+
+
+
+  return `/api/chatbot/conversations/latest`
+}
+
+/**
+ * @summary Get the signed-in user’s latest saved conversation
+ */
+export const getLatestChatConversation = async ( options?: Parameters<typeof customFetch>[1]): Promise<LatestChatConversation> => {
+
+  return customFetch<LatestChatConversation>(getGetLatestChatConversationUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLatestChatConversationQueryKey = () => {
+    return [
+    `/api/chatbot/conversations/latest`
+    ] as const;
+    }
+
+
+export const getGetLatestChatConversationQueryOptions = <TData = Awaited<ReturnType<typeof getLatestChatConversation>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLatestChatConversation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLatestChatConversationQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLatestChatConversation>>> = ({ signal }) => getLatestChatConversation({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLatestChatConversation>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLatestChatConversationQueryResult = NonNullable<Awaited<ReturnType<typeof getLatestChatConversation>>>
+export type GetLatestChatConversationQueryError = ErrorType<void>
+
+
+/** @summary Get the signed-in user’s latest saved conversation */
+export function useGetLatestChatConversation<TData = Awaited<ReturnType<typeof getLatestChatConversation>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLatestChatConversation>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLatestChatConversation>>,
+          TError,
+          Awaited<ReturnType<typeof getLatestChatConversation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get the signed-in user’s latest saved conversation */
+export function useGetLatestChatConversation<TData = Awaited<ReturnType<typeof getLatestChatConversation>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLatestChatConversation>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLatestChatConversation>>,
+          TError,
+          Awaited<ReturnType<typeof getLatestChatConversation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get the signed-in user’s latest saved conversation */
+export function useGetLatestChatConversation<TData = Awaited<ReturnType<typeof getLatestChatConversation>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLatestChatConversation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get the signed-in user’s latest saved conversation */
+export function useGetLatestChatConversation<TData = Awaited<ReturnType<typeof getLatestChatConversation>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLatestChatConversation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLatestChatConversationQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetPublicObjectUrl = (filePath: string,) => {
 
@@ -2625,7 +2727,7 @@ export const useUpdateBusinessOrder = <TError = ErrorType<void>,
     }
 
 export const getUpdateBusinessOrderItemUrl = (orderId: string,
-    itemId: number,) => {
+    itemId: string,) => {
 
 
 
@@ -2637,7 +2739,7 @@ export const getUpdateBusinessOrderItemUrl = (orderId: string,
  * @summary Record a simulated product verification
  */
 export const updateBusinessOrderItem = async (orderId: string,
-    itemId: number,
+    itemId: string,
     businessOrderItemUpdate: BusinessOrderItemUpdate, options?: Parameters<typeof customFetch>[1]): Promise<BusinessOrderItem> => {
 
   return customFetch<BusinessOrderItem>(getUpdateBusinessOrderItemUrl(orderId,itemId),
@@ -2685,7 +2787,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateBusinessOrderItemMutationResult = NonNullable<Awaited<ReturnType<typeof updateBusinessOrderItem>>>
     export type UpdateBusinessOrderItemMutationBody = BodyType<BusinessOrderItemUpdate>
     export type UpdateBusinessOrderItemMutationError = ErrorType<void>
-    export type UpdateBusinessOrderItemMutationVariables = {orderId: string;itemId: number;data: BodyType<BusinessOrderItemUpdate>}
+    export type UpdateBusinessOrderItemMutationVariables = {orderId: string;itemId: string;data: BodyType<BusinessOrderItemUpdate>}
 
     /** @summary Record a simulated product verification */
 export const useUpdateBusinessOrderItem = <TError = ErrorType<void>,
@@ -2872,7 +2974,7 @@ export const useAssignBusinessMembership = <TError = ErrorType<void>,
       return useMutation(getAssignBusinessMembershipMutationOptions(options), queryClient);
     }
 
-export const getRemoveBusinessMembershipUrl = (membershipId: number,) => {
+export const getRemoveBusinessMembershipUrl = (membershipId: string,) => {
 
 
 
@@ -2883,7 +2985,7 @@ export const getRemoveBusinessMembershipUrl = (membershipId: number,) => {
 /**
  * @summary Remove a store membership
  */
-export const removeBusinessMembership = async (membershipId: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+export const removeBusinessMembership = async (membershipId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
   return customFetch<void>(getRemoveBusinessMembershipUrl(membershipId),
   {
@@ -2930,7 +3032,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RemoveBusinessMembershipMutationResult = NonNullable<Awaited<ReturnType<typeof removeBusinessMembership>>>
 
     export type RemoveBusinessMembershipMutationError = ErrorType<void>
-    export type RemoveBusinessMembershipMutationVariables = {membershipId: number}
+    export type RemoveBusinessMembershipMutationVariables = {membershipId: string}
 
     /** @summary Remove a store membership */
 export const useRemoveBusinessMembership = <TError = ErrorType<void>,

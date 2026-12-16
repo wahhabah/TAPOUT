@@ -1,13 +1,13 @@
 import { GoogleGenAI } from "@google/genai";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { rateLimit } from "express-rate-limit";
-import { Router, type IRouter } from "express";
-import { SendChatbotMessageBody, SendChatbotMessageResponse } from "@workspace/api-zod";
-import { db, productsTable, storesTable } from "@workspace/db";
+import { Router, type IRouter, type Response } from "express";
+import { GetLatestChatConversationResponse, SendChatbotMessageBody, SendChatbotMessageResponse } from "@workspace/api-zod";
+import { optionalAuth } from "../middlewares/requireAuth";
+import { publicSupabase } from "../lib/supabase";
+import type { SupabaseDatabaseClient } from "../lib/supabase";
 
 const router: IRouter = Router();
 const model = "gemini-4-neon";
-const apparelStoreFilter = sql`lower(${storesTable.category}) IN ('menswear', 'fashion', 'clothing', 'apparel', 'sneakers')`;
 let geminiQuotaBlockedUntil = 0;
 
 type CatalogSnapshot = {
@@ -32,39 +32,81 @@ const chatRateLimit = rateLimit({
   legacyHeaders: false,
   message: { error: "Please wait a few minutes before sending more messages." },
 });
+type ChatMessage = { role: "user" | "assistant"; content: string };
+type AuthenticatedChatUser = { id: string; is_anonymous?: boolean };
+
+function chatClientFor(res: Response): SupabaseDatabaseClient {
+  return res.locals.supabase as SupabaseDatabaseClient;
+}
+function signedInUser(res: Response): AuthenticatedChatUser | null {
+  const user = res.locals.user as AuthenticatedChatUser | undefined;
+  return user && !user.is_anonymous ? user : null;
+}
+
+async function saveConversation(
+  res: Response,
+  userId: string,
+  requestedConversationId: string | null | undefined,
+  userMessage: string,
+  assistantMessage: string,
+): Promise<string> {
+  const client = chatClientFor(res);
+  let conversationId = requestedConversationId;
+  if (conversationId) {
+    const { data, error } = await client.from("chat_conversations")
+      .select("id").eq("id", conversationId).eq("user_id", userId).maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error("Conversation not found");
+  } else {
+    const { data, error } = await client.from("chat_conversations")
+      .insert({ user_id: userId, title: userMessage.slice(0, 120) })
+      .select("id").single();
+    if (error) throw error;
+    conversationId = data.id;
+  }
+  if (!conversationId) throw new Error("Conversation could not be created");
+
+  const userMessageAt = Date.now();
+  const { error: messagesError } = await client.from("chat_messages").insert([
+    { conversation_id: conversationId, user_id: userId, role: "user", content: userMessage, created_at: new Date(userMessageAt).toISOString() },
+    { conversation_id: conversationId, user_id: userId, role: "assistant", content: assistantMessage, created_at: new Date(userMessageAt + 1).toISOString() },
+  ]);
+  if (messagesError) throw messagesError;
+  const { error: conversationError } = await client.from("chat_conversations")
+    .update({ updated_at: new Date().toISOString() }).eq("id", conversationId).eq("user_id", userId);
+  if (conversationError) throw conversationError;
+  return conversationId;
+}
 
 async function getCatalogSnapshot(): Promise<CatalogSnapshot> {
-  const stores = await db
-    .select({
-      name: storesTable.name,
-      category: storesTable.category,
-      location: storesTable.location,
-    })
-    .from(storesTable)
-    .where(apparelStoreFilter)
-    .orderBy(asc(storesTable.name));
-
-  const products = await db
-    .select({
-      name: productsTable.name,
-      category: productsTable.category,
-      description: productsTable.description,
-      priceCents: productsTable.priceCents,
-      sizes: productsTable.sizes,
-      colorOptions: productsTable.colorOptions,
-      inStock: productsTable.inStock,
-      featured: productsTable.featured,
-      storeName: storesTable.name,
-    })
-    .from(productsTable)
-    .innerJoin(storesTable, eq(productsTable.storeId, storesTable.id))
-    .where(and(apparelStoreFilter, eq(productsTable.inStock, true)))
-    .orderBy(desc(productsTable.featured), asc(productsTable.name))
-    .limit(40);
-
-  const storeLines = stores.map(
-    (store) => `- ${store.name} (${store.category}; ${store.location})`,
+  const { data: storeRows, error: storeError } = await publicSupabase
+    .from("stores").select("id,name,category,location").order("name");
+  if (storeError) throw storeError;
+  const stores = (storeRows ?? []).filter((store) =>
+    ["menswear", "fashion", "clothing", "apparel", "sneakers"].includes(store.category.toLowerCase()),
   );
+  const storeNames = new Map(stores.map((store) => [store.id, store.name]));
+  const { data: productRows, error: productError } = await publicSupabase
+    .from("products")
+    .select("name,category,description,price_cents,sizes,color_options,in_stock,featured,store_id")
+    .eq("in_stock", true)
+    .order("featured", { ascending: false })
+    .order("name")
+    .limit(40);
+  if (productError) throw productError;
+  const products = (productRows ?? [])
+    .filter((product) => storeNames.has(product.store_id))
+    .map((product) => ({
+      name: product.name,
+      category: product.category,
+      description: product.description,
+      priceCents: product.price_cents,
+      sizes: product.sizes ?? [],
+      colorOptions: product.color_options ?? [],
+      inStock: product.in_stock,
+      featured: product.featured,
+      storeName: storeNames.get(product.store_id)!,
+    }));
   return { stores, products };
 }
 
@@ -106,8 +148,8 @@ function buildFallbackReply(message: string, catalog: CatalogSnapshot): string {
     (has("tapout") && has("work", "shop"))
   ) {
     return isArabic
-      ? "تصفّح متاجر TAPOUT، افتح المنتج، اختر اللون والمقاس المتاحين، ثم أضفه إلى السلة. ينشئ إتمام الطلب طلبك وإيصالاً رقمياً، لكن الدفع يبقى معلّقاً لأن الدفع الإلكتروني غير مفعّل حالياً. يمكن للزوار التصفح أيضاً؛ سجّل الدخول لمزامنة بيانات حسابك بين الأجهزة."
-      : "Browse TAPOUT stores, open a product, choose an available color and size, and add it to your basket. Checkout creates an order and digital receipt, but payment stays pending because online payments are not enabled. Guests can browse too; sign in to sync account data across devices.";
+      ? "تصفّح متاجر TAPOUT، افتح المنتج، اختر اللون والمقاس المتاحين، ثم أضفه إلى السلة. ينشئ إتمام الطلب طلبك وإيصالاً رقمياً، لكن الدفع يبقى معلّقاً لأن الدفع الإلكتروني غير مفعّل حالياً. يمكن للزائر التسوق كضيف، ثم إنشاء حساب من الجلسة نفسها للاحتفاظ بالسلة والطلبات."
+      : "Browse TAPOUT stores, open a product, choose an available color and size, and add it to your basket. Checkout creates an order and digital receipt, but payment stays pending because online payments are not enabled. Guests can shop first, then create an account from the same session to keep their basket and orders.";
   }
 
   if (
@@ -123,8 +165,8 @@ function buildFallbackReply(message: string, catalog: CatalogSnapshot): string {
 
   if (has("guest", "without an account", "without account", "زائر", "بدون حساب")) {
     return isArabic
-      ? "يمكنك تصفّح المتاجر والمنتجات كزائر. تبقى السلة والإيصالات المحفوظة محلياً على هذا الجهاز؛ سجّل الدخول لمزامنة بيانات حسابك بين الأجهزة."
-      : "You can browse stores and products as a guest. Guest basket and receipt data stays on this device; sign in to sync account data across devices.";
+      ? "يمكنك تصفّح المتاجر والمنتجات وإضافة المنتجات إلى سلتك كزائر. تُحفظ سلتك وطلباتك في Supabase ضمن جلسة الزائر، ويمكنك إنشاء حساب للاحتفاظ بها."
+      : "You can browse stores and add products to your basket as a guest. Your basket and orders are stored in Supabase under your guest session; create an account to keep them.";
   }
 
   if (has("store", "stores", "shop", "shops", "متجر", "متاجر", "المتاجر")) {
@@ -234,6 +276,41 @@ function buildFallbackReply(message: string, catalog: CatalogSnapshot): string {
     : "I can help you find clothing and sneaker stores, products, sizes, colors, and prices. Tell me the item, store, or category you’re looking for.";
 }
 
+router.use(optionalAuth);
+
+router.get("/chatbot/conversations/latest", async (_req, res): Promise<void> => {
+  const user = signedInUser(res);
+  if (!user) {
+    res.json(GetLatestChatConversationResponse.parse({ conversationId: null, messages: [] }));
+    return;
+  }
+  const client = chatClientFor(res);
+  const { data: conversation, error: conversationError } = await client
+    .from("chat_conversations")
+    .select("id")
+    .eq("user_id", user.id)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (conversationError) throw conversationError;
+  if (!conversation) {
+    res.json(GetLatestChatConversationResponse.parse({ conversationId: null, messages: [] }));
+    return;
+  }
+  const { data: rows, error: messagesError } = await client
+    .from("chat_messages")
+    .select("role,content")
+    .eq("conversation_id", conversation.id)
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(16);
+  if (messagesError) throw messagesError;
+  res.json(GetLatestChatConversationResponse.parse({
+    conversationId: conversation.id,
+    messages: (rows ?? []).reverse(),
+  }));
+});
+
 router.post("/chatbot/message", chatRateLimit, async (req, res): Promise<void> => {
   const apiKey = process.env.GEMINI_API_KEY;
 
@@ -256,6 +333,31 @@ router.post("/chatbot/message", chatRateLimit, async (req, res): Promise<void> =
     res.status(400).json({ error: "The latest chat message must be from the user." });
     return;
   }
+  const user = signedInUser(res);
+  let contextMessages: ChatMessage[] = messages;
+  if (user && parsed.data.conversationId) {
+    const client = chatClientFor(res);
+    const { data: conversation, error: conversationError } = await client
+      .from("chat_conversations")
+      .select("id")
+      .eq("id", parsed.data.conversationId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (conversationError) throw conversationError;
+    if (!conversation) {
+      res.status(404).json({ error: "Conversation not found" });
+      return;
+    }
+    const { data: rows, error: messagesError } = await client
+      .from("chat_messages")
+      .select("role,content")
+      .eq("conversation_id", conversation.id)
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(15);
+    if (messagesError) throw messagesError;
+    contextMessages = [...(rows ?? []).reverse() as ChatMessage[], latestMessage];
+  }
 
   let catalog: CatalogSnapshot = { stores: [], products: [] };
   try {
@@ -268,18 +370,41 @@ router.post("/chatbot/message", chatRateLimit, async (req, res): Promise<void> =
   }
 
   const fallbackQuery = [
-    ...messages.slice(0, -1).filter((message) => message.role === "user").slice(-1),
+    ...contextMessages.slice(0, -1).filter((message) => message.role === "user").slice(-1),
     latestMessage,
   ]
     .map((message) => message.content)
     .join(" ");
-  const useCatalogFallback = () => {
+  const respondWithReply = async (reply: string): Promise<void> => {
+    const safeReply = reply.length > 1200 ? `${reply.slice(0, 1197)}...` : reply;
+    let conversationId: string | null = null;
+    if (user) {
+      try {
+        conversationId = await saveConversation(
+          res,
+          user.id,
+          parsed.data.conversationId,
+          latestMessage.content,
+          safeReply,
+        );
+      } catch (error) {
+        req.log.error(
+          { errorType: error instanceof Error ? error.name : "UnknownError" },
+          "Could not save chatbot conversation",
+        );
+        res.status(503).json({ error: "The reply could not be saved. Please try again." });
+        return;
+      }
+    }
+    res.json(SendChatbotMessageResponse.parse({ reply: safeReply, conversationId }));
+  };
+  const useCatalogFallback = async () => {
     const reply = buildFallbackReply(fallbackQuery, catalog);
-    res.json(SendChatbotMessageResponse.parse({ reply }));
+    await respondWithReply(reply);
   };
 
   if (!apiKey || Date.now() < geminiQuotaBlockedUntil) {
-    useCatalogFallback();
+    await useCatalogFallback();
     return;
   }
 
@@ -288,7 +413,7 @@ router.post("/chatbot/message", chatRateLimit, async (req, res): Promise<void> =
     const ai = new GoogleGenAI({ apiKey });
     const result = await ai.models.generateContent({
       model,
-      contents: messages.map((message) => ({
+      contents: contextMessages.map((message) => ({
         role: message.role === "assistant" ? "model" : "user",
         parts: [{ text: message.content }],
       })),
@@ -311,7 +436,7 @@ router.post("/chatbot/message", chatRateLimit, async (req, res): Promise<void> =
       return;
     }
 
-    res.json(SendChatbotMessageResponse.parse({ reply }));
+    await respondWithReply(reply);
   } catch (error) {
     const providerError =
       error && typeof error === "object"
@@ -340,7 +465,7 @@ router.post("/chatbot/message", chatRateLimit, async (req, res): Promise<void> =
     if (providerError.status === 429 || providerError.status === "429") {
       geminiQuotaBlockedUntil = Date.now() + 5 * 60 * 1000;
     }
-    useCatalogFallback();
+    await useCatalogFallback();
   }
 });
 

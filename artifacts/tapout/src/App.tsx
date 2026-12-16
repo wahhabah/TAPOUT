@@ -1,9 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type MouseEvent as ReactMouseEvent } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
-import { ClerkProvider, Show, SignIn, SignUp, useClerk, useUser } from '@clerk/react';
-import { publishableKeyFromHost } from '@clerk/react/internal';
-import { shadcn } from '@clerk/themes';
-import { arSA } from '@clerk/localizations';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Check, Clock3, Download, Heart, MapPin, Menu, Minus, Moon,
@@ -21,6 +17,7 @@ import {
 import type { Product, ProductColorOption, Store } from '@workspace/api-client-react';
 import { LanguageProvider, useLanguage } from '@/lib/i18n';
 import { GuestStoreProvider, useGuestStore } from '@/lib/guest-store';
+import { Show, SignIn, SignUp, SupabaseAuthProvider, useSupabaseAuth, useUser } from '@/lib/supabase-auth';
 import { BusinessAdminPage, BusinessDashboardPage } from '@/components/business-dashboard';
 import { ChatbotWidget } from '@/components/chatbot-widget';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -29,28 +26,11 @@ import './index.css';
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
-const clerkPubKey = publishableKeyFromHost(window.location.hostname, import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
-const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 const stripBase = (path: string) => basePath && path.startsWith(basePath) ? path.slice(basePath.length) || '/' : path;
 const QrCamera = lazy(() => import('@/components/qr-camera'));
 
 function ThemeToggle() {
-  const {t}=useLanguage();
-  const [dark, setDark] = useState(() => localStorage.getItem('tapout-theme') === 'dark');
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark);
-    localStorage.setItem('tapout-theme', dark ? 'dark' : 'light');
-    window.dispatchEvent(new Event('tapout-theme-change'));
-  }, [dark]);
-  useEffect(() => {
-    const syncTheme = () => setDark(localStorage.getItem('tapout-theme') === 'dark');
-    window.addEventListener('tapout-theme-change', syncTheme);
-    window.addEventListener('storage', syncTheme);
-    return () => {
-      window.removeEventListener('tapout-theme-change', syncTheme);
-      window.removeEventListener('storage', syncTheme);
-    };
-  }, []);
+  const {t,dark,setDark}=useLanguage();
   return <button className="grid size-9 place-items-center rounded-full text-foreground/80 transition hover:bg-muted hover:text-primary" onClick={() => setDark(!dark)} aria-label={t("Toggle theme")} data-testid="button-theme-toggle">{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>;
 }
 
@@ -755,6 +735,7 @@ function GuestCartContents({bagMode=false}: {bagMode?:boolean}) {
 }
 function CartContents({bagMode=false}: {bagMode?:boolean}) {
   const {t,formatMoney}=useLanguage();
+  const {user}=useUser();
   const cart=useGetCart();const update=useUpdateCartItem();const remove=useRemoveCartItem();const clear=useClearCart();const checkout=useCheckout();const client=useQueryClient();const [,setLocation]=useLocation();
   const refresh=()=>Promise.all([client.invalidateQueries({queryKey:getGetCartQueryKey()}),client.invalidateQueries({queryKey:getGetShoppingSummaryQueryKey()})]);
   const mutate=(fn:()=>Promise<unknown>)=>void fn().then(()=>refresh());
@@ -791,6 +772,11 @@ function CartContents({bagMode=false}: {bagMode?:boolean}) {
         <div className="my-5 border-t border-border"/>
         <div className="flex items-end justify-between"><span className="text-sm font-bold">{t("Order total")}</span><span className="text-2xl font-extrabold">{formatMoney(c.subtotal)}</span></div>
         <p className="mt-4 rounded-xl bg-secondary/60 p-3 text-[11px] leading-5 text-secondary-foreground">{t("Payment is pending. This checkout submits your order; it does not process a payment.")}</p>
+        {user?.isAnonymous&&<div className="mt-3 rounded-xl border border-primary/20 bg-primary/[.04] p-3 text-[11px] leading-5 text-muted-foreground">
+          {t("Want to keep this basket in your account?")}
+          <Link href="/sign-up" className="ms-1 font-bold text-primary underline-offset-4 hover:underline" data-testid="link-guest-checkout-create-account">{t("Create an account")}</Link>
+          <span className="block">{t("You can still place this order as a guest.")}</span>
+        </div>}
         <button onClick={onCheckout} disabled={checkout.isPending} className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-50" data-testid="button-checkout">{checkout.isPending?t("Submitting order"):t("Continue to checkout")}<ArrowRight size={15}/></button>
         {checkout.isError&&<p className="mt-3 text-xs text-red-500" data-testid="status-checkout-error">{t("We couldn’t submit the order. Please try again.")}</p>}
         <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground"><ShieldCheck size={13}/>{t("Secure order details")}</div>
@@ -940,7 +926,7 @@ function GuestProfileContents() {
 }
 function ProfileContents() {
   const {t,formatDate}=useLanguage();
-  const {user,isLoaded}=useUser();const {signOut}=useClerk();
+  const {user,isLoaded}=useUser();const {signOut}=useSupabaseAuth();
   const [copiedUserId,setCopiedUserId]=useState(false);
   const summary=useGetShoppingSummary();
   const cart=useGetCart();
@@ -962,7 +948,7 @@ function ProfileContents() {
           <div className="rounded-xl bg-secondary/50 p-3 sm:col-span-2"><dt className="text-[10px] font-semibold text-muted-foreground">{t("Email address")}</dt><dd className="mt-1 break-all text-sm font-bold">{user?.primaryEmailAddress?.emailAddress||t('Not provided')}</dd></div>
         </dl>
         <div className="mt-3 rounded-xl border border-border p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2"><div><div className="text-[10px] font-semibold text-muted-foreground">{t("Your Clerk user ID")}</div><div className="mt-1 break-all font-mono text-xs font-bold">{user?.id}</div></div><button type="button" onClick={()=>{if(user?.id)void navigator.clipboard.writeText(user.id).then(()=>setCopiedUserId(true)).catch(()=>setCopiedUserId(false))}} className="rounded-full border border-border px-3 py-2 text-[11px] font-bold hover:border-primary/50">{t(copiedUserId?"Copied":"Copy ID")}</button></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><div className="text-[10px] font-semibold text-muted-foreground">{t("Your Supabase Auth user ID")}</div><div className="mt-1 break-all font-mono text-xs font-bold">{user?.id}</div></div><button type="button" onClick={()=>{if(user?.id)void navigator.clipboard.writeText(user.id).then(()=>setCopiedUserId(true)).catch(()=>setCopiedUserId(false))}} className="rounded-full border border-border px-3 py-2 text-[11px] font-bold hover:border-primary/50">{t(copiedUserId?"Copied":"Copy ID")}</button></div>
           <p className="mt-2 text-[10px] leading-4 text-muted-foreground">{t("Add this ID to TAPOUT_BUSINESS_ADMIN_USER_IDS in Replit environment settings to enable membership administration.")}</p>
         </div>
       </section>
@@ -988,7 +974,7 @@ function ProfileContents() {
       <p className="mt-1 text-sm text-muted-foreground">{t("Choose your appearance and manage your TAPOUT account.")}</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div className="flex items-center justify-between rounded-2xl border border-border p-4"><div><div className="text-sm font-bold">{t("Appearance")}</div><div className="mt-1 text-xs text-muted-foreground">{t("Switch between light and dark mode")}</div></div><ThemeToggle/></div>
-        <button onClick={()=>void signOut({redirectUrl:basePath||'/'})} className="flex items-center gap-3 rounded-2xl border border-border p-4 text-start hover:border-primary/50" data-testid="button-sign-out"><LogOut className="text-primary" size={18}/><span className="text-sm font-bold">{t("Sign out")}</span><ArrowRight className="ms-auto text-muted-foreground" size={15}/></button>
+          {user?.isAnonymous ? <Link href="/sign-up" className="flex items-center gap-3 rounded-2xl border border-border p-4 text-start hover:border-primary/50" data-testid="link-guest-create-account"><UserRound className="text-primary" size={18}/><span className="text-sm font-bold">{t("Create an account to keep this basket")}</span><ArrowRight className="ms-auto text-muted-foreground" size={15}/></Link> : <button onClick={()=>void signOut().then(()=>window.location.assign(basePath||'/'))} className="flex items-center gap-3 rounded-2xl border border-border p-4 text-start hover:border-primary/50" data-testid="button-sign-out"><LogOut className="text-primary" size={18}/><span className="text-sm font-bold">{t("Sign out")}</span><ArrowRight className="ms-auto text-muted-foreground" size={15}/></button>}
       </div>
     </section>
     <div className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -1018,7 +1004,7 @@ function AuthPage({children}: {children:ReactNode}) {
         <div className="mb-8 hidden lg:block"><div className="text-[10px] font-bold uppercase tracking-[.18em] text-primary">{t("Welcome to TAPOUT")}</div><h2 className="mt-2 text-2xl font-extrabold tracking-tight">{t("A faster way to shop.")}</h2></div>
         {children}
         <div className="mt-6 flex flex-col items-center gap-3">
-          <Link href="/stores" className="inline-flex w-full max-w-[440px] items-center justify-center gap-2 rounded-full border border-border bg-card px-5 py-3 text-sm font-bold text-foreground transition hover:border-primary/50 hover:text-primary" data-testid="link-continue-as-guest">{t("Continue as a guest")}<ArrowRight size={15}/></Link>
+          <Link href="/" className="inline-flex w-full max-w-[440px] items-center justify-center gap-2 rounded-full border border-border bg-card px-5 py-3 text-sm font-bold text-foreground transition hover:border-primary/50 hover:text-primary" data-testid="link-continue-as-guest">{t("Continue as a guest")}<ArrowRight size={15}/></Link>
           <div className="text-center text-xs text-muted-foreground">{t("By continuing, you agree to shop with clarity.")}</div>
         </div>
       </div>
@@ -1026,22 +1012,20 @@ function AuthPage({children}: {children:ReactNode}) {
   </div>;
 }
 
-function ClerkQueryCacheInvalidator() {
-  const { addListener } = useClerk();
+function SupabaseQueryCacheInvalidator() {
+  const { user, isLoaded } = useUser();
   const client = useQueryClient();
   const previousUser = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    const unsubscribe = addListener(({ user }) => {
-      const currentUser = user?.id ?? null;
-      if (previousUser.current !== undefined && previousUser.current !== currentUser) client.clear();
-      previousUser.current = currentUser;
-    });
-    return unsubscribe;
-  }, [addListener, client]);
+    if (!isLoaded) return;
+    const currentUser = user?.id ?? null;
+    if (previousUser.current !== undefined && previousUser.current !== currentUser) client.clear();
+    previousUser.current = currentUser;
+  }, [client, isLoaded, user?.id]);
   return null;
 }
 
-function WelcomeEntryPage({ onContinueGuest }: { onContinueGuest: () => void }) {
+function WelcomeEntryPage({ onContinueGuest, guestError }: { onContinueGuest: () => void | Promise<void>; guestError?: string }) {
   const { t, language } = useLanguage();
   return (
     <div className="grid min-h-[100dvh] bg-background lg:grid-cols-[1.05fr_.95fr]">
@@ -1107,6 +1091,7 @@ function WelcomeEntryPage({ onContinueGuest }: { onContinueGuest: () => void }) 
               )}
             </p>
 
+            {guestError && <p role="alert" className="mt-5 text-sm font-semibold text-red-600">{t(guestError)}</p>}
             <div className="mt-7 flex flex-col gap-3">
               <Link
                 href="/sign-in"
@@ -1148,22 +1133,16 @@ function WelcomeEntryPage({ onContinueGuest }: { onContinueGuest: () => void }) 
 
 function HomeRoute() {
   const { isLoaded, isSignedIn } = useUser();
-  const [guestEntered, setGuestEntered] = useState(() => {
+  const { continueAsGuest } = useSupabaseAuth();
+  const [guestError, setGuestError] = useState("");
+  const handleContinueGuest = useCallback(async () => {
+    setGuestError("");
     try {
-      return sessionStorage.getItem("tapout-guest-dismissed") === "1";
-    } catch {
-      return false;
+      await continueAsGuest();
+    } catch (error) {
+      setGuestError(error instanceof Error ? error.message : "Guest shopping is unavailable right now.");
     }
-  });
-
-  const handleContinueGuest = useCallback(() => {
-    try {
-      sessionStorage.setItem("tapout-guest-dismissed", "1");
-    } catch {
-      // Ignore storage errors
-    }
-    setGuestEntered(true);
-  }, []);
+  }, [continueAsGuest]);
 
   if (!isLoaded) {
     return (
@@ -1173,8 +1152,8 @@ function HomeRoute() {
     );
   }
 
-  if (!isSignedIn && !guestEntered) {
-    return <WelcomeEntryPage onContinueGuest={handleContinueGuest} />;
+  if (!isSignedIn) {
+    return <WelcomeEntryPage onContinueGuest={handleContinueGuest} guestError={guestError} />;
   }
 
   return <HomePage />;
@@ -1182,11 +1161,10 @@ function HomeRoute() {
 
 function BusinessDashboardRoute(){return <PageFrame><BusinessDashboardPage/></PageFrame>}
 function BusinessAdminRoute(){return <PageFrame><BusinessAdminPage/></PageFrame>}
-function ClerkRoutes() {
-  const {language}=useLanguage();
-  const [location,setLocation]=useLocation();
-  return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={{theme:shadcn,cssLayerName:'clerk',options:{logoPlacement:'inside',logoLinkUrl:basePath||'/',logoImageUrl:`${window.location.origin}${basePath}/logo.svg`},variables:{colorPrimary:'#2563EB',colorForeground:'#102b4a',colorMutedForeground:'#63758a',colorDanger:'#dc2626',colorBackground:'#ffffff',colorInput:'#f5f8fc',colorInputForeground:'#102b4a',colorNeutral:'#102b4a',fontFamily:language==='ar'?'Noto Sans Arabic, Manrope, sans-serif':'Manrope, sans-serif',borderRadius:'0.75rem'},elements:{rootBox:'w-full flex justify-center',cardBox:'bg-white rounded-2xl w-[440px] max-w-full overflow-hidden shadow-xl',card:'!shadow-none !border-0 !bg-transparent !rounded-none',footer:'!shadow-none !border-0 !bg-transparent !rounded-none',headerTitle:'text-[#102b4a] font-extrabold tracking-tight',headerSubtitle:'text-[#63758a]',socialButtonsBlockButtonText:'text-[#102b4a] font-semibold',formFieldLabel:'text-[#102b4a] font-semibold',footerActionLink:'text-[#2563EB] font-bold',footerActionText:'text-[#63758a]',dividerText:'text-[#63758a]',identityPreviewEditButton:'text-[#2563EB]',formFieldSuccessText:'text-emerald-700',alertText:'text-red-700',logoBox:'mb-2',logoImage:'rounded-xl',socialButtonsBlockButton:'border-[#dbe4ee] hover:bg-[#f2f7fd]',formButtonPrimary:'bg-[#2563EB] hover:bg-[#1d4ed8] font-bold',formFieldInput:'bg-[#f5f8fc] border-[#dbe4ee] text-[#102b4a]',footerAction:'bg-transparent',dividerLine:'bg-[#dbe4ee]',alert:'bg-red-50 border-red-200',otpCodeFieldInput:'border-[#dbe4ee] text-[#102b4a]',formFieldRow:'mb-4',main:'gap-5'}}} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={language==='ar'?arSA:{signIn:{start:{title:'Welcome back',subtitle:'Sign in to get back to your shops'}},signUp:{start:{title:'Make room for better shopping',subtitle:'Create your TAPOUT account'}}}} routerPush={to=>setLocation(stripBase(to))} routerReplace={to=>setLocation(stripBase(to),{replace:true})}>
-     <QueryClientProvider client={queryClient}><ClerkQueryCacheInvalidator/><div key={location} className="route-transition">
+function SupabaseRoutes() {
+  const [location]=useLocation();
+  return <QueryClientProvider client={queryClient}>
+      <SupabaseQueryCacheInvalidator/><div key={location} className="route-transition">
        <Switch>
          <Route path="/" component={HomeRoute}/><Route path="/stores" component={StoresPage}/><Route path="/stores/:storeId" component={StorePage}/><Route path="/products/:productId" component={ProductPage}/>
          <Route path="/scan" component={QRScannerPage}/><Route path="/bags" component={ShoppingBagsPage}/><Route path="/cart" component={CartPage}/>
@@ -1194,8 +1172,8 @@ function ClerkRoutes() {
          <Route path="/verification/:orderId" component={ExitVerificationPage}/><Route path="/purchases/:orderId" component={PurchaseDetailPage}/><Route path="/purchases" component={PurchasesPage}/><Route path="/favorites" component={FavoritesPage}/><Route path="/profile" component={ProfilePage}/>
          <Route path="/sign-in/*?" component={SignInPage}/><Route path="/sign-up/*?" component={SignUpPage}/><Route component={NotFound}/>
        </Switch>
-     </div><ChatbotWidget/></QueryClientProvider>
-  </ClerkProvider>;
+       </div><ChatbotWidget/>
+  </QueryClientProvider>;
 }
-function App() { if(!clerkPubKey) throw new Error('Missing VITE_CLERK_PUBLISHABLE_KEY in .env file'); return <LanguageProvider><GuestStoreProvider><WouterRouter base={basePath}><ClerkRoutes/></WouterRouter></GuestStoreProvider></LanguageProvider>; }
+function App() { return <SupabaseAuthProvider><LanguageProvider><GuestStoreProvider><WouterRouter base={basePath}><SupabaseRoutes/></WouterRouter></GuestStoreProvider></LanguageProvider></SupabaseAuthProvider>; }
 export default App;

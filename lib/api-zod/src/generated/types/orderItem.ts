@@ -7,7 +7,7 @@
  */
 
 export interface OrderItem {
-  id: number;
+  id: string;
   name: string;
   imageUrl: string;
   unit: string;

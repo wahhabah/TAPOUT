@@ -29,6 +29,7 @@ export const sendChatbotMessageBodyMessagesMax = 16;
 
 
 export const SendChatbotMessageBody = zod.object({
+  "conversationId": zod.uuid().nullish(),
   "messages": zod.array(zod.object({
   "role": zod.enum(['user', 'assistant']),
   "content": zod.string().min(sendChatbotMessageBodyMessagesItemContentMin).max(sendChatbotMessageBodyMessagesItemContentMax)
@@ -40,7 +41,25 @@ export const sendChatbotMessageResponseReplyMin = 1;
 
 
 export const SendChatbotMessageResponse = zod.object({
-  "reply": zod.string().min(sendChatbotMessageResponseReplyMin)
+  "reply": zod.string().min(sendChatbotMessageResponseReplyMin),
+  "conversationId": zod.uuid().nullable()
+})
+
+
+/**
+ * @summary Get the signed-in user’s latest saved conversation
+ */
+export const getLatestChatConversationResponseMessagesItemContentMin = 1;
+export const getLatestChatConversationResponseMessagesItemContentMax = 1200;
+
+
+
+export const GetLatestChatConversationResponse = zod.object({
+  "conversationId": zod.uuid().nullable(),
+  "messages": zod.array(zod.object({
+  "role": zod.enum(['user', 'assistant']),
+  "content": zod.string().min(getLatestChatConversationResponseMessagesItemContentMin).max(getLatestChatConversationResponseMessagesItemContentMax)
+}))
 })
 
 
@@ -727,7 +746,7 @@ export const ListOrdersResponseItem = zod.object({
   "sessionId": zod.string().nullable(),
   "sessionNumber": zod.string().nullable(),
   "items": zod.array(zod.object({
-  "id": zod.int(),
+  "id": zod.string(),
   "name": zod.string(),
   "imageUrl": zod.string(),
   "unit": zod.string(),
@@ -768,7 +787,7 @@ export const CheckoutResponse = zod.object({
   "sessionId": zod.string().nullable(),
   "sessionNumber": zod.string().nullable(),
   "items": zod.array(zod.object({
-  "id": zod.int(),
+  "id": zod.string(),
   "name": zod.string(),
   "imageUrl": zod.string(),
   "unit": zod.string(),
@@ -812,7 +831,7 @@ export const GetOrderResponse = zod.object({
   "sessionId": zod.string().nullable(),
   "sessionNumber": zod.string().nullable(),
   "items": zod.array(zod.object({
-  "id": zod.int(),
+  "id": zod.string(),
   "name": zod.string(),
   "imageUrl": zod.string(),
   "unit": zod.string(),
@@ -1209,7 +1228,7 @@ export const ListBusinessOrdersResponseItem = zod.object({
   "total": zod.number(),
   "createdAt": zod.coerce.date(),
   "items": zod.array(zod.object({
-  "id": zod.int(),
+  "id": zod.string(),
   "name": zod.string(),
   "imageUrl": zod.string(),
   "unit": zod.string(),
@@ -1245,7 +1264,7 @@ export const UpdateBusinessOrderResponse = zod.object({
   "total": zod.number(),
   "createdAt": zod.coerce.date(),
   "items": zod.array(zod.object({
-  "id": zod.int(),
+  "id": zod.string(),
   "name": zod.string(),
   "imageUrl": zod.string(),
   "unit": zod.string(),
@@ -1264,7 +1283,7 @@ export const UpdateBusinessOrderResponse = zod.object({
  */
 export const UpdateBusinessOrderItemParams = zod.object({
   "orderId": zod.coerce.string(),
-  "itemId": zod.coerce.number().int()
+  "itemId": zod.coerce.string()
 })
 
 export const UpdateBusinessOrderItemBody = zod.object({
@@ -1272,7 +1291,7 @@ export const UpdateBusinessOrderItemBody = zod.object({
 })
 
 export const UpdateBusinessOrderItemResponse = zod.object({
-  "id": zod.int(),
+  "id": zod.string(),
   "name": zod.string(),
   "imageUrl": zod.string(),
   "unit": zod.string(),
@@ -1289,7 +1308,7 @@ export const UpdateBusinessOrderItemResponse = zod.object({
  * @summary List store memberships as a platform administrator
  */
 export const ListBusinessMembershipsResponseItem = zod.object({
-  "id": zod.int(),
+  "id": zod.string(),
   "storeId": zod.string(),
   "storeName": zod.string(),
   "userId": zod.string(),
@@ -1315,7 +1334,7 @@ export const AssignBusinessMembershipBody = zod.object({
 })
 
 export const AssignBusinessMembershipResponse = zod.object({
-  "id": zod.int(),
+  "id": zod.string(),
   "storeId": zod.string(),
   "storeName": zod.string(),
   "userId": zod.string(),
@@ -1329,7 +1348,7 @@ export const AssignBusinessMembershipResponse = zod.object({
  * @summary Remove a store membership
  */
 export const RemoveBusinessMembershipParams = zod.object({
-  "membershipId": zod.coerce.number().int()
+  "membershipId": zod.coerce.string()
 })
 
 export const RemoveBusinessMembershipResponse = zod.void()

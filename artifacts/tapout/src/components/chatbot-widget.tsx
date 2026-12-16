@@ -1,8 +1,9 @@
-import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ArrowUp, Check, MessageCircle, RotateCcw, Sparkles, X } from "lucide-react";
-import { useSendChatbotMessage } from "@workspace/api-client-react";
+import { useGetLatestChatConversation, useSendChatbotMessage } from "@workspace/api-client-react";
 import type { ChatMessage } from "@workspace/api-client-react";
 import { useLanguage } from "@/lib/i18n";
+import { useUser } from "@/lib/supabase-auth";
 
 type ChatLine = ChatMessage & { id: number };
 
@@ -14,21 +15,66 @@ const suggestions = [
 
 export function ChatbotWidget() {
   const { t, language } = useLanguage();
+  const { user, isLoaded } = useUser();
   const sendMessage = useSendChatbotMessage();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<ChatLine[]>([]);
-  const [requestError, setRequestError] = useState<"generic" | "quota" | null>(null);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [requestError, setRequestError] = useState<"generic" | "quota" | "history" | null>(null);
   const [retryMessages, setRetryMessages] = useState<ChatMessage[] | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const messageId = useRef(0);
+  const previousAccountId = useRef<string | null | undefined>(undefined);
+  const accountId = user && !user.isAnonymous ? user.id : null;
+  const latestConversation = useGetLatestChatConversation({
+    query: { enabled: open && isLoaded && Boolean(accountId) },
+  });
   const isArabic = language === "ar";
+
+  useEffect(() => {
+    if (previousAccountId.current !== undefined && previousAccountId.current !== accountId) {
+      setMessages([]);
+      setConversationId(null);
+      setRequestError(null);
+      setRetryMessages(null);
+      setHistoryLoaded(false);
+    }
+    previousAccountId.current = accountId;
+  }, [accountId]);
+
+  useEffect(() => {
+    if (!open || !isLoaded || !accountId) {
+      if (open && isLoaded && !accountId) setHistoryLoaded(true);
+      return;
+    }
+    if (!latestConversation.isSuccess || historyLoaded) return;
+    const saved = latestConversation.data;
+    setConversationId(saved.conversationId);
+    setMessages(saved.messages.map((message) => ({
+      id: ++messageId.current,
+      role: message.role,
+      content: message.content,
+    })));
+    setHistoryLoaded(true);
+    requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight }));
+  }, [open, isLoaded, accountId, latestConversation.isSuccess, latestConversation.data, historyLoaded]);
+
+  useEffect(() => {
+    if (open && accountId && latestConversation.isError && !historyLoaded) {
+      setRequestError("history");
+    }
+  }, [open, accountId, latestConversation.isError, historyLoaded]);
 
   const requestReply = async (conversation: ChatMessage[]) => {
     setRequestError(null);
     setRetryMessages(conversation);
     try {
-      const response = await sendMessage.mutateAsync({ data: { messages: conversation.slice(-16) } });
+      const response = await sendMessage.mutateAsync({
+        data: { messages: conversation.slice(-16), conversationId },
+      });
+      setConversationId(response.conversationId);
       setMessages((current) => [...current, { id: ++messageId.current, role: "assistant", content: response.reply }]);
       setRetryMessages(null);
       requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }));
@@ -49,7 +95,7 @@ export function ChatbotWidget() {
   const submitMessage = (event?: FormEvent, suggested?: string) => {
     event?.preventDefault();
     const content = (suggested ?? draft).trim();
-    if (!content || sendMessage.isPending) return;
+    if (!content || sendMessage.isPending || (accountId && !historyLoaded)) return;
     const userMessage: ChatLine = { id: ++messageId.current, role: "user", content };
     const next = [...messages, userMessage];
     setMessages(next);
@@ -70,6 +116,8 @@ export function ChatbotWidget() {
     setDraft("");
     setRequestError(null);
     setRetryMessages(null);
+    setConversationId(null);
+    setHistoryLoaded(true);
   };
 
   return (
@@ -129,7 +177,7 @@ export function ChatbotWidget() {
                       key={suggestion}
                       type="button"
                       onClick={() => submitMessage(undefined, suggestion)}
-                      disabled={sendMessage.isPending}
+                      disabled={sendMessage.isPending || Boolean(accountId && !historyLoaded)}
                       className="flex w-full items-center justify-between rounded-xl border border-border bg-card px-3.5 py-3 text-start text-xs font-semibold transition hover:border-primary/40 hover:bg-primary/[.04] disabled:opacity-50"
                       data-testid={`button-chat-suggestion-${index + 1}`}
                     >
@@ -138,11 +186,16 @@ export function ChatbotWidget() {
                     </button>
                   ))}
                 </div>
+                {accountId && !historyLoaded && !latestConversation.isError && <p className="mt-3 text-[11px] text-muted-foreground">{t("Loading your saved conversation…")}</p>}
+                {requestError === "history" && <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/[.06] p-3" role="alert">
+                  <p className="text-xs leading-5 text-foreground">{t("Could not load your saved conversation.")}</p>
+                  <button type="button" onClick={() => { setRequestError(null); void latestConversation.refetch(); }} className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-primary" data-testid="button-chat-history-retry"><RotateCcw size={12}/>{t("Try again")}</button>
+                </div>}
               </div>
             ) : (
               <>
                 <div className="flex justify-center">
-                  <span className="rounded-full bg-muted px-3 py-1 text-[10px] font-semibold text-muted-foreground" data-testid="text-chat-session-note">{t("A fresh conversation")}</span>
+                  <span className="rounded-full bg-muted px-3 py-1 text-[10px] font-semibold text-muted-foreground" data-testid="text-chat-session-note">{accountId ? t("Saved to your account") : t("A fresh conversation")}</span>
                 </div>
                 {messages.map((message) => (
                   <div key={message.id} className={`flex ${message.role === "user" ? "justify-start" : "justify-end"}`} data-testid={`message-chat-${message.id}`}>
@@ -182,14 +235,14 @@ export function ChatbotWidget() {
                 placeholder={t("Ask me anything about shopping…")}
                 rows={1}
                 maxLength={1200}
-                disabled={sendMessage.isPending}
+                disabled={sendMessage.isPending || Boolean(accountId && !historyLoaded)}
                 className="max-h-24 min-h-9 flex-1 resize-none bg-transparent px-2 py-2 text-[13px] leading-5 outline-none placeholder:text-muted-foreground/70 disabled:opacity-60"
                 data-testid="input-chat-message"
               />
               <button
                 type="submit"
                 aria-label={t("Send message")}
-                disabled={!draft.trim() || sendMessage.isPending}
+                disabled={!draft.trim() || sendMessage.isPending || Boolean(accountId && !historyLoaded)}
                 className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
                 data-testid="button-chat-send"
               >

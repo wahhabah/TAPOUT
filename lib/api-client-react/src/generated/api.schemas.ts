@@ -187,7 +187,7 @@ export const OrderPaymentStatus = {
 } as const;
 
 export interface OrderItem {
-  id: number;
+  id: string;
   name: string;
   imageUrl: string;
   unit: string;
@@ -416,7 +416,7 @@ export const BusinessMembershipRole = {
 } as const;
 
 export interface BusinessMembership {
-  id: number;
+  id: string;
   storeId: string;
   storeName: string;
   userId: string;
@@ -444,7 +444,7 @@ export interface BusinessMembershipInput {
 }
 
 export interface BusinessOrderItem {
-  id: number;
+  id: string;
   name: string;
   imageUrl: string;
   unit: string;
@@ -525,6 +525,8 @@ export interface ChatMessage {
 }
 
 export interface ChatRequest {
+  /** @nullable */
+  conversationId?: string | null;
   /**
      * @minItems 1
      * @maxItems 16
@@ -535,6 +537,14 @@ export interface ChatRequest {
 export interface ChatResponse {
   /** @minLength 1 */
   reply: string;
+  /** @nullable */
+  conversationId: string | null;
+}
+
+export interface LatestChatConversation {
+  /** @nullable */
+  conversationId: string | null;
+  messages: ChatMessage[];
 }
 
 export type ListStoresParams = {

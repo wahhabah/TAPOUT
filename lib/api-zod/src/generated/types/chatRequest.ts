@@ -8,6 +8,8 @@
 import type { ChatMessage } from './chatMessage';
 
 export interface ChatRequest {
+  /** @nullable */
+  conversationId?: string | null;
   /**
      * @minItems 1
      * @maxItems 16

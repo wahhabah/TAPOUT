@@ -37,6 +37,7 @@ export * from './favoriteInputTargetType';
 export * from './favoriteResult';
 export * from './favorites';
 export * from './healthStatus';
+export * from './latestChatConversation';
 export * from './latestExitVerification';
 export * from './listProductsGender';
 export * from './listProductsParams';

@@ -1,669 +1,301 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Response } from "express";
 import {
-  ClearCartResponse,
-  GetCartResponse,
-  GetShoppingSummaryResponse,
-  ListFavoritesResponse,
-  RemoveCartItemParams,
-  RemoveCartItemResponse,
-  SelectCartStoreBody,
-  SelectCartStoreResponse,
-  ToggleFavoriteBody,
-  ToggleFavoriteResponse,
-  UpdateCartItemBody,
-  UpdateCartItemParams,
-  UpdateCartItemResponse,
-  AddCartItemBody,
-  AddCartItemResponse,
-  ListShoppingSessionsResponse,
+  AddCartItemBody, AddCartItemResponse, ClearCartResponse, GetCartResponse,
+  GetShoppingSummaryResponse, ListFavoritesResponse, ListShoppingSessionsResponse,
+  RemoveCartItemParams, RemoveCartItemResponse, SelectCartStoreBody,
+  SelectCartStoreResponse, ToggleFavoriteBody, ToggleFavoriteResponse,
+  UpdateCartItemBody, UpdateCartItemParams, UpdateCartItemResponse,
 } from "@workspace/api-zod";
-import {
-  cartsTable,
-  cartItemsTable,
-  db,
-  orderItemsTable,
-  ordersTable,
-  favoritesTable,
-  productsTable,
-  shoppingSessionsTable,
-  storesTable,
-} from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
+import type { SupabaseDatabaseClient } from "../lib/supabase";
 
 const router: IRouter = Router();
 const protectedRouter: IRouter = Router();
 protectedRouter.use(requireAuth);
-const apparelStoreCategories = new Set(["menswear", "fashion", "clothing", "apparel", "sneakers"]);
+const apparel = new Set(["menswear", "fashion", "clothing", "apparel", "sneakers"]);
+type Client = SupabaseDatabaseClient;
 
-function isApparelStore(category: string) {
-  return apparelStoreCategories.has(category.toLowerCase());
+function clientFor(res: Response): Client {
+  return res.locals.supabase as Client;
 }
-
-const apparelStoreFilter = sql`lower(${storesTable.category}) IN ('menswear', 'fashion', 'clothing', 'apparel', 'sneakers')`;
-
-type CartDatabase = typeof db;
-
-function createSessionNumber() {
-  const date = new Date().toISOString().slice(2, 10).replaceAll("-", "");
-  return `TS-${date}-${randomUUID().slice(0, 6).toUpperCase()}`;
+function userFor(res: Response): string {
+  return res.locals.userId as string;
 }
-
-async function ensureCart(database: CartDatabase, userId: string) {
-  await database
-    .insert(cartsTable)
-    .values({ userId })
-    .onConflictDoNothing({ target: cartsTable.userId });
-  const [cart] = await database
-    .select()
-    .from(cartsTable)
-    .where(eq(cartsTable.userId, userId))
-    .limit(1);
-  return cart;
-}
-
-async function cartPayload(database: CartDatabase, userId: string) {
-  const cart = await ensureCart(database, userId);
-  const store = cart.storeId
-    ? (
-        await database
-          .select()
-          .from(storesTable)
-          .where(eq(storesTable.id, cart.storeId))
-          .limit(1)
-      )[0]
-    : undefined;
-  const [session] = cart.sessionId
-    ? await database
-        .select({ sessionNumber: shoppingSessionsTable.sessionNumber })
-        .from(shoppingSessionsTable)
-        .where(eq(shoppingSessionsTable.id, cart.sessionId))
-        .limit(1)
-    : [];
-  const rows = await database
-    .select({ product: productsTable, quantity: cartItemsTable.quantity, size: cartItemsTable.size, color: cartItemsTable.color })
-    .from(cartItemsTable)
-    .innerJoin(
-      productsTable,
-      eq(cartItemsTable.productId, productsTable.id),
-    )
-    .where(eq(cartItemsTable.userId, userId));
-  const items = rows.map(({ product, quantity, size, color }) => {
-    const price = product.priceCents / 100;
-    return {
-      product: {
-        id: product.id,
-        storeId: product.storeId,
-        name: product.name,
-        category: product.category,
-        gender: (product.gender === "women" || product.gender === "unisex" ? product.gender : "men") as "men" | "women" | "unisex",
-        description: product.description,
-        imageUrl: product.imageUrl,
-        colorOptions: product.colorOptions.length
-          ? product.colorOptions
-          : [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: product.imageUrl }],
-        price,
-        unit: product.unit,
-        featured: product.featured,
-        inStock: product.inStock,
-        specifications: product.specifications,
-        sizes: product.sizes,
-      },
-      quantity,
-      size,
-      color,
-      lineTotal: Math.round(price * quantity * 100) / 100,
-    };
-  });
-  const subtotal = Math.round(
-    items.reduce((sum, item) => sum + item.lineTotal, 0) * 100,
-  ) / 100;
+function publicProduct(row: any) {
   return {
-    storeId: cart.storeId,
+    id: row.id,
+    storeId: row.store_id,
+    name: row.name,
+    category: row.category,
+    gender: row.gender === "women" || row.gender === "unisex" ? row.gender : "men",
+    description: row.description,
+    imageUrl: row.image_url,
+    colorOptions: row.color_options?.length ? row.color_options : [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: row.image_url }],
+    price: Number(row.price_cents) / 100,
+    unit: row.unit,
+    featured: row.featured,
+    inStock: row.in_stock,
+    specifications: row.specifications ?? [],
+    sizes: row.sizes ?? [],
+  };
+}
+function publicStore(row: any) {
+  return {
+    id: row.id, name: row.name, category: row.category,
+    description: row.description, imageUrl: row.image_url, logoText: row.logo_text,
+    status: row.status, location: row.location, rating: row.rating,
+    productCount: row.product_count,
+  };
+}
+function sessionNumber() {
+  return `TS-${new Date().toISOString().slice(2, 10).replaceAll("-", "")}-${randomUUID().slice(0, 6).toUpperCase()}`;
+}
+function colorsFor(product: any) {
+  return product.color_options?.length ? product.color_options : [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: product.image_url }];
+}
+
+async function ensureCart(client: Client, userId: string) {
+  const { data, error } = await client.from("carts").select("*").eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  if (data) return data;
+  const { data: inserted, error: insertError } = await client.from("carts").insert({ user_id: userId }).select("*").single();
+  if (insertError) throw insertError;
+  return inserted;
+}
+
+async function cartPayload(client: Client, userId: string) {
+  const cart = await ensureCart(client, userId);
+  const [{ data: store, error: storeError }, { data: session, error: sessionError }, { data: rows, error: itemsError }] = await Promise.all([
+    cart.store_id ? client.from("stores").select("*").eq("id", cart.store_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    cart.session_id ? client.from("shopping_sessions").select("session_number").eq("id", cart.session_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    client.from("cart_items").select("*").eq("user_id", userId),
+  ]);
+  if (storeError) throw storeError;
+  if (sessionError) throw sessionError;
+  if (itemsError) throw itemsError;
+  const productIds = (rows ?? []).map((item: any) => item.product_id);
+  const { data: products, error: productsError } = productIds.length
+    ? await client.from("products").select("*").in("id", productIds)
+    : { data: [], error: null };
+  if (productsError) throw productsError;
+  const byId = new Map((products ?? []).map((product: any) => [product.id, product]));
+  const items = (rows ?? []).flatMap((item: any) => {
+    const product = byId.get(item.product_id);
+    if (!product) return [];
+    const price = Number(product.price_cents) / 100;
+    return [{ product: publicProduct(product), quantity: item.quantity, size: item.size, color: item.color, lineTotal: Math.round(price * item.quantity * 100) / 100 }];
+  });
+  return {
+    storeId: cart.store_id,
     storeName: store?.name ?? null,
-    sessionId: cart.sessionId ?? null,
-    sessionNumber: session?.sessionNumber ?? null,
+    sessionId: cart.session_id,
+    sessionNumber: session?.session_number ?? null,
     items,
-    subtotal,
-    itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
+    subtotal: Math.round(items.reduce((sum: number, item: any) => sum + item.lineTotal, 0) * 100) / 100,
+    itemCount: items.reduce((sum: number, item: any) => sum + item.quantity, 0),
   };
 }
 
-protectedRouter.get("/shopping/summary", async (req, res): Promise<void> => {
-  const userId = res.locals.userId as string;
-  const cart = await ensureCart(db, userId);
-  const [cartCounts, favoriteCounts] = await Promise.all([
-    db
-      .select({ count: sql<number>`coalesce(sum(${cartItemsTable.quantity}), 0)` })
-      .from(cartItemsTable)
-      .where(eq(cartItemsTable.userId, userId)),
-    db
-      .select({ count: sql<number>`count(*)` })
-      .from(favoritesTable)
-      .where(eq(favoritesTable.userId, userId)),
+protectedRouter.get("/shopping/summary", async (_req, res): Promise<void> => {
+  const client = clientFor(res);
+  const userId = userFor(res);
+  const cart = await ensureCart(client, userId);
+  const [{ data: items, error: itemsError }, { count: favoriteCount, error: favoritesError }] = await Promise.all([
+    client.from("cart_items").select("quantity").eq("user_id", userId),
+    client.from("favorites").select("id", { count: "exact", head: true }).eq("user_id", userId),
   ]);
-  res.json(
-    GetShoppingSummaryResponse.parse({
-      cartCount: Number(cartCounts[0]?.count ?? 0),
-      favoriteCount: Number(favoriteCounts[0]?.count ?? 0),
-      activeStoreId: cart.storeId,
-    }),
-  );
+  if (itemsError) throw itemsError;
+  if (favoritesError) throw favoritesError;
+  const cartCount = (items ?? []).reduce((sum: number, item: any) => sum + item.quantity, 0);
+  res.json(GetShoppingSummaryResponse.parse({ cartCount, favoriteCount: favoriteCount ?? 0, activeStoreId: cart.store_id }));
 });
 
-protectedRouter.get("/shopping/sessions", async (req, res): Promise<void> => {
-  const userId = res.locals.userId as string;
-  const rows = await db
-    .select({
-      id: shoppingSessionsTable.id,
-      sessionNumber: shoppingSessionsTable.sessionNumber,
-      storeId: shoppingSessionsTable.storeId,
-      storeName: storesTable.name,
-      status: shoppingSessionsTable.status,
-      startedAt: shoppingSessionsTable.startedAt,
-      endedAt: shoppingSessionsTable.endedAt,
-      orderId: ordersTable.id,
-      orderItemCount: sql<number>`coalesce(sum(${orderItemsTable.quantity}), 0)`,
-    })
-    .from(shoppingSessionsTable)
-    .innerJoin(storesTable, eq(shoppingSessionsTable.storeId, storesTable.id))
-    .leftJoin(ordersTable, eq(ordersTable.sessionId, shoppingSessionsTable.id))
-    .leftJoin(orderItemsTable, eq(orderItemsTable.orderId, ordersTable.id))
-    .where(eq(shoppingSessionsTable.userId, userId))
-    .groupBy(
-      shoppingSessionsTable.id,
-      shoppingSessionsTable.sessionNumber,
-      shoppingSessionsTable.storeId,
-      storesTable.name,
-      shoppingSessionsTable.status,
-      shoppingSessionsTable.startedAt,
-      shoppingSessionsTable.endedAt,
-      ordersTable.id,
-    )
-    .orderBy(desc(shoppingSessionsTable.startedAt));
-  const [cartCount] = await db
-    .select({
-      count: sql<number>`coalesce(sum(${cartItemsTable.quantity}), 0)`,
-    })
-    .from(cartItemsTable)
-    .where(eq(cartItemsTable.userId, userId));
-  res.json(
-    ListShoppingSessionsResponse.parse(
-      rows.map((row) => ({
-        id: row.id,
-        sessionNumber: row.sessionNumber,
-        storeId: row.storeId,
-        storeName: row.storeName,
-        status: row.status,
-        startedAt: row.startedAt.toISOString(),
-        endedAt: row.endedAt?.toISOString() ?? null,
-        orderId: row.orderId,
-        itemCount:
-          row.status === "active"
-            ? Number(cartCount?.count ?? 0)
-            : Number(row.orderItemCount ?? 0),
-      })),
-    ),
-  );
+protectedRouter.get("/shopping/sessions", async (_req, res): Promise<void> => {
+  const client = clientFor(res);
+  const userId = userFor(res);
+  const { data: sessions, error } = await client.from("shopping_sessions").select("*").eq("user_id", userId).order("started_at", { ascending: false });
+  if (error) throw error;
+  const storeIds = [...new Set((sessions ?? []).map((item: any) => item.store_id))];
+  const { data: stores, error: storesError } = storeIds.length ? await client.from("stores").select("id,name").in("id", storeIds) : { data: [], error: null };
+  if (storesError) throw storesError;
+  const { data: orders, error: ordersError } = await client.from("orders").select("id,session_id").eq("user_id", userId);
+  if (ordersError) throw ordersError;
+  const orderBySession = new Map((orders ?? []).map((order: any) => [order.session_id, order.id]));
+  const orderIds = (orders ?? []).map((order: any) => order.id);
+  const { data: orderItems, error: orderItemsError } = orderIds.length ? await client.from("order_items").select("order_id,quantity").in("order_id", orderIds) : { data: [], error: null };
+  if (orderItemsError) throw orderItemsError;
+  const orderCounts = new Map<string, number>();
+  for (const item of orderItems ?? []) orderCounts.set(item.order_id, (orderCounts.get(item.order_id) ?? 0) + item.quantity);
+  const cart = await ensureCart(client, userId);
+  const { data: cartItems, error: cartItemsError } = await client.from("cart_items").select("quantity").eq("user_id", userId);
+  if (cartItemsError) throw cartItemsError;
+  const activeCount = (cartItems ?? []).reduce((sum: number, item: any) => sum + item.quantity, 0);
+  const storeById = new Map((stores ?? []).map((store: any) => [store.id, store.name]));
+  res.json(ListShoppingSessionsResponse.parse((sessions ?? []).map((session: any) => ({
+    id: session.id, sessionNumber: session.session_number, storeId: session.store_id,
+    storeName: storeById.get(session.store_id) ?? "", status: session.status,
+    startedAt: session.started_at, endedAt: session.ended_at,
+    orderId: orderBySession.get(session.id) ?? null,
+    itemCount: session.status === "active" && cart.session_id === session.id ? activeCount : (orderCounts.get(orderBySession.get(session.id) ?? "") ?? 0),
+  }))));
 });
 
-protectedRouter.get("/shopping/favorites", async (req, res): Promise<void> => {
-  const userId = res.locals.userId as string;
-  const favorites = await db
-    .select()
-    .from(favoritesTable)
-    .where(eq(favoritesTable.userId, userId));
-  const storeIds = favorites
-    .filter((item) => item.targetType === "store")
-    .map((item) => item.targetId);
-  const productIds = favorites
-    .filter((item) => item.targetType === "product")
-    .map((item) => item.targetId);
-  const [stores, products] = await Promise.all([
-    storeIds.length
-      ? db
-          .select()
-          .from(storesTable)
-          .where(and(inArray(storesTable.id, storeIds), apparelStoreFilter))
-      : Promise.resolve([]),
-    productIds.length
-      ? db
-          .select()
-          .from(productsTable)
-          .where(
-            and(
-              inArray(productsTable.id, productIds),
-              inArray(
-                productsTable.storeId,
-                db
-                  .select({ id: storesTable.id })
-                  .from(storesTable)
-                  .where(apparelStoreFilter),
-              ),
-            ),
-          )
-      : Promise.resolve([]),
+protectedRouter.get("/shopping/favorites", async (_req, res): Promise<void> => {
+  const client = clientFor(res);
+  const userId = userFor(res);
+  const { data: favorites, error } = await client.from("favorites").select("*").eq("user_id", userId);
+  if (error) throw error;
+  const storeIds = (favorites ?? []).filter((row: any) => row.target_type === "store").map((row: any) => row.target_id);
+  const productIds = (favorites ?? []).filter((row: any) => row.target_type === "product").map((row: any) => row.target_id);
+  const [{ data: stores, error: storesError }, { data: products, error: productsError }] = await Promise.all([
+    storeIds.length ? client.from("stores").select("*").in("id", storeIds) : Promise.resolve({ data: [], error: null }),
+    productIds.length ? client.from("products").select("*").in("id", productIds) : Promise.resolve({ data: [], error: null }),
   ]);
-  res.json(
-    ListFavoritesResponse.parse({
-      stores,
-      products: products.map((product) => ({
-        id: product.id,
-        storeId: product.storeId,
-        name: product.name,
-        category: product.category,
-        gender: (product.gender === "women" || product.gender === "unisex" ? product.gender : "men") as "men" | "women" | "unisex",
-        description: product.description,
-        imageUrl: product.imageUrl,
-        colorOptions: product.colorOptions.length
-          ? product.colorOptions
-          : [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: product.imageUrl }],
-        price: product.priceCents / 100,
-        unit: product.unit,
-        featured: product.featured,
-        inStock: product.inStock,
-        specifications: product.specifications,
-        sizes: product.sizes,
-      })),
-    }),
-  );
+  if (storesError) throw storesError;
+  if (productsError) throw productsError;
+  const productStoreIds = [...new Set((products ?? []).map((row: any) => row.store_id))];
+  const { data: productStores, error: productStoresError } = productStoreIds.length
+    ? await client.from("stores").select("id,category").in("id", productStoreIds)
+    : { data: [], error: null };
+  if (productStoresError) throw productStoresError;
+  const supportedProductStores = new Set((productStores ?? []).filter((row: any) => apparel.has(row.category.toLowerCase())).map((row: any) => row.id));
+  res.json(ListFavoritesResponse.parse({
+    stores: (stores ?? []).filter((row: any) => apparel.has(row.category.toLowerCase())).map(publicStore),
+    products: (products ?? []).filter((row: any) => supportedProductStores.has(row.store_id)).map(publicProduct),
+  }));
 });
 
 protectedRouter.post("/shopping/favorites/toggle", async (req, res): Promise<void> => {
-  const userId = res.locals.userId as string;
   const parsed = ToggleFavoriteBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
-    return;
-  }
+  if (!parsed.success) return void res.status(400).json({ error: parsed.error.message });
+  const client = clientFor(res);
+  const userId = userFor(res);
   const { targetType, targetId } = parsed.data;
-  const targetExists =
-    targetType === "store"
-      ? Boolean(
-          (
-            await db
-              .select({ id: storesTable.id })
-              .from(storesTable)
-              .where(and(eq(storesTable.id, targetId), apparelStoreFilter))
-              .limit(1)
-          )[0],
-        )
-      : Boolean(
-          (
-            await db
-              .select({ id: productsTable.id })
-              .from(productsTable)
-              .where(
-                and(
-                  eq(productsTable.id, targetId),
-                  inArray(
-                    productsTable.storeId,
-                    db
-                      .select({ id: storesTable.id })
-                      .from(storesTable)
-                      .where(apparelStoreFilter),
-                  ),
-                ),
-              )
-              .limit(1)
-          )[0],
-        );
-  if (!targetExists) {
-    res.status(404).json({ error: "Favorite item not found" });
-    return;
+  const table = targetType === "store" ? "stores" : "products";
+  const { data: target, error: targetError } = await client.from(table).select("id,category").eq("id", targetId).maybeSingle();
+  if (targetError) throw targetError;
+  if (!target || (targetType === "store" && !apparel.has(target.category.toLowerCase()))) return void res.status(404).json({ error: "Favorite item not found" });
+  const { data: existing, error: existingError } = await client.from("favorites").select("id").eq("user_id", userId).eq("target_type", targetType).eq("target_id", targetId).maybeSingle();
+  if (existingError) throw existingError;
+  if (existing) {
+    const { error } = await client.from("favorites").delete().eq("id", existing.id);
+    if (error) throw error;
+    return void res.json(ToggleFavoriteResponse.parse({ saved: false }));
   }
-  const existing = await db
-    .select({ id: favoritesTable.id })
-    .from(favoritesTable)
-    .where(
-      and(
-        eq(favoritesTable.userId, userId),
-        eq(favoritesTable.targetType, targetType),
-        eq(favoritesTable.targetId, targetId),
-      ),
-    )
-    .limit(1);
-  if (existing[0]) {
-    await db.delete(favoritesTable).where(eq(favoritesTable.id, existing[0].id));
-    res.json(ToggleFavoriteResponse.parse({ saved: false }));
-    return;
-  }
-  await db
-    .insert(favoritesTable)
-    .values({ userId, targetType, targetId })
-    .onConflictDoNothing();
+  const { error } = await client.from("favorites").insert({ user_id: userId, target_type: targetType, target_id: targetId });
+  if (error) throw error;
   res.json(ToggleFavoriteResponse.parse({ saved: true }));
 });
 
-protectedRouter.get("/shopping/cart", async (req, res): Promise<void> => {
-  const cart = await cartPayload(db, res.locals.userId as string);
-  res.json(GetCartResponse.parse(cart));
+protectedRouter.get("/shopping/cart", async (_req, res): Promise<void> => {
+  res.json(GetCartResponse.parse(await cartPayload(clientFor(res), userFor(res))));
 });
 
-protectedRouter.delete("/shopping/cart", async (req, res): Promise<void> => {
-  const userId = res.locals.userId as string;
-  await db.transaction(async (tx) => {
-    const [cart] = await tx
-      .select()
-      .from(cartsTable)
-      .where(eq(cartsTable.userId, userId))
-      .for("update")
-      .limit(1);
-    if (cart?.sessionId) {
-      await tx
-        .update(shoppingSessionsTable)
-        .set({ status: "abandoned", endedAt: new Date() })
-        .where(
-          and(
-            eq(shoppingSessionsTable.id, cart.sessionId),
-            eq(shoppingSessionsTable.status, "active"),
-          ),
-        );
-    }
-    await tx.delete(cartItemsTable).where(eq(cartItemsTable.userId, userId));
-    await tx
-      .update(cartsTable)
-      .set({ storeId: null, sessionId: null })
-      .where(eq(cartsTable.userId, userId));
-  });
-  res.json(ClearCartResponse.parse(await cartPayload(db, userId)));
+protectedRouter.delete("/shopping/cart", async (_req, res): Promise<void> => {
+  const client = clientFor(res);
+  const userId = userFor(res);
+  const cart = await ensureCart(client, userId);
+  if (cart.session_id) {
+    const { error } = await client.from("shopping_sessions").update({ status: "abandoned", ended_at: new Date().toISOString() }).eq("id", cart.session_id).eq("status", "active");
+    if (error) throw error;
+  }
+  const [{ error: itemsError }, { error: cartError }] = await Promise.all([
+    client.from("cart_items").delete().eq("user_id", userId),
+    client.from("carts").update({ store_id: null, session_id: null, updated_at: new Date().toISOString() }).eq("user_id", userId),
+  ]);
+  if (itemsError) throw itemsError;
+  if (cartError) throw cartError;
+  res.json(ClearCartResponse.parse(await cartPayload(client, userId)));
 });
+
+async function getOrCreateSession(client: Client, userId: string, storeId: string, currentSessionId?: string | null) {
+  const { data: current, error: currentError } = currentSessionId
+    ? await client.from("shopping_sessions").select("*").eq("id", currentSessionId).eq("user_id", userId).eq("status", "active").maybeSingle()
+    : { data: null, error: null };
+  if (currentError) throw currentError;
+  if (current?.store_id === storeId) return current;
+  const { data: sessions, error } = await client.from("shopping_sessions").select("*").eq("user_id", userId).eq("status", "active");
+  if (error) throw error;
+  const active = sessions?.[0];
+  if (active?.store_id === storeId) return active;
+  if (active) {
+    const { error: abandonError } = await client.from("shopping_sessions").update({ status: "abandoned", ended_at: new Date().toISOString() }).eq("id", active.id);
+    if (abandonError) throw abandonError;
+  }
+  const { data, error: insertError } = await client.from("shopping_sessions").insert({ session_number: sessionNumber(), user_id: userId, store_id: storeId }).select("*").single();
+  if (insertError) throw insertError;
+  return data;
+}
 
 protectedRouter.put("/shopping/cart/store", async (req, res): Promise<void> => {
-  const userId = res.locals.userId as string;
   const parsed = SelectCartStoreBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
-    return;
-  }
-  const [store] = await db
-    .select()
-    .from(storesTable)
-    .where(eq(storesTable.id, parsed.data.storeId))
-    .limit(1);
-  if (
-    !store ||
-    store.status !== "supported" ||
-    !isApparelStore(store.category)
-  ) {
-    res.status(404).json({ error: "This store is not available yet" });
-    return;
-  }
-  await ensureCart(db, userId);
-  const switched = await db.transaction(async (tx) => {
-    const [cart] = await tx
-      .select()
-      .from(cartsTable)
-      .where(eq(cartsTable.userId, userId))
-      .for("update")
-      .limit(1);
-    const [item] = await tx
-      .select({ id: cartItemsTable.id })
-      .from(cartItemsTable)
-      .where(eq(cartItemsTable.userId, userId))
-      .limit(1);
-    if (cart?.storeId && cart.storeId !== store.id && item) return false;
-    let sessionId = cart?.sessionId ?? null;
-    if (sessionId && cart?.storeId !== store.id) {
-      await tx
-        .update(shoppingSessionsTable)
-        .set({ status: "abandoned", endedAt: new Date() })
-        .where(
-          and(
-            eq(shoppingSessionsTable.id, sessionId),
-            eq(shoppingSessionsTable.status, "active"),
-          ),
-        );
-      sessionId = null;
-    }
-    if (!sessionId) {
-      const [activeSession] = await tx
-        .select()
-        .from(shoppingSessionsTable)
-        .where(
-          and(
-            eq(shoppingSessionsTable.userId, userId),
-            eq(shoppingSessionsTable.status, "active"),
-          ),
-        )
-        .limit(1);
-      if (activeSession?.storeId === store.id) {
-        sessionId = activeSession.id;
-      } else {
-        if (activeSession) {
-          await tx
-            .update(shoppingSessionsTable)
-            .set({ status: "abandoned", endedAt: new Date() })
-            .where(eq(shoppingSessionsTable.id, activeSession.id));
-        }
-        sessionId = randomUUID();
-        await tx.insert(shoppingSessionsTable).values({
-          id: sessionId,
-          sessionNumber: createSessionNumber(),
-          userId,
-          storeId: store.id,
-        });
-      }
-    }
-    await tx
-      .update(cartsTable)
-      .set({ storeId: store.id, sessionId })
-      .where(eq(cartsTable.userId, userId));
-    return true;
-  });
-  if (!switched) {
-    res.status(409).json({ error: "Clear your current cart before switching stores" });
-    return;
-  }
-  res.json(
-    SelectCartStoreResponse.parse(await cartPayload(db, userId)),
-  );
+  if (!parsed.success) return void res.status(400).json({ error: parsed.error.message });
+  const client = clientFor(res);
+  const userId = userFor(res);
+  const { data: store, error: storeError } = await client.from("stores").select("*").eq("id", parsed.data.storeId).maybeSingle();
+  if (storeError) throw storeError;
+  if (!store || store.status !== "supported" || !apparel.has(store.category.toLowerCase())) return void res.status(404).json({ error: "This store is not available yet" });
+  const cart = await ensureCart(client, userId);
+  const { count, error: countError } = await client.from("cart_items").select("id", { count: "exact", head: true }).eq("user_id", userId);
+  if (countError) throw countError;
+  if (cart.store_id && cart.store_id !== store.id && (count ?? 0) > 0) return void res.status(409).json({ error: "Clear your current cart before switching stores" });
+  const session = await getOrCreateSession(client, userId, store.id, cart.session_id);
+  const { error } = await client.from("carts").update({ store_id: store.id, session_id: session.id, updated_at: new Date().toISOString() }).eq("user_id", userId);
+  if (error) throw error;
+  res.json(SelectCartStoreResponse.parse(await cartPayload(client, userId)));
 });
 
 protectedRouter.post("/shopping/cart/items", async (req, res): Promise<void> => {
-  const userId = res.locals.userId as string;
   const parsed = AddCartItemBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
-    return;
-  }
-  const [product] = await db
-    .select()
-    .from(productsTable)
-    .where(eq(productsTable.id, parsed.data.productId))
-    .limit(1);
-  const [store] = product
-    ? await db
-        .select({ category: storesTable.category })
-        .from(storesTable)
-        .where(eq(storesTable.id, product.storeId))
-        .limit(1)
-    : [];
-  if (!product || !product.inStock || !store || !isApparelStore(store.category)) {
-    res.status(404).json({ error: "Product is not available" });
-    return;
-  }
-  if (!product.sizes.includes(parsed.data.size)) {
-    res.status(400).json({ error: "The selected size is not available for this product" });
-    return;
-  }
-  const colorOptions = product.colorOptions.length
-    ? product.colorOptions
-    : [{ value: "original", name: "Original", hex: "#8A8A84", imageUrl: product.imageUrl }];
-  if (!colorOptions.some((option) => option.value === parsed.data.color)) {
-    res.status(400).json({ error: "The selected color is not available for this product" });
-    return;
-  }
-  await ensureCart(db, userId);
-  const added = await db.transaction(async (tx) => {
-    const [cart] = await tx
-      .select()
-      .from(cartsTable)
-      .where(eq(cartsTable.userId, userId))
-      .for("update")
-      .limit(1);
-    if (!cart) return false;
-    const items = await tx
-      .select({ product: productsTable })
-      .from(cartItemsTable)
-      .innerJoin(
-        productsTable,
-        eq(cartItemsTable.productId, productsTable.id),
-      )
-      .where(eq(cartItemsTable.userId, userId));
-    const hasDifferentStoreItem = items.some(
-      ({ product: current }) => current.storeId !== product.storeId,
-    );
-    if (
-      (cart.storeId && cart.storeId !== product.storeId && items.length > 0) ||
-      hasDifferentStoreItem
-    ) {
-      return false;
-    }
-    let sessionId = cart.sessionId;
-    if (sessionId && cart.storeId !== product.storeId) {
-      await tx
-        .update(shoppingSessionsTable)
-        .set({ status: "abandoned", endedAt: new Date() })
-        .where(
-          and(
-            eq(shoppingSessionsTable.id, sessionId),
-            eq(shoppingSessionsTable.status, "active"),
-          ),
-        );
-      sessionId = null;
-    }
-    if (!sessionId) {
-      const [activeSession] = await tx
-        .select()
-        .from(shoppingSessionsTable)
-        .where(
-          and(
-            eq(shoppingSessionsTable.userId, userId),
-            eq(shoppingSessionsTable.status, "active"),
-          ),
-        )
-        .limit(1);
-      if (activeSession?.storeId === product.storeId) {
-        sessionId = activeSession.id;
-      } else {
-        if (activeSession) {
-          await tx
-            .update(shoppingSessionsTable)
-            .set({ status: "abandoned", endedAt: new Date() })
-            .where(eq(shoppingSessionsTable.id, activeSession.id));
-        }
-        sessionId = randomUUID();
-        await tx.insert(shoppingSessionsTable).values({
-          id: sessionId,
-          sessionNumber: createSessionNumber(),
-          userId,
-          storeId: product.storeId,
-        });
-      }
-    }
-    await tx
-      .update(cartsTable)
-      .set({ storeId: product.storeId, sessionId })
-      .where(eq(cartsTable.userId, userId));
-    await tx
-      .insert(cartItemsTable)
-      .values({
-        userId,
-        productId: product.id,
-        size: parsed.data.size,
-        color: parsed.data.color,
-        quantity: parsed.data.quantity,
-      })
-      .onConflictDoUpdate({
-        target: [
-          cartItemsTable.userId,
-          cartItemsTable.productId,
-          cartItemsTable.size,
-          cartItemsTable.color,
-        ],
-        set: {
-          quantity: sql`${cartItemsTable.quantity} + ${parsed.data.quantity}`,
-        },
-      });
-    return true;
-  });
-  if (!added) {
-    res.status(409).json({ error: "Your cart belongs to another store" });
-    return;
-  }
-  res.json(AddCartItemResponse.parse(await cartPayload(db, userId)));
+  if (!parsed.success) return void res.status(400).json({ error: parsed.error.message });
+  const client = clientFor(res);
+  const userId = userFor(res);
+  const { data: product, error: productError } = await client.from("products").select("*").eq("id", parsed.data.productId).maybeSingle();
+  if (productError) throw productError;
+  const { data: store, error: storeError } = product ? await client.from("stores").select("*").eq("id", product.store_id).maybeSingle() : { data: null, error: null };
+  if (storeError) throw storeError;
+  if (!product || !product.in_stock || !store || !apparel.has(store.category.toLowerCase())) return void res.status(404).json({ error: "Product is not available" });
+  if (!product.sizes.includes(parsed.data.size)) return void res.status(400).json({ error: "The selected size is not available for this product" });
+  if (!colorsFor(product).some((option: any) => option.value === parsed.data.color)) return void res.status(400).json({ error: "The selected color is not available for this product" });
+  const cart = await ensureCart(client, userId);
+  const { data: oldItems, error: oldItemsError } = await client.from("cart_items").select("id").eq("user_id", userId);
+  if (oldItemsError) throw oldItemsError;
+  if (cart.store_id && cart.store_id !== product.store_id && (oldItems?.length ?? 0) > 0) return void res.status(409).json({ error: "Your cart belongs to another store" });
+  const session = await getOrCreateSession(client, userId, product.store_id, cart.session_id);
+  const { error: cartError } = await client.from("carts").update({ store_id: product.store_id, session_id: session.id, updated_at: new Date().toISOString() }).eq("user_id", userId);
+  if (cartError) throw cartError;
+  const { data: existing, error: existingError } = await client.from("cart_items").select("id,quantity").eq("user_id", userId).eq("product_id", product.id).eq("size", parsed.data.size).eq("color", parsed.data.color).maybeSingle();
+  if (existingError) throw existingError;
+  const result = existing
+    ? await client.from("cart_items").update({ quantity: existing.quantity + parsed.data.quantity }).eq("id", existing.id)
+    : await client.from("cart_items").insert({ user_id: userId, product_id: product.id, size: parsed.data.size, color: parsed.data.color, quantity: parsed.data.quantity });
+  if (result.error) throw result.error;
+  res.json(AddCartItemResponse.parse(await cartPayload(client, userId)));
 });
 
-protectedRouter.patch(
-  "/shopping/cart/items/:productId/:size/:color",
-  async (req, res): Promise<void> => {
-    const params = UpdateCartItemParams.safeParse(req.params);
-    const body = UpdateCartItemBody.safeParse(req.body);
-    if (!params.success) {
-      res.status(400).json({ error: params.error.message });
-      return;
-    }
-    if (!body.success) {
-      res.status(400).json({ error: body.error.message });
-      return;
-    }
-    const userId = res.locals.userId as string;
-    if (body.data.quantity === 0) {
-      await db
-        .delete(cartItemsTable)
-        .where(
-          and(
-            eq(cartItemsTable.userId, userId),
-            eq(cartItemsTable.productId, params.data.productId),
-            eq(cartItemsTable.size, params.data.size),
-            eq(cartItemsTable.color, params.data.color),
-          ),
-        );
-    } else {
-      await db
-        .update(cartItemsTable)
-        .set({ quantity: body.data.quantity })
-        .where(
-          and(
-            eq(cartItemsTable.userId, userId),
-            eq(cartItemsTable.productId, params.data.productId),
-            eq(cartItemsTable.size, params.data.size),
-            eq(cartItemsTable.color, params.data.color),
-          ),
-        );
-    }
-    res.json(
-      UpdateCartItemResponse.parse(await cartPayload(db, userId)),
-    );
-  },
-);
+protectedRouter.patch("/shopping/cart/items/:productId/:size/:color", async (req, res): Promise<void> => {
+  const params = UpdateCartItemParams.safeParse(req.params);
+  const body = UpdateCartItemBody.safeParse(req.body);
+  if (!params.success) return void res.status(400).json({ error: params.error.message });
+  if (!body.success) return void res.status(400).json({ error: body.error.message });
+  const client = clientFor(res);
+  const query = client.from("cart_items").delete().eq("user_id", userFor(res)).eq("product_id", params.data.productId).eq("size", params.data.size).eq("color", params.data.color);
+  const result = body.data.quantity === 0
+    ? await query
+    : await client.from("cart_items").update({ quantity: body.data.quantity }).eq("user_id", userFor(res)).eq("product_id", params.data.productId).eq("size", params.data.size).eq("color", params.data.color);
+  if (result.error) throw result.error;
+  res.json(UpdateCartItemResponse.parse(await cartPayload(client, userFor(res))));
+});
 
-protectedRouter.delete(
-  "/shopping/cart/items/:productId/:size/:color",
-  async (req, res): Promise<void> => {
-    const params = RemoveCartItemParams.safeParse(req.params);
-    if (!params.success) {
-      res.status(400).json({ error: params.error.message });
-      return;
-    }
-    const userId = res.locals.userId as string;
-    await db
-      .delete(cartItemsTable)
-      .where(
-        and(
-          eq(cartItemsTable.userId, userId),
-          eq(cartItemsTable.productId, params.data.productId),
-          eq(cartItemsTable.size, params.data.size),
-          eq(cartItemsTable.color, params.data.color),
-        ),
-      );
-    res.json(
-      RemoveCartItemResponse.parse(await cartPayload(db, userId)),
-    );
-  },
-);
+protectedRouter.delete("/shopping/cart/items/:productId/:size/:color", async (req, res): Promise<void> => {
+  const params = RemoveCartItemParams.safeParse(req.params);
+  if (!params.success) return void res.status(400).json({ error: params.error.message });
+  const client = clientFor(res);
+  const { error } = await client.from("cart_items").delete().eq("user_id", userFor(res)).eq("product_id", params.data.productId).eq("size", params.data.size).eq("color", params.data.color);
+  if (error) throw error;
+  res.json(RemoveCartItemResponse.parse(await cartPayload(client, userFor(res))));
+});
 
 router.use(protectedRouter);
 export default router;

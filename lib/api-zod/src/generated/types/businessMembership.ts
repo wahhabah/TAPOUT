@@ -8,7 +8,7 @@
 import type { BusinessMembershipRole } from './businessMembershipRole';
 
 export interface BusinessMembership {
-  id: number;
+  id: string;
   storeId: string;
   storeName: string;
   userId: string;

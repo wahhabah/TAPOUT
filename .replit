@@ -25,3 +25,5 @@ channel = "stable-25_05"
 [userenv]
 
 [userenv.shared]
+VITE_SUPABASE_URL = "https://kehokrnqdvdcentsebmz.supabase.co"
+SUPABASE_URL = "https://kehokrnqdvdcentsebmz.supabase.co"
