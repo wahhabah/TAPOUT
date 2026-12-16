@@ -410,5 +410,14 @@ protectedRouter.post("/orders/:orderId/checkout-session", async (req, res): Prom
   }
 });
 
-router.use(protectedRouter);
+router.use((req, res, next) => {
+  const protectedOrderPath =
+    req.path === "/orders" ||
+    /^\/orders\/[^/]+(?:\/(?:exit-verifications|checkout-session))?$/.test(req.path);
+  if (!protectedOrderPath) {
+    next();
+    return;
+  }
+  protectedRouter(req, res, next);
+});
 export default router;

@@ -13,8 +13,9 @@ router.use(healthRouter);
 router.use(catalogRouter);
 router.use(storageRouter);
 router.use(chatbotRouter);
-router.use(shoppingRouter);
+// Keep guest order endpoints ahead of shopping's authenticated fallback router.
 router.use(ordersRouter);
+router.use(shoppingRouter);
 router.use(businessRouter);
 
 export default router;
