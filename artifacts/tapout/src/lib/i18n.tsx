@@ -224,6 +224,7 @@ const arabic: Record<string, string> = {
   "Checkout was cancelled. No payment was completed.": "تم إلغاء الدفع ولم تكتمل أي عملية دفع.",
   "Stripe test checkout setup is incomplete. Check the Stripe test keys and webhook secret in Replit Secrets, then retry.": "إعداد الدفع التجريبي في Stripe غير مكتمل. تحقّق من مفاتيح Stripe التجريبية ومفتاح توقيع Webhook في أسرار Replit ثم أعد المحاولة.",
   "Your order is saved, but Stripe test checkout could not start. Retry from the receipt.": "تم حفظ طلبك، لكن تعذّر بدء الدفع التجريبي عبر Stripe. أعد المحاولة من الإيصال.",
+  "Stripe rejected the test secret key. Replace STRIPE_SECRET_KEY with a current test secret key from the same Stripe account.": "رفض Stripe مفتاح السر التجريبي. استبدل STRIPE_SECRET_KEY بمفتاح تجريبي حالي من حساب Stripe نفسه.",
   "Create the Stripe test webhook and add its signing secret as STRIPE_WEBHOOK_SECRET.": "أنشئ Webhook تجريبيًا في Stripe، ثم أضف مفتاح التوقيع في أسرار Replit باسم STRIPE_WEBHOOK_SECRET.",
   "Payment is pending. This checkout submits your order; it does not process a payment.": "الدفع معلّق. يرسل هذا الإجراء طلبك ولا يعالج أي دفعة.",
   "Submitting order": "جارٍ إرسال الطلب",

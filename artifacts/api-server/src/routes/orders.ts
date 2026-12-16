@@ -54,7 +54,23 @@ function publicStore(store: any) {
 
 function checkoutMessage(error: unknown): string {
   if (error instanceof StripeTestSetupError) return error.message;
+  const details = error as { statusCode?: unknown; type?: unknown };
+  if (
+    details.type === "StripeAuthenticationError" ||
+    details.statusCode === 401
+  ) {
+    return "Stripe rejected the test secret key. Replace STRIPE_SECRET_KEY with a current test secret key from the same Stripe account.";
+  }
   return "Your order is saved, but Stripe test checkout could not start. Retry from the receipt.";
+}
+
+function checkoutStatus(error: unknown): number {
+  const details = error as { statusCode?: unknown; type?: unknown };
+  return error instanceof StripeTestSetupError ||
+    details.type === "StripeAuthenticationError" ||
+    details.statusCode === 401
+    ? 503
+    : 409;
 }
 
 function reportCheckoutError(req: import("express").Request, error: unknown): void {
@@ -259,7 +275,7 @@ router.post("/orders/guest/:orderId/checkout-session", guestCheckoutRateLimit, a
     res.json(CreateGuestCheckoutSessionResponse.parse({ checkoutUrl }));
   } catch (error) {
     reportCheckoutError(req, error);
-    res.status(error instanceof StripeTestSetupError ? 503 : 409).json({
+    res.status(checkoutStatus(error)).json({
       error: checkoutMessage(error),
     });
   }
@@ -358,7 +374,7 @@ protectedRouter.post("/orders/:orderId/checkout-session", async (req, res): Prom
     res.json(CreateCheckoutSessionResponse.parse({ checkoutUrl }));
   } catch (error) {
     reportCheckoutError(req, error);
-    res.status(error instanceof StripeTestSetupError ? 503 : 409).json({
+    res.status(checkoutStatus(error)).json({
       error: checkoutMessage(error),
     });
   }
