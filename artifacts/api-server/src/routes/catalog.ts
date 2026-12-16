@@ -12,7 +12,10 @@ import {
 import { publicSupabase } from "../lib/supabase";
 
 const router: IRouter = Router();
-const apparelCategories = new Set(["menswear", "fashion", "clothing", "apparel", "sneakers"]);
+const supportedStoreCategories = new Set([
+  "menswear", "fashion", "clothing", "apparel", "sneakers",
+  "mugs", "books", "grocery", "groceries",
+]);
 const catalogPageSize = 500;
 type StoreRow = {
   id: string;
@@ -43,7 +46,8 @@ type ProductRow = {
   color_options: Array<{ value: string; name: string; hex: string; imageUrl: string }>;
 };
 
-const isApparel = (category: string) => apparelCategories.has(category.toLowerCase());
+const isSupportedStoreCategory = (category: string) =>
+  supportedStoreCategories.has(category.toLowerCase());
 const toStore = (row: StoreRow) => ({
   id: row.id,
   name: row.name,
@@ -78,7 +82,7 @@ const toProduct = (row: ProductRow) => ({
 async function loadStores(): Promise<StoreRow[]> {
   const { data, error } = await publicSupabase.from("stores").select("*");
   if (error) throw error;
-  const stores = ((data ?? []) as StoreRow[]).filter((store) => isApparel(store.category));
+  const stores = ((data ?? []) as StoreRow[]).filter((store) => isSupportedStoreCategory(store.category));
   const productCounts = new Map<string, number>();
   for (let offset = 0; ; offset += catalogPageSize) {
     const { data: products, error: productsError } = await publicSupabase
@@ -125,7 +129,14 @@ router.get("/stores", async (req, res): Promise<void> => {
     .filter((store) => !category || category === "All" || store.category === category)
     .filter((store) => !query || `${store.name} ${store.category} ${store.description}`.toLocaleLowerCase().includes(query))
     .sort((a, b) => {
-      const rank = (value: string) => value.toLowerCase() === "menswear" ? 0 : ["fashion", "clothing", "apparel"].includes(value.toLowerCase()) ? 1 : value.toLowerCase() === "sneakers" ? 2 : 3;
+      const rank = (value: string) => {
+        const category = value.toLowerCase();
+        const priority = [
+          "menswear", "fashion", "clothing", "apparel", "sneakers",
+          "mugs", "books", "grocery", "groceries",
+        ].indexOf(category);
+        return priority < 0 ? 99 : priority;
+      };
       return rank(a.category) - rank(b.category) || a.name.localeCompare(b.name);
     });
   res.json(ListStoresResponse.parse(stores.map(toStore)));

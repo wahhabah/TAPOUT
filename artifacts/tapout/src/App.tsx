@@ -19,6 +19,7 @@ import {
 import type { Product, ProductColorOption, Store } from '@workspace/api-client-react';
 import { LanguageProvider, useLanguage } from '@/lib/i18n';
 import { GuestStoreProvider, useGuestStore } from '@/lib/guest-store';
+import { hasSavedVariantDetails, isWearableProductCategory, isWearableStoreCategory } from '@/lib/catalog-display';
 import { Show, SignIn, SignUp, SupabaseAuthProvider, useSupabaseAuth, useUser } from '@/lib/supabase-auth';
 import { BusinessAdminPage, BusinessDashboardPage } from '@/components/business-dashboard';
 import { ChatbotWidget } from '@/components/chatbot-widget';
@@ -95,7 +96,7 @@ function Header() {
   const linkClass = (path:string) => `nav-link text-[13px] font-medium ${isActive(path)?'font-semibold text-primary':'text-muted-foreground hover:text-foreground'}`;
   return <>
     <div className="bg-[#102b4a] px-4 py-2 text-center text-[11px] font-medium tracking-[.02em] text-blue-100/90 dark:bg-[#0b1f36]">
-      {t("Fast cashierless fashion & sneaker shopping across Kuwait — skip the line")}
+      {t("Local shopping across Kuwait — skip the line")}
     </div>
     <header className="sticky top-0 z-30 border-b border-border/80 bg-background/95 backdrop-blur-xl">
       <div className="shell flex h-[72px] items-center justify-between gap-4">
@@ -150,6 +151,7 @@ function StoreCard({ store, featured=false }: {store:Store;featured?:boolean}) {
 
 function ProductCard({ product, storeName }: {product:Product; storeName?:string}) {
   const {t,formatMoney}=useLanguage();
+  const showVariants = isWearableProductCategory(product.category);
   const toggle = useToggleFavorite();
   const client = useQueryClient();
   const guest = useGuestStore();
@@ -177,14 +179,14 @@ function ProductCard({ product, storeName }: {product:Product; storeName?:string
            <QRCodeSVG value={productUrl} size={40} level="M" fgColor="#102b4a" bgColor="#ffffff" />
          </button>
        </div>
-        <ProductColorSwatches productId={product.id} options={colorOptions} selected={selectedColor} onSelect={setSelectedColor} compact/>
-       <label className="mt-2 block">
+        {showVariants&&<ProductColorSwatches productId={product.id} options={colorOptions} selected={selectedColor} onSelect={setSelectedColor} compact/>}
+        {showVariants&&<label className="mt-2 block">
          <span className="sr-only">{t("Choose a size for {product}",{product:t(product.name)})}</span>
          <select value={selectedSize} onChange={event=>setSelectedSize(event.target.value)} className="h-9 w-full rounded-lg border border-border bg-background px-2 text-xs font-semibold outline-none focus:border-primary" data-testid={`select-size-${product.id}`}>
            <option value="">{t("Choose size")}</option>
            {product.sizes.map(size=><option value={size} key={size}>{t(size)}</option>)}
          </select>
-       </label>
+        </label>}
        <div className="mt-2 flex items-center justify-between">
          <span className="text-lg font-extrabold tracking-tight" data-testid={`text-price-${product.id}`}>{formatMoney(product.price)}</span>
           <AddButton product={product} size={selectedSize} color={selectedColor} storeName={storeName}/>
@@ -285,9 +287,9 @@ function HomePage() {
   const {t,language}=useLanguage();
   const stores=useListStores(undefined,{query:{refetchInterval:30_000,refetchOnWindowFocus:true}});
   const supported=(stores.data??[]).filter(s=>s.status==='supported');
-  const clothingStores=supported.filter(s=>s.category.toLowerCase()!=='sneakers');
-  const sneakerStores=supported.filter(s=>s.category.toLowerCase()==='sneakers');
-  const best=[...clothingStores.slice(0,2),...sneakerStores.slice(0,1),...clothingStores.slice(2)].slice(0,3);
+  const newStoreCategories = new Set(["mugs", "books", "groceries"]);
+  const newStores=supported.filter(s=>newStoreCategories.has(s.category.toLowerCase()));
+  const best=[...newStores,...supported.filter(s=>!newStoreCategories.has(s.category.toLowerCase()))].slice(0,3);
   const storeCategories=[...new Set((stores.data??[]).filter(s=>s.status==='supported').map(s=>s.category))];
   return <PageFrame>
     <section className="mb-20 grid items-center gap-12 pt-4 md:mb-28 md:grid-cols-[1.08fr_.92fr] lg:gap-16">
@@ -296,10 +298,10 @@ function HomePage() {
           {t("A better way to shop")}
         </div>
         <h1 className={`text-[clamp(2.85rem,6.2vw,4.75rem)] font-extrabold leading-[1.04] text-foreground ${language==='ar'?'tracking-normal':'tracking-[-.05em]'}`}>
-          {language==='ar'?<>تسوّق الأزياء<br/>والأحذية<br/>بلا طوابير.</>:<>Fashion<br/>Without the<br/>Cashier Line.</>}
+          {language==='ar'?<>تسوّق محلي<br/>كل ما تحتاجه<br/>بلا طوابير.</>:<>Shop Local.<br/>Skip the<br/>Cashier Line.</>}
         </h1>
         <p className="mt-6 max-w-md text-[15px] leading-7 text-muted-foreground">
-          {t("Discover clothing and sneaker stores, browse their collections, build a store-specific basket, and keep every order and digital receipt in TAPOUT.")}
+          {t("Discover neighborhood shops for fashion, books, mugs, and groceries. Build a store-specific basket and keep every order and digital receipt in TAPOUT.")}
         </p>
         <div className="mt-8 flex flex-wrap items-center gap-5">
           <Link href="/stores" className="inline-flex items-center gap-2.5 rounded-[4px] bg-primary px-6 py-3.5 text-[13px] font-semibold text-primary-foreground transition hover:opacity-90" data-testid="link-explore-stores">
@@ -308,15 +310,15 @@ function HomePage() {
           </Link>
           <span className="inline-flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
             <CheckCircle2 size={14} className="text-primary"/>
-            {t("Men & Women sections · Instant digital receipt")}
+            {t("Local shops · Instant digital receipt")}
           </span>
         </div>
       </div>
       <div className="relative reveal reveal-delay-2">
         <div className="relative aspect-[4/3.6] overflow-hidden bg-[#eaf3ff] dark:bg-[#102238]">
-          <img src="/images/catalog/hero-editorial-menswear_2.jpg" alt={t("Fashion, made easy to shop")} className="h-full w-full object-cover"/>
+          <img src="/images/catalog/demo-neighborhood-market.svg" alt={t("Local shopping, made easy")} className="h-full w-full object-cover"/>
           <div className="absolute bottom-5 start-5 bg-card/95 px-4 py-2.5 font-mono text-[11px] font-medium text-foreground shadow-sm backdrop-blur-sm">
-            {t("Men & Women sections in every shop")}
+            {t("Fashion, books, mugs, groceries, and more")}
           </div>
         </div>
       </div>
@@ -331,7 +333,7 @@ function HomePage() {
     </section>
     {stores.isLoading?<LoadingGrid/>:stores.isError?<ErrorState retry={()=>void stores.refetch()}/>:best.length?<div className="grid gap-5 md:grid-cols-3">{best.map(s=><StoreCard key={s.id} store={s} featured/>)}</div>:<EmptyState title={t("Your neighborhood is next")} text={t("Participating shops will appear here as they join TAPOUT.")} action={t("Browse directory")}/>}
     {storeCategories.length>0&&<section className="my-14"><div className="mb-4 font-mono text-[11px] uppercase tracking-[.18em] text-muted-foreground">{t("Explore by category")}</div><div className="flex flex-wrap gap-3">{storeCategories.map(category=><Link key={category} href={`/stores?category=${encodeURIComponent(category)}`} className="rounded-[4px] border border-border bg-card px-5 py-3 text-sm font-semibold text-foreground transition hover:border-primary/60 hover:text-primary" data-testid={`link-store-category-${category.toLowerCase().replaceAll(' ','-')}`}>{t(category)}<ArrowUpRight className="ms-2 inline" size={14}/></Link>)}</div></section>}
-    <section id="how-it-works" className="my-16 scroll-mt-28 md:my-24"><div className="mb-7"><div className="mb-2 font-mono text-[11px] uppercase tracking-[.18em] text-muted-foreground">{t("How it works")}</div><h2 className="text-3xl font-extrabold tracking-[-.045em] md:text-4xl">{t("Three steps. No queue.")}</h2></div><div className="grid gap-4 md:grid-cols-3">{[['01','Choose an apparel store','Find a clothing or sneaker shop and open its collection directly in TAPOUT.'],['02','Build your outfit basket','Add clothes or sneakers from one store at a time and review the total.'],['03','Keep your fashion receipt','Submit your order in-app and find its digital invoice in Purchases.']].map(([number,title,copy])=><article key={number} className="rounded-xl border border-border bg-card p-6"><span className="font-mono text-xs font-bold text-primary">{number}</span><h3 className="mt-5 text-lg font-extrabold">{t(title)}</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">{t(copy)}</p></article>)}</div></section>
+    <section id="how-it-works" className="my-16 scroll-mt-28 md:my-24"><div className="mb-7"><div className="mb-2 font-mono text-[11px] uppercase tracking-[.18em] text-muted-foreground">{t("How it works")}</div><h2 className="text-3xl font-extrabold tracking-[-.045em] md:text-4xl">{t("Three steps. No queue.")}</h2></div><div className="grid gap-4 md:grid-cols-3">{[['01','Choose a local store','Browse a store and open its catalog directly in TAPOUT.'],['02','Build your basket','Add products from one store at a time and review the total.'],['03','Keep your digital receipt','Submit your order in-app and find its digital invoice in Purchases.']].map(([number,title,copy])=><article key={number} className="rounded-xl border border-border bg-card p-6"><span className="font-mono text-xs font-bold text-primary">{number}</span><h3 className="mt-5 text-lg font-extrabold">{t(title)}</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">{t(copy)}</p></article>)}</div></section>
     <section id="businesses" className="my-16 scroll-mt-28 grid gap-5 md:my-24 md:grid-cols-[1.1fr_.9fr]"><div className="rounded-xl bg-[#102b4a] p-7 text-white md:p-10"><div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-cyan-300"><ShieldCheck size={15}/>{t("Why choose TAPOUT")}</div><h2 className="mt-5 max-w-md text-3xl font-extrabold leading-tight tracking-[-.045em] md:text-4xl">{t("Know what’s happening at every step.")}</h2><p className="mt-4 max-w-md text-sm leading-6 text-blue-100/75">{t("One store per basket, clear totals before checkout, and order history with a digital invoice. Stripe test mode is for demos only; no real charges are made.")}</p><Link href="/stores" className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-cyan-300" data-testid="link-why-stores">{t("See participating shops")}<ArrowUpRight size={15}/></Link></div><div className="flex flex-col justify-between rounded-xl border border-border bg-card p-7 md:p-9"><Sparkles className="text-primary" size={22}/><div><div className="font-mono text-[10px] tracking-[.16em] text-muted-foreground">TAPOUT / 001</div><h3 className="mt-3 text-2xl font-extrabold tracking-tight">{t("For stores ready")}<br/>{t("to move forward.")}</h3><p className="mt-3 text-sm leading-6 text-muted-foreground">{t("Bring your shop into a faster, more connected customer experience.")}</p><a href="mailto:partners@tapout.app?subject=Join%20TAPOUT" className="mt-5 inline-flex items-center gap-2 rounded-[4px] bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90" data-testid="link-join-tapout">{t("Join TAPOUT")}<ArrowUpRight size={15}/></a></div></div></section>
   </PageFrame>;
 }
@@ -342,7 +344,7 @@ function StoresPage() {
   const params=useMemo(()=>({search:search||undefined,category:category||undefined}),[search,category]);
   const stores=useListStores(params,{query:{refetchInterval:30_000,refetchOnWindowFocus:true}});
   const categories=[...new Set((stores.data??[]).map(s=>s.category))];
-  return <PageFrame><PageTitle eyebrow={t("Store directory")} title={t("Your next stop starts here.")} body={t("Browse clothing boutiques and sneaker stores across the neighborhood.")}/>
+  return <PageFrame><PageTitle eyebrow={t("Store directory")} title={t("Your next stop starts here.")} body={t("Browse fashion, book, mug, and grocery shops across Kuwait.")}/>
     <div className="mb-7 flex flex-col gap-3 sm:flex-row"><label className="flex flex-1 items-center gap-3 rounded-2xl border border-border bg-card px-4"><Search size={17} className="text-muted-foreground"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder={t("Search shops or neighborhoods")} className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground" data-testid="input-store-search"/></label><div className="flex items-center gap-2 overflow-x-auto scrollbar-none"><button onClick={()=>setCategory('')} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-bold ${!category?'bg-primary text-white':'border border-border bg-card text-muted-foreground'}`} data-testid="button-category-all">{t("All shops")}</button>{categories.map(c=><button key={c} onClick={()=>setCategory(c)} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-bold ${category===c?'bg-primary text-white':'border border-border bg-card text-muted-foreground'}`} data-testid={`button-category-${c.toLowerCase().replaceAll(' ','-')}`}>{t(c)}</button>)}</div></div>
     {stores.isLoading?<LoadingGrid/>:stores.isError?<ErrorState retry={()=>void stores.refetch()}/>:stores.data?.length?<div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{stores.data.map(s=><StoreCard key={s.id} store={s}/>)}</div>:<EmptyState title={t("No shops match that search")} text={t("Try a different name, area, or category.")} action={t("Clear filters")} href="/stores"/>}
   </PageFrame>;
@@ -616,6 +618,7 @@ function StorePage() {
   const goBack=()=>{if(window.history.length>1)window.history.back();else setLocation('/stores');};
   const catalog=useListProducts({storeId},{query:{refetchInterval:30_000,refetchOnWindowFocus:true}});
   const allProducts=catalog.data??[];
+  const hasWearableSections = isWearableStoreCategory(store.data?.category ?? "");
   const menCount=allProducts.filter(p=>p.gender!=='women').length;
   const womenCount=allProducts.filter(p=>p.gender==='women'||p.gender==='unisex').length;
   const sectionProducts=gender?allProducts.filter(p=>p.gender===gender||p.gender==='unisex'):allProducts;
@@ -646,11 +649,11 @@ function StorePage() {
          </div>
        </div>
        <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><div className="text-[10px] font-bold uppercase tracking-[.18em] text-primary">{t("The catalog")}</div><h2 className="mt-2 text-2xl font-extrabold tracking-tight">{t("Shop {store}",{store:t(store.data.name)})}</h2></div><div className="flex flex-col gap-3 sm:flex-row"><label className="flex items-center gap-2 rounded-xl border border-border bg-card px-3"><Search size={15} className="text-muted-foreground"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder={t("Find a product")} className="h-10 w-full bg-transparent text-xs outline-none sm:w-56" data-testid="input-product-search"/></label><label className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs"><span className="text-muted-foreground">{t("Sort")}</span><select value={sort} onChange={e=>setSort(e.target.value as typeof sort)} className="h-10 bg-transparent font-bold outline-none" data-testid="select-product-sort"><option value="featured">{t("Featured")}</option><option value="price-asc">{t("Price: low to high")}</option><option value="price-desc">{t("Price: high to low")}</option><option value="name">{t("Name")}</option></select></label></div></div>
-      <div className="mb-5 flex flex-wrap items-center gap-2" role="tablist" aria-label={t("Shop by section")}>
+      {hasWearableSections&&<div className="mb-5 flex flex-wrap items-center gap-2" role="tablist" aria-label={t("Shop by section")}>
         <button role="tab" aria-selected={gender===''} onClick={()=>{setGender('');setCategory('');}} className={`inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-bold transition ${gender===''?'bg-foreground text-background shadow-sm':'border border-border bg-card text-muted-foreground hover:text-foreground'}`} data-testid="button-section-all">{t("All sections")}<span className="text-xs opacity-70">{allProducts.length}</span></button>
         <button role="tab" aria-selected={gender==='men'} onClick={()=>{setGender('men');setCategory('');}} className={`inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-bold transition ${gender==='men'?'bg-primary text-white shadow-sm':'border border-border bg-card text-muted-foreground hover:text-foreground'}`} data-testid="button-section-men">{t("Men")}<span className="text-xs opacity-80">{menCount}</span></button>
         <button role="tab" aria-selected={gender==='women'} onClick={()=>{setGender('women');setCategory('');}} className={`inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-bold transition ${gender==='women'?'bg-primary text-white shadow-sm':'border border-border bg-card text-muted-foreground hover:text-foreground'}`} data-testid="button-section-women">{t("Women")}<span className="text-xs opacity-80">{womenCount}</span></button>
-      </div>
+      </div>}
       {categories.length>0&&<div className="mb-5 flex flex-wrap gap-2"><button onClick={()=>setCategory('')} className={`rounded-full px-4 py-2 text-xs font-bold ${!activeCategory?'bg-primary text-white':'border border-border bg-card text-muted-foreground'}`} data-testid="button-product-category-all">{t("All products")}</button>{categories.map(item=><button key={item} onClick={()=>setCategory(item)} className={`rounded-full px-4 py-2 text-xs font-bold ${activeCategory===item?'bg-primary text-white':'border border-border bg-card text-muted-foreground'}`} data-testid={`button-product-category-${item.toLowerCase().replaceAll(' ','-')}`}>{t(item)}</button>)}</div>}
       {catalog.isLoading?<LoadingGrid/>:catalog.isError?<ErrorState retry={()=>void catalog.refetch()}/>:products.length?<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{products.map(p=><ProductCard key={p.id} product={p} storeName={store.data.name}/>)}</div>:activeCategory||search||gender?<div className="rounded-3xl border border-dashed border-border bg-card px-6 py-12 text-center"><h3 className="font-bold">{t("No products match these filters")}</h3><p className="mt-2 text-sm text-muted-foreground">{t("Try changing your search or category.")}</p><button onClick={()=>{setSearch('');setCategory('');setGender('');}} className="mt-4 rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-white" data-testid="button-clear-product-filters">{t("Clear filters")}</button></div>:<EmptyState title={t("Nothing on the shelf yet")} text={t("This shop’s catalog is being refreshed. Check back soon.")} action={t("Explore other shops")}/>}
   </>}</PageFrame>;
@@ -662,6 +665,7 @@ function ProductPage() {
 }
 function ProductDetail({product}: {product:Product}) {
   const {t,formatMoney}=useLanguage();
+  const showWearableVariants = isWearableProductCategory(product.category);
   const sectionLabel=product.gender==='women'?'Women':product.gender==='unisex'?'Unisex':'Men';
   const [selectedSize,setSelectedSize]=useState(()=>product.sizes.length===1?product.sizes[0]:"");
   const colorOptions=useMemo(()=>getProductColorOptions(product),[product]);
@@ -676,16 +680,16 @@ function ProductDetail({product}: {product:Product}) {
     <div className="grid gap-8 md:grid-cols-[1.08fr_.92fr]">
       <div className="product-image overflow-hidden rounded-[30px] border border-border"><img src={selectedColorOption.imageUrl} alt={`${t(product.name)} · ${t(selectedColorOption.name)}`} className="h-full min-h-[320px] w-full object-cover md:min-h-[490px]" data-testid={`img-product-${product.id}`}/></div>
       <div className="flex flex-col justify-center">
-        <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-primary"><span>{t(sectionLabel)}</span><span className="size-1 rounded-full bg-cyan-400"/><span>{t(product.category)}</span></div>
+        <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-primary">{showWearableVariants&&<><span>{t(sectionLabel)}</span><span className="size-1 rounded-full bg-cyan-400"/></>}<span>{t(product.category)}</span></div>
         <h1 className="mt-3 text-4xl font-extrabold tracking-[-.06em] md:text-5xl" data-testid={`text-product-title-${product.id}`}>{t(product.name)}</h1>
         <p className="mt-3 text-sm text-muted-foreground">{t(product.unit)}</p>
         <div className="mt-7 text-3xl font-extrabold">{formatMoney(product.price)}</div>
         <p className="mt-6 max-w-lg text-sm leading-7 text-muted-foreground">{t(product.description)}</p>
-        <ProductColorSwatches productId={product.id} options={colorOptions} selected={selectedColor} onSelect={setSelectedColor}/>
-        <div className="mt-7">
+        {showWearableVariants&&<ProductColorSwatches productId={product.id} options={colorOptions} selected={selectedColor} onSelect={setSelectedColor}/>}
+        {showWearableVariants&&<div className="mt-7">
           <div className="mb-2 text-xs font-bold">{t("Available sizes")}</div>
           <div className="flex flex-wrap gap-2" role="group" aria-label={t("Available sizes")}>{product.sizes.map(size=><button type="button" key={size} onClick={()=>setSelectedSize(size)} aria-pressed={selectedSize===size} className={`min-w-12 rounded-xl border px-3 py-2 text-xs font-bold transition ${selectedSize===size?'border-primary bg-primary text-primary-foreground':'border-border bg-card hover:border-primary/50'}`} data-testid={`button-product-size-${product.id}-${size.replaceAll(' ','-')}`}>{t(size)}</button>)}</div>
-        </div>
+        </div>}
         <div className="mt-8 flex items-center gap-2 text-xs text-muted-foreground"><span className={`size-2 rounded-full ${product.inStock===false?'bg-amber-500':'bg-emerald-500'}`}/>{t(product.inStock===false?'Currently unavailable':'Available at this shop')}</div>
         <div className="mt-7 flex gap-3"><AddButton product={product} size={selectedSize} color={selectedColor}/><span className="self-center text-xs text-muted-foreground">{t("Add to your active shop basket")}</span></div>
         {product.specifications?.length? <div className="mt-9 border-t border-border pt-5"><h2 className="mb-3 text-xs font-bold uppercase tracking-[.14em]">{t("Details")}</h2><ul className="space-y-2">{product.specifications.map((s,i)=><li key={i} className="flex gap-2 text-xs text-muted-foreground"><Check size={14} className="text-primary"/>{t(s)}</li>)}</ul></div>:null}
@@ -735,7 +739,7 @@ function GuestCartContents({bagMode=false}: {bagMode?:boolean}) {
           const option=getProductColorOptions(product).find(item=>item.value===color)??getProductColorOptions(product)[0];
           return <div key={`${product.id}:${size}:${color}`} className="flex items-center gap-4 border-b border-border px-4 py-4 last:border-0 sm:px-5" data-testid={`row-cart-item-${product.id}-${size}-${color}`}>
             <div className="product-image size-[68px] shrink-0 overflow-hidden rounded-2xl"><img src={option.imageUrl} alt={`${t(product.name)} · ${t(option.name)}`} className="h-full w-full object-cover"/></div>
-            <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{t(product.name)}</div><div className="mt-1 text-xs text-muted-foreground">{formatMoney(product.price)} / {t(product.unit)} · {t("Size {size}",{size})} · {t("Color")}: {t(option.name)}</div>
+            <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{t(product.name)}</div><div className="mt-1 text-xs text-muted-foreground">{formatMoney(product.price)} / {t(product.unit)}{isWearableProductCategory(product.category)&&<> · {t("Size {size}",{size})} · {t("Color")}: {t(option.name)}</>}</div>
               <div className="mt-3 flex items-center gap-2"><button onClick={()=>guest.updateQuantity(product.id,size,color,quantity-1)} className="grid size-7 place-items-center rounded-full border border-border" aria-label={t("Decrease quantity")} data-testid={`button-decrease-${product.id}-${size}-${color}`}><Minus size={13}/></button><span className="w-5 text-center text-xs font-bold">{quantity}</span><button onClick={()=>guest.updateQuantity(product.id,size,color,quantity+1)} className="grid size-7 place-items-center rounded-full border border-border" aria-label={t("Increase quantity")} data-testid={`button-increase-${product.id}-${size}-${color}`}><Plus size={13}/></button><button onClick={()=>guest.removeFromCart(product.id,size,color)} className="ms-2 text-[10px] font-bold text-muted-foreground hover:text-red-500" data-testid={`button-remove-${product.id}-${size}-${color}`}>{t("Remove")}</button></div>
             </div>
             <div className="font-bold">{formatMoney(product.price*quantity)}</div>
@@ -789,7 +793,7 @@ function CartContents({bagMode=false}: {bagMode?:boolean}) {
           const option=getProductColorOptions(product).find(item=>item.value===color)??getProductColorOptions(product)[0];
           return <div key={`${product.id}:${size}:${color}`} className="flex items-center gap-4 border-b border-border px-4 py-4 last:border-0 sm:px-5" data-testid={`row-cart-item-${product.id}-${size}-${color}`}>
             <div className="product-image size-[68px] shrink-0 overflow-hidden rounded-2xl"><img src={option.imageUrl} alt={`${t(product.name)} · ${t(option.name)}`} className="h-full w-full object-cover"/></div>
-            <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{t(product.name)}</div><div className="mt-1 text-xs text-muted-foreground">{formatMoney(product.price)} / {t(product.unit)} · {t("Size {size}",{size})} · {t("Color")}: {t(option.name)}</div>
+            <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{t(product.name)}</div><div className="mt-1 text-xs text-muted-foreground">{formatMoney(product.price)} / {t(product.unit)}{isWearableProductCategory(product.category)&&<> · {t("Size {size}",{size})} · {t("Color")}: {t(option.name)}</>}</div>
               <div className="mt-3 flex items-center gap-2"><button onClick={()=>mutate(()=>update.mutateAsync({productId:product.id,size,color,data:{quantity:Math.max(0,quantity-1)}}))} className="grid size-7 place-items-center rounded-full border border-border" aria-label={t("Decrease quantity")} data-testid={`button-decrease-${product.id}-${size}-${color}`}><Minus size={13}/></button><span className="w-5 text-center text-xs font-bold">{quantity}</span><button onClick={()=>mutate(()=>update.mutateAsync({productId:product.id,size,color,data:{quantity:quantity+1}}))} className="grid size-7 place-items-center rounded-full border border-border" aria-label={t("Increase quantity")} data-testid={`button-increase-${product.id}-${size}-${color}`}><Plus size={13}/></button><button onClick={()=>mutate(()=>remove.mutateAsync({productId:product.id,size,color}))} className="ms-2 text-[10px] font-bold text-muted-foreground hover:text-red-500" data-testid={`button-remove-${product.id}-${size}-${color}`}>{t("Remove")}</button></div>
             </div>
             <div className="font-bold">{formatMoney(lineTotal)}</div>
@@ -885,7 +889,7 @@ function PurchaseDetailPage() {
       <Link href="/purchases" className="mb-7 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground" data-testid="link-orders-back"><ArrowLeft size={14}/>{t("Purchase history")}</Link>
       <PageTitle eyebrow={t("Digital invoice")} title={t("Order {number}",{number:guestOrder.orderNumber})} body={`${t(guestOrder.store.name)} · ${formatDate(guestOrder.createdAt,{dateStyle:'medium',timeStyle:'short'})}`}/>
       <div className="max-w-3xl rounded-[26px] border border-border bg-card p-5 md:p-7">
-         {guestOrder.items.map((item,i)=><div key={i} className="flex items-center justify-between border-b border-border py-4 first:pt-0"><div className="flex items-center gap-3"><img src={item.imageUrl} alt="" className="size-14 rounded-xl object-cover"/><div><div className="text-sm font-bold">{t(item.name)}</div><div className="mt-1 text-xs text-muted-foreground">{item.quantity} × {formatMoney(item.price)} / {t(item.unit)} · {t("Size {size}",{size:item.size??"One Size"})} · {t("Color")}: {t(item.color??"Original")}</div></div></div><span className="font-bold">{formatMoney(item.lineTotal)}</span></div>)}
+         {guestOrder.items.map((item,i)=><div key={i} className="flex items-center justify-between border-b border-border py-4 first:pt-0"><div className="flex items-center gap-3"><img src={item.imageUrl} alt="" className="size-14 rounded-xl object-cover"/><div><div className="text-sm font-bold">{t(item.name)}</div><div className="mt-1 text-xs text-muted-foreground">{item.quantity} × {formatMoney(item.price)} / {t(item.unit)}{hasSavedVariantDetails(item.size,item.color)&&<> · {t("Size {size}",{size:item.size??"One Size"})} · {t("Color")}: {t(item.color??"Original")}</>}</div></div></div><span className="font-bold">{formatMoney(item.lineTotal)}</span></div>)}
         <div className="mt-5 flex justify-between text-sm"><span className="text-muted-foreground">{t("Subtotal")}</span><span>{formatMoney(guestOrder.subtotal)}</span></div>
         <div className="mt-3 flex justify-between text-lg font-extrabold"><span>{t("Order total")}</span><span>{formatMoney(guestOrder.total)}</span></div>
         <div className="mt-5 flex items-center gap-2 rounded-xl bg-secondary/70 p-3 text-xs font-semibold text-secondary-foreground"><Clock3 size={15}/>{t("Payment status:")} {t(guestOrder.paymentStatus==="paid"?"Paid":"Pending payment")}</div>
@@ -902,7 +906,7 @@ function PurchaseDetailPage() {
     <Link href="/purchases" className="mb-7 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground" data-testid="link-orders-back"><ArrowLeft size={14}/>{t("Purchase history")}</Link>
     <PageTitle eyebrow={t("Digital invoice")} title={t("Order {number}",{number:order.data.orderNumber})} body={`${t(order.data.store.name)} · ${formatDate(order.data.createdAt,{dateStyle:'medium',timeStyle:'short'})}${order.data.sessionNumber?` · ${order.data.sessionNumber}`:''}`}/>
     <div className="max-w-3xl rounded-[26px] border border-border bg-card p-5 md:p-7">
-        {order.data.items.map((item,i)=><div key={i} className="flex items-center justify-between border-b border-border py-4 first:pt-0"><div className="flex items-center gap-3"><img src={item.imageUrl} alt="" className="size-14 rounded-xl object-cover"/><div><div className="text-sm font-bold">{t(item.name)}</div><div className="mt-1 text-xs text-muted-foreground">{item.quantity} × {formatMoney(item.price)} / {t(item.unit)} · {t("Size {size}",{size:item.size??"One Size"})} · {t("Color")}: {t(item.color??"Original")}</div><div className={`mt-1 text-[10px] font-semibold ${item.verifiedAt?'text-emerald-700 dark:text-emerald-300':'text-muted-foreground'}`}>{t(item.verifiedAt?"Product verified by store":"Awaiting store verification")}</div></div></div><span className="font-bold">{formatMoney(item.lineTotal)}</span></div>)}
+        {order.data.items.map((item,i)=><div key={i} className="flex items-center justify-between border-b border-border py-4 first:pt-0"><div className="flex items-center gap-3"><img src={item.imageUrl} alt="" className="size-14 rounded-xl object-cover"/><div><div className="text-sm font-bold">{t(item.name)}</div><div className="mt-1 text-xs text-muted-foreground">{item.quantity} × {formatMoney(item.price)} / {t(item.unit)}{hasSavedVariantDetails(item.size,item.color)&&<> · {t("Size {size}",{size:item.size??"One Size"})} · {t("Color")}: {t(item.color??"Original")}</>}</div><div className={`mt-1 text-[10px] font-semibold ${item.verifiedAt?'text-emerald-700 dark:text-emerald-300':'text-muted-foreground'}`}>{t(item.verifiedAt?"Product verified by store":"Awaiting store verification")}</div></div></div><span className="font-bold">{formatMoney(item.lineTotal)}</span></div>)}
       <div className="mt-5 flex justify-between text-sm"><span className="text-muted-foreground">{t("Subtotal")}</span><span>{formatMoney(order.data.subtotal)}</span></div>
       <div className="mt-3 flex justify-between text-lg font-extrabold"><span>{t("Order total")}</span><span>{formatMoney(order.data.total)}</span></div>
       <div className="mt-5 flex items-center gap-2 rounded-xl bg-secondary/70 p-3 text-xs font-semibold text-secondary-foreground"><Clock3 size={15}/>{t("Payment status:")} {t(order.data.paymentStatus==='paid'?'Paid':'Pending payment')}</div>
@@ -1107,13 +1111,13 @@ function WelcomeEntryPage({ onContinueGuest, guestError }: { onContinueGuest: ()
           >
             {language === "ar" ? (
               <>
-                تسوّق الأزياء
+                تسوّق محلي
                 <br />
                 <span className="text-cyan-300">بلا طوابير.</span>
               </>
             ) : (
               <>
-                Fashion
+                Shop Local
                 <br />
                 <span className="text-cyan-300">Without the Line.</span>
               </>
@@ -1121,7 +1125,7 @@ function WelcomeEntryPage({ onContinueGuest, guestError }: { onContinueGuest: ()
           </h1>
           <p className="mt-6 max-w-md text-sm leading-7 text-blue-100/75">
             {t(
-              "Discover clothing and sneaker stores, browse their collections, build a store-specific basket, and keep every order and digital receipt in TAPOUT.",
+              "Discover neighborhood shops for fashion, books, mugs, and groceries. Build a store-specific basket and keep every order and digital receipt in TAPOUT.",
             )}
           </p>
         </div>

@@ -1,7 +1,7 @@
 kind = "web"
 previewPath = "/"
 title = "TAPOUT"
-description = "A fashion-first cashierless shopping app where customers discover clothing boutiques, browse apparel, and manage store-specific baskets, orders, and digital receipts."
+description = "Neighborhood shopping across Kuwait with fashion, sneakers, mugs, books, and groceries; store-specific baskets, demo checkout, and digital receipts."
 version = "1.0.0"
 id = "artifacts/tapout"
 router = "path"

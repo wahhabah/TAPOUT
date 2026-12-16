@@ -83,7 +83,7 @@ async function getCatalogSnapshot(): Promise<CatalogSnapshot> {
     .from("stores").select("id,name,category,location").order("name");
   if (storeError) throw storeError;
   const stores = (storeRows ?? []).filter((store) =>
-    ["menswear", "fashion", "clothing", "apparel", "sneakers"].includes(store.category.toLowerCase()),
+    ["menswear", "fashion", "clothing", "apparel", "sneakers", "mugs", "books", "grocery", "groceries"].includes(store.category.toLowerCase()),
   );
   const storeNames = new Map(stores.map((store) => [store.id, store.name]));
   const { data: productRows, error: productError } = await publicSupabase
@@ -118,13 +118,13 @@ function getCatalogContext({ stores, products }: CatalogSnapshot): string {
     const colors = product.colorOptions.map((color) => color.name).join(", ");
     const sizes = product.sizes.join(", ");
     const description = product.description.slice(0, 180);
-    return `- ${product.name} | store: ${product.storeName} | category: ${product.category} | price: $${(product.priceCents / 100).toFixed(2)} USD | sizes: ${sizes || "not listed"} | colors: ${colors || "not listed"} | ${description}`;
+    return `- ${product.name} | store: ${product.storeName} | category: ${product.category} | price: ${(product.priceCents / 100).toFixed(2)} KWD | sizes: ${sizes || "not listed"} | colors: ${colors || "not listed"} | ${description}`;
   });
 
   return [
     "Current TAPOUT stores:",
     storeLines.length ? storeLines.join("\n") : "No store records are available.",
-    "Current catalog sample (only use facts listed here; prices are shown in USD):",
+    "Current catalog sample (only use facts listed here; prices are shown in KWD):",
     productLines.length ? productLines.join("\n") : "No in-stock products are available.",
   ].join("\n");
 }
@@ -196,6 +196,7 @@ function buildFallbackReply(message: string, catalog: CatalogSnapshot): string {
     "of", "on", "please", "recommend", "show", "some", "the", "there", "want",
     "what", "with", "you", "your", "under", "below", "less", "than", "price",
     "size", "sizes", "color", "colors", "shop", "shops", "product", "products",
+    "mug", "mugs", "cup", "cups", "book", "books", "grocery", "groceries",
     "أريد", "اريد", "ابحث", "أبحث", "عن", "في", "هل", "لديكم", "مقاس", "مقاسات",
     "لون", "ألوان", "الوان", "ما", "ماذا", "من", "مع", "لو", "سمحت",
   ]);
@@ -223,10 +224,12 @@ function buildFallbackReply(message: string, catalog: CatalogSnapshot): string {
   const productIntent = has(
     "product", "products", "shirt", "shirts", "shoe", "shoes", "sneaker",
     "sneakers", "dress", "dresses", "pants", "trousers", "jacket", "coat",
+    "mug", "mugs", "cup", "cups", "book", "books", "grocery", "groceries",
     "clothing", "apparel", "size", "sizes", "color", "colors", "price",
     "find", "looking for", "recommend", "show me", "كم سعر", "مقاس", "لون",
     "قميص", "قمصان", "تيشيرت", "حذاء", "أحذية", "احذية", "ملابس",
     "بنطال", "بنطلون", "جاكيت", "فستان", "فساتين", "معطف",
+    "كوب", "أكواب", "اكواب", "كتاب", "كتب", "بقالة", "خضار",
     "ابحث", "أبحث", "أريد", "اريد", "اعرض",
   );
   const categoryHint = [
@@ -235,6 +238,9 @@ function buildFallbackReply(message: string, catalog: CatalogSnapshot): string {
     { aliases: ["dress", "dresses", "فستان", "فساتين"], pattern: /dress/i },
     { aliases: ["pants", "trousers", "بنطال", "بنطلون"], pattern: /pant|trouser|chino/i },
     { aliases: ["jacket", "coat", "جاكيت", "معطف"], pattern: /jacket|coat|outerwear/i },
+    { aliases: ["mug", "mugs", "cup", "cups", "كوب", "أكواب", "اكواب"], pattern: /mug|cup|drinkware/i },
+    { aliases: ["book", "books", "كتاب", "كتب"], pattern: /book|reading/i },
+    { aliases: ["grocery", "groceries", "بقالة", "خضار"], pattern: /grocery|groceries|produce|food|pantry/i },
   ].find(({ aliases }) => aliases.some((alias) => question.includes(alias)));
   const matches = catalog.products
     .map((product) => {
@@ -261,7 +267,7 @@ function buildFallbackReply(message: string, catalog: CatalogSnapshot): string {
     .map(({ product }) => {
       const sizes = product.sizes.length ? product.sizes.join(", ") : "not listed";
       const colors = product.colorOptions.map((color) => color.name).join(", ") || "not listed";
-      return `- ${product.name} at ${product.storeName} — $${(product.priceCents / 100).toFixed(2)} USD; sizes: ${sizes}; colors: ${colors}`;
+      return `- ${product.name} at ${product.storeName} — ${(product.priceCents / 100).toFixed(2)} KWD; sizes: ${sizes}; colors: ${colors}`;
     });
 
   if (productIntent && matches.length) {
@@ -272,8 +278,8 @@ function buildFallbackReply(message: string, catalog: CatalogSnapshot): string {
   }
 
   return isArabic
-    ? "أستطيع مساعدتك في العثور على متاجر الملابس والأحذية الرياضية، ومقارنة المنتجات والألوان والمقاسات والأسعار. اذكر اسم المنتج أو المتجر الذي تبحث عنه."
-    : "I can help you find clothing and sneaker stores, products, sizes, colors, and prices. Tell me the item, store, or category you’re looking for.";
+    ? "أستطيع مساعدتك في العثور على متاجر الأزياء والأحذية والأكواب والكتب والبقالة، ومقارنة المنتجات والأسعار."
+    : "I can help you find fashion, sneaker, mug, book, and grocery stores, compare products, and check prices.";
 }
 
 router.use(optionalAuth);
@@ -420,7 +426,7 @@ router.post("/chatbot/message", chatRateLimit, async (req, res): Promise<void> =
       config: {
         systemInstruction: [
           "You are TAPOUT's helpful shopping assistant. Answer in the same language as the latest user message, including Arabic when the user writes in Arabic.",
-          "Help shoppers discover clothing and sneaker stores, products, sizes, colors, and how TAPOUT works. Use only the current catalog context supplied below; it is a sample, so never claim it includes every product.",
+          "Help shoppers discover fashion, sneaker, mug, book, and grocery stores, products, and how TAPOUT works. Use only the current catalog context supplied below; it is a sample, so never claim it includes every product.",
           "Do not invent product availability, prices, sizes, colors, store locations, or policies. If an item is not listed in the supplied context, guide the shopper to browse the TAPOUT store directory.",
           "TAPOUT lets guests browse and build a basket. Checkout submits an order, but payment remains pending; do not claim online payments are active. Exit verification is a simulated order-record check, not a physical store security system.",
           "Never ask for passwords, payment card details, API keys, or other sensitive information. Keep replies clear and concise.",

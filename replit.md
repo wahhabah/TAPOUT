@@ -1,6 +1,6 @@
 # TAPOUT
 
-A fashion-first cashierless shopping platform where customers discover clothing boutiques, browse apparel, manage one store-specific basket, and keep orders and digital invoices together.
+A local-shopping platform where customers discover fashion, mug, book, and grocery stores, manage one store-specific basket, and keep orders and digital invoices together.
 
 ## Run & Operate
 
@@ -41,11 +41,11 @@ A fashion-first cashierless shopping platform where customers discover clothing 
 - Store business access is server-side membership-based (`owner` or `staff`); only configured platform admins can assign or remove membership.
 - Each active store basket has a persisted shopping session; checkout links that session to its order.
 - Stores and products live in Supabase; business owners add and maintain products through the dashboard. A store can have an empty catalog until products are added.
-- Only fashion/apparel and sneaker stores belong in the public customer catalog; preserve existing order history when hiding stores.
+- The public customer catalog supports fashion/apparel, sneakers, mugs, books, and grocery stores; preserve existing order history when hiding stores.
 
 ## Product
 
-- Fashion and sneaker store discovery, search, and category filters
+- Fashion, sneaker, mug, book, and grocery store discovery, search, and category filters
 - Store-specific catalogs, product details, and favorites
 - QR store check-in with manual store selection as an alternative
 - Authenticated and guest store-specific shopping bags, Stripe test checkout, purchase history, and digital invoices

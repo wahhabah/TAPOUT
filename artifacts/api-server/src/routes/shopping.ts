@@ -13,7 +13,12 @@ import type { SupabaseDatabaseClient } from "../lib/supabase";
 const router: IRouter = Router();
 const protectedRouter: IRouter = Router();
 protectedRouter.use(requireAuth);
-const apparel = new Set(["menswear", "fashion", "clothing", "apparel", "sneakers"]);
+const supportedStoreCategories = new Set([
+  "menswear", "fashion", "clothing", "apparel", "sneakers",
+  "mugs", "books", "grocery", "groceries",
+]);
+const isSupportedStoreCategory = (category: string) =>
+  supportedStoreCategories.has(category.toLowerCase());
 type Client = SupabaseDatabaseClient;
 
 function clientFor(res: Response): Client {
@@ -159,9 +164,9 @@ protectedRouter.get("/shopping/favorites", async (_req, res): Promise<void> => {
     ? await client.from("stores").select("id,category").in("id", productStoreIds)
     : { data: [], error: null };
   if (productStoresError) throw productStoresError;
-  const supportedProductStores = new Set((productStores ?? []).filter((row: any) => apparel.has(row.category.toLowerCase())).map((row: any) => row.id));
+  const supportedProductStores = new Set((productStores ?? []).filter((row: any) => isSupportedStoreCategory(row.category)).map((row: any) => row.id));
   res.json(ListFavoritesResponse.parse({
-    stores: (stores ?? []).filter((row: any) => apparel.has(row.category.toLowerCase())).map(publicStore),
+    stores: (stores ?? []).filter((row: any) => isSupportedStoreCategory(row.category)).map(publicStore),
     products: (products ?? []).filter((row: any) => supportedProductStores.has(row.store_id)).map(publicProduct),
   }));
 });
@@ -175,7 +180,7 @@ protectedRouter.post("/shopping/favorites/toggle", async (req, res): Promise<voi
   const table = targetType === "store" ? "stores" : "products";
   const { data: target, error: targetError } = await client.from(table).select("id,category").eq("id", targetId).maybeSingle();
   if (targetError) throw targetError;
-  if (!target || (targetType === "store" && !apparel.has(target.category.toLowerCase()))) return void res.status(404).json({ error: "Favorite item not found" });
+  if (!target || (targetType === "store" && !isSupportedStoreCategory(target.category))) return void res.status(404).json({ error: "Favorite item not found" });
   const { data: existing, error: existingError } = await client.from("favorites").select("id").eq("user_id", userId).eq("target_type", targetType).eq("target_id", targetId).maybeSingle();
   if (existingError) throw existingError;
   if (existing) {
@@ -235,7 +240,7 @@ protectedRouter.put("/shopping/cart/store", async (req, res): Promise<void> => {
   const userId = userFor(res);
   const { data: store, error: storeError } = await client.from("stores").select("*").eq("id", parsed.data.storeId).maybeSingle();
   if (storeError) throw storeError;
-  if (!store || store.status !== "supported" || !apparel.has(store.category.toLowerCase())) return void res.status(404).json({ error: "This store is not available yet" });
+  if (!store || store.status !== "supported" || !isSupportedStoreCategory(store.category)) return void res.status(404).json({ error: "This store is not available yet" });
   const cart = await ensureCart(client, userId);
   const { count, error: countError } = await client.from("cart_items").select("id", { count: "exact", head: true }).eq("user_id", userId);
   if (countError) throw countError;
@@ -255,7 +260,7 @@ protectedRouter.post("/shopping/cart/items", async (req, res): Promise<void> => 
   if (productError) throw productError;
   const { data: store, error: storeError } = product ? await client.from("stores").select("*").eq("id", product.store_id).maybeSingle() : { data: null, error: null };
   if (storeError) throw storeError;
-  if (!product || !product.in_stock || !store || !apparel.has(store.category.toLowerCase())) return void res.status(404).json({ error: "Product is not available" });
+  if (!product || !product.in_stock || !store || !isSupportedStoreCategory(store.category)) return void res.status(404).json({ error: "Product is not available" });
   if (!product.sizes.includes(parsed.data.size)) return void res.status(400).json({ error: "The selected size is not available for this product" });
   if (!colorsFor(product).some((option: any) => option.value === parsed.data.color)) return void res.status(400).json({ error: "The selected color is not available for this product" });
   const cart = await ensureCart(client, userId);
