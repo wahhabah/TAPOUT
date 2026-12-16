@@ -30,3 +30,6 @@ SUPABASE_URL = "https://kehokrnqdvdcentsebmz.supabase.co"
 
 [userenv.production]
 TAPOUT_BUSINESS_ADMIN_USER_IDS = "d51209ac-bf85-4976-814a-74567ec02ee1"
+
+[userenv.development]
+TAPOUT_BUSINESS_ADMIN_USER_IDS = "d51209ac-bf85-4976-814a-74567ec02ee1"
