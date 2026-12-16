@@ -8,8 +8,10 @@ import {
 } from 'lucide-react';
 import { Link, Route, Router as WouterRouter, Switch, useLocation, useParams } from 'wouter';
 import {
-  useAddCartItem, useCheckout, useClearCart, useCreateExitVerification, useGetCart, useGetOrder, useGetProduct,
-  useGetLatestExitVerification, useGetShoppingSummary, useGetStore, useListFavorites, useListOrders, useListProducts, useListShoppingSessions,
+  useAddCartItem, useCheckout, useCheckoutGuest, useClearCart, useCreateCheckoutSession,
+  useCreateGuestCheckoutSession, useCreateExitVerification, useGetCart, useGetGuestOrder,
+  useGetOrder, useGetProduct, useGetLatestExitVerification, useGetShoppingSummary,
+  useGetStore, useListFavorites, useListOrders, useListProducts, useListShoppingSessions,
   useListStores, useRemoveCartItem, useSelectCartStore, useToggleFavorite,
   useUpdateCartItem, getGetCartQueryKey, getGetShoppingSummaryQueryKey, getListFavoritesQueryKey,
   getListOrdersQueryKey, getGetOrderQueryKey, getGetLatestExitVerificationQueryKey, getGetStoreQueryKey, getGetProductQueryKey,
@@ -330,7 +332,7 @@ function HomePage() {
     {stores.isLoading?<LoadingGrid/>:stores.isError?<ErrorState retry={()=>void stores.refetch()}/>:best.length?<div className="grid gap-5 md:grid-cols-3">{best.map(s=><StoreCard key={s.id} store={s} featured/>)}</div>:<EmptyState title={t("Your neighborhood is next")} text={t("Participating shops will appear here as they join TAPOUT.")} action={t("Browse directory")}/>}
     {storeCategories.length>0&&<section className="my-14"><div className="mb-4 font-mono text-[11px] uppercase tracking-[.18em] text-muted-foreground">{t("Explore by category")}</div><div className="flex flex-wrap gap-3">{storeCategories.map(category=><Link key={category} href={`/stores?category=${encodeURIComponent(category)}`} className="rounded-[4px] border border-border bg-card px-5 py-3 text-sm font-semibold text-foreground transition hover:border-primary/60 hover:text-primary" data-testid={`link-store-category-${category.toLowerCase().replaceAll(' ','-')}`}>{t(category)}<ArrowUpRight className="ms-2 inline" size={14}/></Link>)}</div></section>}
     <section id="how-it-works" className="my-16 scroll-mt-28 md:my-24"><div className="mb-7"><div className="mb-2 font-mono text-[11px] uppercase tracking-[.18em] text-muted-foreground">{t("How it works")}</div><h2 className="text-3xl font-extrabold tracking-[-.045em] md:text-4xl">{t("Three steps. No queue.")}</h2></div><div className="grid gap-4 md:grid-cols-3">{[['01','Choose an apparel store','Find a clothing or sneaker shop and open its collection directly in TAPOUT.'],['02','Build your outfit basket','Add clothes or sneakers from one store at a time and review the total.'],['03','Keep your fashion receipt','Submit your order in-app and find its digital invoice in Purchases.']].map(([number,title,copy])=><article key={number} className="rounded-xl border border-border bg-card p-6"><span className="font-mono text-xs font-bold text-primary">{number}</span><h3 className="mt-5 text-lg font-extrabold">{t(title)}</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">{t(copy)}</p></article>)}</div></section>
-    <section id="businesses" className="my-16 scroll-mt-28 grid gap-5 md:my-24 md:grid-cols-[1.1fr_.9fr]"><div className="rounded-xl bg-[#102b4a] p-7 text-white md:p-10"><div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-cyan-300"><ShieldCheck size={15}/>{t("Why choose TAPOUT")}</div><h2 className="mt-5 max-w-md text-3xl font-extrabold leading-tight tracking-[-.045em] md:text-4xl">{t("Know what’s happening at every step.")}</h2><p className="mt-4 max-w-md text-sm leading-6 text-blue-100/75">{t("One store per basket, clear totals before checkout, and order history with a digital invoice. Payments remain pending until a future payment integration is added.")}</p><Link href="/stores" className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-cyan-300" data-testid="link-why-stores">{t("See participating shops")}<ArrowUpRight size={15}/></Link></div><div className="flex flex-col justify-between rounded-xl border border-border bg-card p-7 md:p-9"><Sparkles className="text-primary" size={22}/><div><div className="font-mono text-[10px] tracking-[.16em] text-muted-foreground">TAPOUT / 001</div><h3 className="mt-3 text-2xl font-extrabold tracking-tight">{t("For stores ready")}<br/>{t("to move forward.")}</h3><p className="mt-3 text-sm leading-6 text-muted-foreground">{t("Bring your shop into a faster, more connected customer experience.")}</p><a href="mailto:partners@tapout.app?subject=Join%20TAPOUT" className="mt-5 inline-flex items-center gap-2 rounded-[4px] bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90" data-testid="link-join-tapout">{t("Join TAPOUT")}<ArrowUpRight size={15}/></a></div></div></section>
+    <section id="businesses" className="my-16 scroll-mt-28 grid gap-5 md:my-24 md:grid-cols-[1.1fr_.9fr]"><div className="rounded-xl bg-[#102b4a] p-7 text-white md:p-10"><div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-cyan-300"><ShieldCheck size={15}/>{t("Why choose TAPOUT")}</div><h2 className="mt-5 max-w-md text-3xl font-extrabold leading-tight tracking-[-.045em] md:text-4xl">{t("Know what’s happening at every step.")}</h2><p className="mt-4 max-w-md text-sm leading-6 text-blue-100/75">{t("One store per basket, clear totals before checkout, and order history with a digital invoice. Stripe test mode is for demos only; no real charges are made.")}</p><Link href="/stores" className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-cyan-300" data-testid="link-why-stores">{t("See participating shops")}<ArrowUpRight size={15}/></Link></div><div className="flex flex-col justify-between rounded-xl border border-border bg-card p-7 md:p-9"><Sparkles className="text-primary" size={22}/><div><div className="font-mono text-[10px] tracking-[.16em] text-muted-foreground">TAPOUT / 001</div><h3 className="mt-3 text-2xl font-extrabold tracking-tight">{t("For stores ready")}<br/>{t("to move forward.")}</h3><p className="mt-3 text-sm leading-6 text-muted-foreground">{t("Bring your shop into a faster, more connected customer experience.")}</p><a href="mailto:partners@tapout.app?subject=Join%20TAPOUT" className="mt-5 inline-flex items-center gap-2 rounded-[4px] bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90" data-testid="link-join-tapout">{t("Join TAPOUT")}<ArrowUpRight size={15}/></a></div></div></section>
   </PageFrame>;
 }
 
@@ -701,10 +703,22 @@ function GuestCartContents({bagMode=false}: {bagMode?:boolean}) {
   const {t,formatMoney}=useLanguage();
   const guest=useGuestStore();
   const [,setLocation]=useLocation();
+  const checkout=useCheckoutGuest();
   const c=guest.cart;
   const onCheckout=()=>{
-    const order=guest.checkoutGuest();
-    if(order) setLocation(`/purchases/${order.id}`);
+    if(!c.storeId) return;
+    checkout.mutate({
+      data:{
+        storeId:c.storeId,
+        items:c.items.map(({product,size,color,quantity})=>({productId:product.id,size,color,quantity})),
+      },
+    },{
+      onSuccess:result=>{
+        guest.addGuestOrder(result.order,result.guestAccessToken);
+        if(result.checkoutUrl) window.location.assign(result.checkoutUrl);
+        else setLocation(`/purchases/${result.order.id}?checkout=setup`);
+      },
+    });
   };
   if(!c.items.length) {
     return <><PageTitle eyebrow={t(bagMode?"Shopping bags":"Your basket")} title={t(bagMode?"No active shopping bag yet.":"Nothing in your basket yet.")} body={t("Shopping as a guest — add items from any store without signing in.")}/><EmptyState title={t(bagMode?"Choose a store to start a bag":"A good shop is a good start")} text={t("Choose a store and add products to its store-specific bag.")} action={t("Explore")}/></>;
@@ -733,7 +747,7 @@ function GuestCartContents({bagMode=false}: {bagMode?:boolean}) {
         <div className="mt-3 flex items-center justify-between text-sm"><span className="text-muted-foreground">{t("Subtotal")}</span><span className="font-bold">{formatMoney(c.subtotal)}</span></div>
         <div className="my-5 border-t border-border"/>
         <div className="flex items-end justify-between"><span className="text-sm font-bold">{t("Order total")}</span><span className="text-2xl font-extrabold">{formatMoney(c.subtotal)}</span></div>
-        <p className="mt-4 rounded-xl bg-secondary/60 p-3 text-[11px] leading-5 text-secondary-foreground">{t("Payment is pending. This checkout submits your guest order; it does not process a payment.")}</p>
+        <p className="mt-4 rounded-xl bg-secondary/60 p-3 text-[11px] leading-5 text-secondary-foreground">{t("Stripe is in test mode. No real charge will be made.")}</p>
         <div className="mt-3 rounded-xl border border-border p-3 text-[11px] leading-5 text-muted-foreground">
           {t("Want an account for future orders?")}
           {" "}
@@ -742,7 +756,8 @@ function GuestCartContents({bagMode=false}: {bagMode?:boolean}) {
           <Link href="/sign-up" className="font-bold text-primary underline-offset-4 hover:underline" data-testid="link-guest-checkout-sign-up">{t("Sign up")}</Link>
           <span className="block">{t("You can also complete this order as a guest.")}</span>
         </div>
-        <button onClick={onCheckout} className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700" data-testid="button-checkout">{t("Continue to checkout")}<ArrowRight size={15}/></button>
+        <button onClick={onCheckout} disabled={checkout.isPending} className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-50" data-testid="button-checkout">{checkout.isPending?t("Starting secure checkout"):t("Continue to test payment")}<ArrowRight size={15}/></button>
+        {checkout.isError&&<p className="mt-3 text-xs text-red-500" data-testid="status-checkout-error">{t("We couldn’t submit the order. Please try again.")}</p>}
         <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground"><ShieldCheck size={13}/>{t("Guest checkout active")}</div>
       </aside>
     </div>
@@ -754,7 +769,7 @@ function CartContents({bagMode=false}: {bagMode?:boolean}) {
   const cart=useGetCart();const update=useUpdateCartItem();const remove=useRemoveCartItem();const clear=useClearCart();const checkout=useCheckout();const client=useQueryClient();const [,setLocation]=useLocation();
   const refresh=()=>Promise.all([client.invalidateQueries({queryKey:getGetCartQueryKey()}),client.invalidateQueries({queryKey:getGetShoppingSummaryQueryKey()})]);
   const mutate=(fn:()=>Promise<unknown>)=>void fn().then(()=>refresh());
-  const onCheckout=()=>checkout.mutate(undefined,{onSuccess:order=>{void refresh();void client.invalidateQueries({queryKey:getListOrdersQueryKey()});setLocation(`/purchases/${order.id}`);}});
+  const onCheckout=()=>checkout.mutate(undefined,{onSuccess:order=>{void refresh();void client.invalidateQueries({queryKey:getListOrdersQueryKey()});if(order.checkoutUrl)window.location.assign(order.checkoutUrl);else setLocation(`/purchases/${order.id}?checkout=setup`);}});
   if(cart.isLoading) return <><PageTitle eyebrow={t(bagMode?"Shopping bags":"Your basket")} title={t(bagMode?"Loading your active bag":"Loading your basket")}/><div className="h-64 animate-pulse rounded-3xl bg-muted"/></>;
   if(cart.isError) return <><PageTitle eyebrow={t(bagMode?"Shopping bags":"Your basket")} title={t(bagMode?"Your active bag":"Your basket")}/><ErrorState retry={()=>void cart.refetch()}/></>;
   if(!cart.data?.items?.length) {
@@ -763,7 +778,7 @@ function CartContents({bagMode=false}: {bagMode?:boolean}) {
   }
   const c=cart.data;
   return <>
-    <PageTitle eyebrow={t(bagMode?"Shopping bags":"Your basket")} title={t(bagMode?"Your active store bag.":"Ready when you are.")} body={t("Each bag stays with one store. Checkout submits an order with payment still pending.")}/>
+    <PageTitle eyebrow={t(bagMode?"Shopping bags":"Your basket")} title={t(bagMode?"Your active store bag.":"Ready when you are.")} body={t("Each bag stays with one store. Stripe test mode is active; no real charge will be made.")}/>
     <div className="grid gap-7 lg:grid-cols-[1fr_340px]">
       <section className="overflow-hidden rounded-[26px] border border-border bg-card">
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
@@ -786,13 +801,13 @@ function CartContents({bagMode=false}: {bagMode?:boolean}) {
         <div className="mt-3 flex items-center justify-between text-sm"><span className="text-muted-foreground">{t("Subtotal")}</span><span className="font-bold">{formatMoney(c.subtotal)}</span></div>
         <div className="my-5 border-t border-border"/>
         <div className="flex items-end justify-between"><span className="text-sm font-bold">{t("Order total")}</span><span className="text-2xl font-extrabold">{formatMoney(c.subtotal)}</span></div>
-        <p className="mt-4 rounded-xl bg-secondary/60 p-3 text-[11px] leading-5 text-secondary-foreground">{t("Payment is pending. This checkout submits your order; it does not process a payment.")}</p>
+        <p className="mt-4 rounded-xl bg-secondary/60 p-3 text-[11px] leading-5 text-secondary-foreground">{t("Stripe is in test mode. No real charge will be made.")}</p>
         {user?.isAnonymous&&<div className="mt-3 rounded-xl border border-primary/20 bg-primary/[.04] p-3 text-[11px] leading-5 text-muted-foreground">
           {t("Want to keep this basket in your account?")}
           <Link href="/sign-up" className="ms-1 font-bold text-primary underline-offset-4 hover:underline" data-testid="link-guest-checkout-create-account">{t("Create an account")}</Link>
           <span className="block">{t("You can still place this order as a guest.")}</span>
         </div>}
-        <button onClick={onCheckout} disabled={checkout.isPending} className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-50" data-testid="button-checkout">{checkout.isPending?t("Submitting order"):t("Continue to checkout")}<ArrowRight size={15}/></button>
+        <button onClick={onCheckout} disabled={checkout.isPending} className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-50" data-testid="button-checkout">{checkout.isPending?t("Starting secure checkout"):t("Continue to test payment")}<ArrowRight size={15}/></button>
         {checkout.isError&&<p className="mt-3 text-xs text-red-500" data-testid="status-checkout-error">{t("We couldn’t submit the order. Please try again.")}</p>}
         <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground"><ShieldCheck size={13}/>{t("Secure order details")}</div>
       </aside>
@@ -841,16 +856,45 @@ function PurchaseDetailPage() {
   const guest=useGuestStore();
   const {orderId=''}=useParams();
   const guestOrder=guest.orders.find(o=>o.id===orderId);
-  const order=useGetOrder(orderId,{query:{queryKey:getGetOrderQueryKey(orderId),enabled:!!orderId&&Boolean(isSignedIn)&&!guestOrder}});
+  const checkoutReturn=new URLSearchParams(window.location.search).get("checkout");
+  const confirmPayment=checkoutReturn==="success";
+  const pollPaymentUntil=useState(()=>Date.now()+60_000)[0];
+  const order=useGetOrder(orderId,{query:{
+    queryKey:getGetOrderQueryKey(orderId),
+    enabled:!!orderId&&Boolean(isSignedIn)&&!guestOrder,
+    refetchInterval:query=>confirmPayment&&Date.now()<pollPaymentUntil&&query.state.data?.paymentStatus!=="paid"?2000:false,
+  }});
+  const guestOrderQuery=useGetGuestOrder(orderId,{
+    query:{
+      enabled:!!orderId&&Boolean(guestOrder?.guestAccessToken),
+      refetchInterval:query=>confirmPayment&&Date.now()<pollPaymentUntil&&query.state.data?.paymentStatus!=="paid"?2000:false,
+    },
+    request:{headers:{"x-guest-access-token":guestOrder?.guestAccessToken??""}},
+  });
+  const signedRetry=useCreateCheckoutSession();
+  const guestRetry=useCreateGuestCheckoutSession({
+    request:{headers:{"x-guest-access-token":guestOrder?.guestAccessToken??""}},
+  });
+  useEffect(()=>{
+    if(guestOrderQuery.data) guest.updateGuestOrder(guestOrderQuery.data);
+  },[guestOrderQuery.data,guest.updateGuestOrder]);
+  const retrySignedCheckout=()=>signedRetry.mutate({orderId},{onSuccess:result=>window.location.assign(result.checkoutUrl)});
+  const retryGuestCheckout=()=>guestRetry.mutate({orderId},{onSuccess:result=>window.location.assign(result.checkoutUrl)});
   if(guestOrder) {
     return <PageFrame>
       <Link href="/purchases" className="mb-7 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground" data-testid="link-orders-back"><ArrowLeft size={14}/>{t("Purchase history")}</Link>
       <PageTitle eyebrow={t("Digital invoice")} title={t("Order {number}",{number:guestOrder.orderNumber})} body={`${t(guestOrder.store.name)} · ${formatDate(guestOrder.createdAt,{dateStyle:'medium',timeStyle:'short'})}`}/>
       <div className="max-w-3xl rounded-[26px] border border-border bg-card p-5 md:p-7">
-         {guestOrder.items.map((item,i)=><div key={i} className="flex items-center justify-between border-b border-border py-4 first:pt-0"><div className="flex items-center gap-3"><img src={item.imageUrl} alt="" className="size-14 rounded-xl object-cover"/><div><div className="text-sm font-bold">{t(item.name)}</div><div className="mt-1 text-xs text-muted-foreground">{item.quantity} × {formatMoney(item.price)} / {t(item.unit)} · {t("Size {size}",{size:item.size??"One Size"})} · {t("Color")}: {t(item.color)}</div></div></div><span className="font-bold">{formatMoney(item.lineTotal)}</span></div>)}
+         {guestOrder.items.map((item,i)=><div key={i} className="flex items-center justify-between border-b border-border py-4 first:pt-0"><div className="flex items-center gap-3"><img src={item.imageUrl} alt="" className="size-14 rounded-xl object-cover"/><div><div className="text-sm font-bold">{t(item.name)}</div><div className="mt-1 text-xs text-muted-foreground">{item.quantity} × {formatMoney(item.price)} / {t(item.unit)} · {t("Size {size}",{size:item.size??"One Size"})} · {t("Color")}: {t(item.color??"Original")}</div></div></div><span className="font-bold">{formatMoney(item.lineTotal)}</span></div>)}
         <div className="mt-5 flex justify-between text-sm"><span className="text-muted-foreground">{t("Subtotal")}</span><span>{formatMoney(guestOrder.subtotal)}</span></div>
         <div className="mt-3 flex justify-between text-lg font-extrabold"><span>{t("Order total")}</span><span>{formatMoney(guestOrder.total)}</span></div>
-        <div className="mt-5 flex items-center gap-2 rounded-xl bg-secondary/70 p-3 text-xs font-semibold text-secondary-foreground"><Clock3 size={15}/>{t("Payment status:")} {t("Pending payment")}</div>
+        <div className="mt-5 flex items-center gap-2 rounded-xl bg-secondary/70 p-3 text-xs font-semibold text-secondary-foreground"><Clock3 size={15}/>{t("Payment status:")} {t(guestOrder.paymentStatus==="paid"?"Paid":"Pending payment")}</div>
+        {confirmPayment&&guestOrder.paymentStatus!=="paid"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe received the test payment. TAPOUT is checking for confirmation. Refresh if it does not update soon.")}</p>}
+        {checkoutReturn==="cancelled"&&<p className="mt-3 text-xs text-muted-foreground">{t("Checkout was cancelled. No payment was completed.")}</p>}
+        {checkoutReturn==="setup"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe test checkout setup is incomplete. Add STRIPE_WEBHOOK_SECRET in Replit Secrets, then retry.")}</p>}
+        {guestOrder.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t(guestOrder.checkoutMessage)}</p>}
+        {guestOrder.paymentStatus!=="paid"&&<button onClick={retryGuestCheckout} disabled={guestRetry.isPending} className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-retry-payment">{guestRetry.isPending?t("Starting secure checkout"):t("Pay in Stripe test mode")}<ArrowRight size={15}/></button>}
+        {guestRetry.isError&&<p className="mt-3 text-xs text-red-500">{guestRetry.error.message}</p>}
       </div>
     </PageFrame>;
   }
@@ -862,6 +906,12 @@ function PurchaseDetailPage() {
       <div className="mt-5 flex justify-between text-sm"><span className="text-muted-foreground">{t("Subtotal")}</span><span>{formatMoney(order.data.subtotal)}</span></div>
       <div className="mt-3 flex justify-between text-lg font-extrabold"><span>{t("Order total")}</span><span>{formatMoney(order.data.total)}</span></div>
       <div className="mt-5 flex items-center gap-2 rounded-xl bg-secondary/70 p-3 text-xs font-semibold text-secondary-foreground"><Clock3 size={15}/>{t("Payment status:")} {t(order.data.paymentStatus==='paid'?'Paid':'Pending payment')}</div>
+      {confirmPayment&&order.data.paymentStatus!=="paid"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe received the test payment. TAPOUT is checking for confirmation. Refresh if it does not update soon.")}</p>}
+      {checkoutReturn==="cancelled"&&<p className="mt-3 text-xs text-muted-foreground">{t("Checkout was cancelled. No payment was completed.")}</p>}
+      {checkoutReturn==="setup"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe test checkout setup is incomplete. Add STRIPE_WEBHOOK_SECRET in Replit Secrets, then retry.")}</p>}
+      {order.data.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t(order.data.checkoutMessage)}</p>}
+      {order.data.paymentStatus!=="paid"&&<button onClick={retrySignedCheckout} disabled={signedRetry.isPending} className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-retry-payment">{signedRetry.isPending?t("Starting secure checkout"):t("Pay in Stripe test mode")}<ArrowRight size={15}/></button>}
+      {signedRetry.isError&&<p className="mt-3 text-xs text-red-500">{signedRetry.error.message}</p>}
       <Link href={`/verification/${order.data.id}`} className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white" data-testid="link-exit-verification"><ShieldCheck size={15}/>{t("Check exit status")}<ArrowRight size={15}/></Link>
     </div>
   </>}</AuthGate></PageFrame>;

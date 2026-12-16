@@ -1,16 +1,35 @@
 import { randomUUID } from "node:crypto";
+import { rateLimit } from "express-rate-limit";
 import { Router, type IRouter } from "express";
 import {
-  CheckoutResponse, CreateExitVerificationParams, CreateExitVerificationResponse,
-  GetOrderParams, GetOrderResponse, GetLatestExitVerificationResponse,
-  ListOrdersResponse,
+  CheckoutGuestBody, CheckoutGuestResponse, CheckoutResponse,
+  CreateCheckoutSessionParams, CreateCheckoutSessionResponse,
+  CreateExitVerificationParams, CreateExitVerificationResponse,
+  CreateGuestCheckoutSessionHeader, CreateGuestCheckoutSessionParams,
+  CreateGuestCheckoutSessionResponse, GetGuestOrderHeader, GetGuestOrderParams,
+  GetGuestOrderResponse, GetOrderParams, GetOrderResponse,
+  GetLatestExitVerificationResponse, ListOrdersResponse,
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { adminSupabase, type SupabaseDatabaseClient } from "../lib/supabase";
+import {
+  createCheckoutSessionForOrder,
+  createGuestAccessToken,
+  guestOrderForToken,
+  hashGuestAccessToken,
+  StripeTestSetupError,
+} from "../lib/stripe-checkout";
 
 const router: IRouter = Router();
 const protectedRouter: IRouter = Router();
 protectedRouter.use(requireAuth);
+const guestCheckoutRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Please wait before starting another guest checkout." },
+});
 type Client = SupabaseDatabaseClient;
 const clientFor = (res: import("express").Response) => res.locals.supabase as Client;
 const userFor = (res: import("express").Response) => res.locals.userId as string;
@@ -31,6 +50,18 @@ function publicStore(store: any) {
     logoText: store.logo_text, status: store.status, location: store.location,
     rating: store.rating, productCount: store.product_count,
   };
+}
+
+function checkoutMessage(error: unknown): string {
+  if (error instanceof StripeTestSetupError) return error.message;
+  return "Your order is saved, but Stripe test checkout could not start. Retry from the receipt.";
+}
+
+function reportCheckoutError(req: import("express").Request, error: unknown): void {
+  req.log.warn(
+    { errorName: error instanceof Error ? error.name : "unknown" },
+    "Stripe test checkout could not start",
+  );
 }
 
 async function orderPayload(client: Client, order: any) {
@@ -97,7 +128,125 @@ protectedRouter.post("/orders", async (req, res): Promise<void> => {
     res.status(500).json({ error: "The order was created but its receipt could not be loaded." });
     return;
   }
-  res.status(201).json(CheckoutResponse.parse(payload));
+  let checkoutUrl: string | null = null;
+  let message: string | undefined;
+  try {
+    const user = res.locals.user as { email?: string } | undefined;
+    checkoutUrl = await createCheckoutSessionForOrder(order.id, user?.email);
+  } catch (checkoutError) {
+    reportCheckoutError(req, checkoutError);
+    message = checkoutMessage(checkoutError);
+  }
+  res.status(201).json(CheckoutResponse.parse({
+    ...payload,
+    checkoutUrl,
+    ...(message ? { checkoutMessage: message } : {}),
+  }));
+});
+
+router.post("/orders/guest/checkout", guestCheckoutRateLimit, async (req, res): Promise<void> => {
+  const parsed = CheckoutGuestBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Check the selected store and basket items." });
+    return;
+  }
+
+  const guestAccessToken = createGuestAccessToken();
+  const orderNumber = `TO-G-${new Date().toISOString().slice(2, 10).replaceAll("-", "")}-${randomUUID().slice(0, 6).toUpperCase()}`;
+  const { data: orderId, error } = await adminSupabase.rpc("create_guest_tapout_order", {
+    p_order_number: orderNumber,
+    p_store_id: parsed.data.storeId,
+    p_items: parsed.data.items,
+    p_guest_access_token_hash: hashGuestAccessToken(guestAccessToken),
+  });
+  if (error) {
+    req.log.warn({ errorCode: error.code }, "Guest order validation failed");
+    res.status(400).json({ error: "One or more items changed or are no longer available. Refresh the basket and try again." });
+    return;
+  }
+
+  const { data: order, error: orderError } = await adminSupabase
+    .from("orders")
+    .select("*")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (orderError) throw orderError;
+  if (!order) {
+    res.status(500).json({ error: "The guest order was created but its receipt could not be loaded." });
+    return;
+  }
+  const payload = await orderPayload(adminSupabase, order);
+  if (!payload) {
+    res.status(500).json({ error: "The guest order was created but its receipt could not be loaded." });
+    return;
+  }
+
+  let checkoutUrl: string | null = null;
+  let message: string | undefined;
+  try {
+    checkoutUrl = await createCheckoutSessionForOrder(order.id);
+  } catch (checkoutError) {
+    reportCheckoutError(req, checkoutError);
+    message = checkoutMessage(checkoutError);
+  }
+
+  res.status(201).json(CheckoutGuestResponse.parse({
+    order: {
+      ...payload,
+      checkoutUrl,
+      ...(message ? { checkoutMessage: message } : {}),
+    },
+    guestAccessToken,
+    checkoutUrl,
+    ...(message ? { checkoutMessage: message } : {}),
+  }));
+});
+
+router.get("/orders/guest/:orderId", async (req, res): Promise<void> => {
+  const params = GetGuestOrderParams.safeParse(req.params);
+  const headers = GetGuestOrderHeader.safeParse({
+    "x-guest-access-token": req.header("x-guest-access-token"),
+  });
+  if (!params.success || !headers.success) {
+    res.status(404).json({ error: "Guest receipt not found." });
+    return;
+  }
+  const order = await guestOrderForToken(params.data.orderId, headers.data["x-guest-access-token"]);
+  if (!order) {
+    res.status(404).json({ error: "Guest receipt not found." });
+    return;
+  }
+  const payload = await orderPayload(adminSupabase, order);
+  if (!payload) {
+    res.status(404).json({ error: "Guest receipt not found." });
+    return;
+  }
+  res.json(GetGuestOrderResponse.parse(payload));
+});
+
+router.post("/orders/guest/:orderId/checkout-session", guestCheckoutRateLimit, async (req, res): Promise<void> => {
+  const params = CreateGuestCheckoutSessionParams.safeParse(req.params);
+  const headers = CreateGuestCheckoutSessionHeader.safeParse({
+    "x-guest-access-token": req.header("x-guest-access-token"),
+  });
+  if (!params.success || !headers.success) {
+    res.status(404).json({ error: "Guest receipt not found." });
+    return;
+  }
+  const order = await guestOrderForToken(params.data.orderId, headers.data["x-guest-access-token"]);
+  if (!order) {
+    res.status(404).json({ error: "Guest receipt not found." });
+    return;
+  }
+  try {
+    const checkoutUrl = await createCheckoutSessionForOrder(order.id);
+    res.json(CreateGuestCheckoutSessionResponse.parse({ checkoutUrl }));
+  } catch (error) {
+    reportCheckoutError(req, error);
+    res.status(error instanceof StripeTestSetupError ? 503 : 409).json({
+      error: checkoutMessage(error),
+    });
+  }
 });
 
 protectedRouter.get("/orders/:orderId/exit-verifications", async (req, res): Promise<void> => {
@@ -167,6 +316,36 @@ protectedRouter.get("/orders/:orderId", async (req, res): Promise<void> => {
   const payload = await orderPayload(client, order);
   if (!payload) return void res.status(404).json({ error: "Order not found" });
   res.json(GetOrderResponse.parse(payload));
+});
+
+protectedRouter.post("/orders/:orderId/checkout-session", async (req, res): Promise<void> => {
+  const params = CreateCheckoutSessionParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid order." });
+    return;
+  }
+  const client = clientFor(res);
+  const { data: order, error: orderError } = await client
+    .from("orders")
+    .select("id")
+    .eq("id", params.data.orderId)
+    .eq("user_id", userFor(res))
+    .maybeSingle();
+  if (orderError) throw orderError;
+  if (!order) {
+    res.status(404).json({ error: "Order not found." });
+    return;
+  }
+  try {
+    const user = res.locals.user as { email?: string } | undefined;
+    const checkoutUrl = await createCheckoutSessionForOrder(order.id, user?.email);
+    res.json(CreateCheckoutSessionResponse.parse({ checkoutUrl }));
+  } catch (error) {
+    reportCheckoutError(req, error);
+    res.status(error instanceof StripeTestSetupError ? 503 : 409).json({
+      error: checkoutMessage(error),
+    });
+  }
 });
 
 router.use(protectedRouter);

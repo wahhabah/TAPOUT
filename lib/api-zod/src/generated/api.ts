@@ -761,13 +761,15 @@ export const ListOrdersResponseItem = zod.object({
   "total": zod.number(),
   "status": zod.enum(['received', 'preparing', 'ready', 'completed']),
   "paymentStatus": zod.enum(['pending', 'paid']),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "checkoutUrl": zod.url().nullish(),
+  "checkoutMessage": zod.string().optional()
 })
 export const ListOrdersResponse = zod.array(ListOrdersResponseItem)
 
 
 /**
- * @summary Create an order with payment pending
+ * @summary Create an order and a Stripe test checkout session
  */
 export const CheckoutResponse = zod.object({
   "id": zod.string(),
@@ -802,7 +804,169 @@ export const CheckoutResponse = zod.object({
   "total": zod.number(),
   "status": zod.enum(['received', 'preparing', 'ready', 'completed']),
   "paymentStatus": zod.enum(['pending', 'paid']),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "checkoutUrl": zod.url().nullish(),
+  "checkoutMessage": zod.string().optional()
+})
+
+
+/**
+ * @summary Create a guest order and Stripe test checkout
+ */
+export const checkoutGuestBodyStoreIdMin = 1;
+export const checkoutGuestBodyStoreIdMax = 120;
+
+export const checkoutGuestBodyItemsItemProductIdMin = 1;
+export const checkoutGuestBodyItemsItemProductIdMax = 160;
+
+export const checkoutGuestBodyItemsItemSizeMin = 1;
+export const checkoutGuestBodyItemsItemSizeMax = 24;
+
+export const checkoutGuestBodyItemsItemColorMin = 1;
+export const checkoutGuestBodyItemsItemColorMax = 80;
+
+export const checkoutGuestBodyItemsItemQuantityMin = 1;
+export const checkoutGuestBodyItemsItemQuantityMax = 20;
+
+export const checkoutGuestBodyItemsMin = 1;
+export const checkoutGuestBodyItemsMax = 50;
+
+
+
+export const CheckoutGuestBody = zod.object({
+  "storeId": zod.string().min(checkoutGuestBodyStoreIdMin).max(checkoutGuestBodyStoreIdMax),
+  "items": zod.array(zod.object({
+  "productId": zod.string().min(checkoutGuestBodyItemsItemProductIdMin).max(checkoutGuestBodyItemsItemProductIdMax),
+  "size": zod.string().min(checkoutGuestBodyItemsItemSizeMin).max(checkoutGuestBodyItemsItemSizeMax),
+  "color": zod.string().min(checkoutGuestBodyItemsItemColorMin).max(checkoutGuestBodyItemsItemColorMax),
+  "quantity": zod.int().min(checkoutGuestBodyItemsItemQuantityMin).max(checkoutGuestBodyItemsItemQuantityMax)
+})).min(checkoutGuestBodyItemsMin).max(checkoutGuestBodyItemsMax)
+})
+
+export const checkoutGuestResponseGuestAccessTokenMin = 40;
+export const checkoutGuestResponseGuestAccessTokenMax = 60;
+
+
+
+export const CheckoutGuestResponse = zod.object({
+  "order": zod.object({
+  "id": zod.string(),
+  "orderNumber": zod.string(),
+  "store": zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "description": zod.string(),
+  "imageUrl": zod.string(),
+  "logoText": zod.string().optional(),
+  "status": zod.enum(['supported', 'coming-soon']),
+  "location": zod.string(),
+  "rating": zod.number().optional(),
+  "productCount": zod.int().optional()
+}),
+  "sessionId": zod.string().nullable(),
+  "sessionNumber": zod.string().nullable(),
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "imageUrl": zod.string(),
+  "unit": zod.string(),
+  "size": zod.string().nullable(),
+  "color": zod.string().nullable(),
+  "price": zod.number(),
+  "quantity": zod.int(),
+  "lineTotal": zod.number(),
+  "verifiedAt": zod.coerce.date().nullable()
+})),
+  "subtotal": zod.number(),
+  "total": zod.number(),
+  "status": zod.enum(['received', 'preparing', 'ready', 'completed']),
+  "paymentStatus": zod.enum(['pending', 'paid']),
+  "createdAt": zod.coerce.date(),
+  "checkoutUrl": zod.url().nullish(),
+  "checkoutMessage": zod.string().optional()
+}),
+  "guestAccessToken": zod.string().min(checkoutGuestResponseGuestAccessTokenMin).max(checkoutGuestResponseGuestAccessTokenMax),
+  "checkoutUrl": zod.url().nullable(),
+  "checkoutMessage": zod.string().optional()
+})
+
+
+/**
+ * @summary Get a guest receipt using its access token
+ */
+export const GetGuestOrderParams = zod.object({
+  "orderId": zod.uuid()
+})
+
+export const GetGuestOrderHeader = zod.object({
+  "x-guest-access-token": zod.string()
+})
+
+export const GetGuestOrderResponse = zod.object({
+  "id": zod.string(),
+  "orderNumber": zod.string(),
+  "store": zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "description": zod.string(),
+  "imageUrl": zod.string(),
+  "logoText": zod.string().optional(),
+  "status": zod.enum(['supported', 'coming-soon']),
+  "location": zod.string(),
+  "rating": zod.number().optional(),
+  "productCount": zod.int().optional()
+}),
+  "sessionId": zod.string().nullable(),
+  "sessionNumber": zod.string().nullable(),
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "imageUrl": zod.string(),
+  "unit": zod.string(),
+  "size": zod.string().nullable(),
+  "color": zod.string().nullable(),
+  "price": zod.number(),
+  "quantity": zod.int(),
+  "lineTotal": zod.number(),
+  "verifiedAt": zod.coerce.date().nullable()
+})),
+  "subtotal": zod.number(),
+  "total": zod.number(),
+  "status": zod.enum(['received', 'preparing', 'ready', 'completed']),
+  "paymentStatus": zod.enum(['pending', 'paid']),
+  "createdAt": zod.coerce.date(),
+  "checkoutUrl": zod.url().nullish(),
+  "checkoutMessage": zod.string().optional()
+})
+
+
+/**
+ * @summary Retry guest Stripe test checkout
+ */
+export const CreateGuestCheckoutSessionParams = zod.object({
+  "orderId": zod.uuid()
+})
+
+export const CreateGuestCheckoutSessionHeader = zod.object({
+  "x-guest-access-token": zod.string()
+})
+
+export const CreateGuestCheckoutSessionResponse = zod.object({
+  "checkoutUrl": zod.url()
+})
+
+
+/**
+ * @summary Retry Stripe test checkout for an owned order
+ */
+export const CreateCheckoutSessionParams = zod.object({
+  "orderId": zod.uuid()
+})
+
+export const CreateCheckoutSessionResponse = zod.object({
+  "checkoutUrl": zod.url()
 })
 
 
@@ -846,7 +1010,9 @@ export const GetOrderResponse = zod.object({
   "total": zod.number(),
   "status": zod.enum(['received', 'preparing', 'ready', 'completed']),
   "paymentStatus": zod.enum(['pending', 'paid']),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "checkoutUrl": zod.url().nullish(),
+  "checkoutMessage": zod.string().optional()
 })
 
 

@@ -2,11 +2,12 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
-import type { Product, Store } from "@workspace/api-client-react";
+import type { Order, Product, Store } from "@workspace/api-client-react";
 
 export interface GuestCartItem {
   product: Product;
@@ -21,31 +22,9 @@ export interface GuestCart {
   items: GuestCartItem[];
 }
 
-export interface GuestOrderItem {
-  id: number;
-  productId: string;
-  name: string;
-  imageUrl: string;
-  unit: string;
-  size: string;
-  color: string;
-  price: number;
-  quantity: number;
-  lineTotal: number;
-  verifiedAt: string | null;
-}
-
-export interface GuestOrder {
-  id: string;
-  orderNumber: string;
-  store: { id: string; name: string };
-  status: string;
-  paymentStatus: "pending" | "paid";
-  subtotal: number;
-  total: number;
-  createdAt: string;
-  items: GuestOrderItem[];
-}
+export type GuestOrder = Omit<Order, "checkoutUrl"> & {
+  guestAccessToken: string;
+};
 
 interface GuestData {
   cart: GuestCart;
@@ -61,6 +40,31 @@ const emptyData: GuestData = {
   orders: [],
 };
 
+const guestStorageKey = "tapout_guest_state_v1";
+
+function receiptFields(order: Order): Omit<Order, "checkoutUrl"> {
+  const receipt = { ...order };
+  delete receipt.checkoutUrl;
+  return receipt;
+}
+
+function loadGuestData(): GuestData {
+  if (typeof window === "undefined") return emptyData;
+  try {
+    const stored = window.localStorage.getItem(guestStorageKey);
+    if (!stored) return emptyData;
+    const parsed = JSON.parse(stored) as Partial<GuestData>;
+    return {
+      cart: parsed.cart ?? emptyData.cart,
+      favoriteStoreIds: Array.isArray(parsed.favoriteStoreIds) ? parsed.favoriteStoreIds : [],
+      favoriteProductIds: Array.isArray(parsed.favoriteProductIds) ? parsed.favoriteProductIds : [],
+      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+    };
+  } catch {
+    return emptyData;
+  }
+}
+
 interface GuestStoreContextValue {
   cart: GuestCart & { itemCount: number; subtotal: number };
   favoriteStoreIds: string[];
@@ -73,13 +77,22 @@ interface GuestStoreContextValue {
   clearCart: () => void;
   toggleFavoriteStore: (storeId: string) => void;
   toggleFavoriteProduct: (productId: string) => void;
-  checkoutGuest: () => GuestOrder | null;
+  addGuestOrder: (order: Order, guestAccessToken: string) => void;
+  updateGuestOrder: (order: Order) => void;
 }
 
 const GuestStoreContext = createContext<GuestStoreContextValue | null>(null);
 
 export function GuestStoreProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<GuestData>(emptyData);
+  const [data, setData] = useState<GuestData>(loadGuestData);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(guestStorageKey, JSON.stringify(data));
+    } catch {
+      // The in-memory guest session remains usable if browser storage is unavailable.
+    }
+  }, [data]);
 
   const selectStore = useCallback((store: Store) => {
     setData((prev) => ({
@@ -166,50 +179,33 @@ export function GuestStoreProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const checkoutGuest = useCallback((): GuestOrder | null => {
-    if (!data.cart.storeId || data.cart.items.length === 0) return null;
-    const subtotal = data.cart.items.reduce(
-      (sum, item) => sum + item.product.price * item.quantity,
-      0,
-    );
-    const id = `guest-${Date.now()}`;
-    const orderNumber = `TAP-G${String(Date.now()).slice(-6)}`;
-    const order: GuestOrder = {
-      id,
-      orderNumber,
-      store: {
-        id: data.cart.storeId,
-        name: data.cart.storeName ?? data.cart.storeId,
-      },
-      status: "submitted",
-      paymentStatus: "pending",
-      subtotal,
-      total: subtotal,
-      createdAt: new Date().toISOString(),
-      items: data.cart.items.map((item, idx) => {
-        const selectedColor = item.product.colorOptions.find((option) => option.value === item.color);
-        return {
-          id: idx + 1,
-          productId: item.product.id,
-          name: item.product.name,
-          imageUrl: selectedColor?.imageUrl ?? item.product.imageUrl,
-          unit: item.product.unit,
-          size: item.size,
-          color: selectedColor?.name ?? "Original",
-          price: item.product.price,
-          quantity: item.quantity,
-          lineTotal: item.product.price * item.quantity,
-          verifiedAt: null,
-        };
-      }),
-    };
+  const addGuestOrder = useCallback((order: Order, guestAccessToken: string) => {
+    const receipt = receiptFields(order);
     setData((prev) => ({
       ...prev,
       cart: { storeId: null, storeName: null, items: [] },
-      orders: [order, ...prev.orders],
+      orders: [
+        { ...receipt, guestAccessToken },
+        ...prev.orders.filter((existing) => existing.id !== order.id),
+      ],
     }));
-    return order;
-  }, [data.cart]);
+  }, []);
+
+  const updateGuestOrder = useCallback((order: Order) => {
+    const receipt = receiptFields(order);
+    setData((prev) => ({
+      ...prev,
+      orders: prev.orders.map((existing) =>
+        existing.id === order.id
+          ? {
+              ...receipt,
+              guestAccessToken: existing.guestAccessToken,
+              ...(order.checkoutMessage ? { checkoutMessage: order.checkoutMessage } : {}),
+            }
+          : existing,
+      ),
+    }));
+  }, []);
 
   const value = useMemo<GuestStoreContextValue>(() => {
     const itemCount = data.cart.items.reduce((sum, i) => sum + i.quantity, 0);
@@ -229,7 +225,8 @@ export function GuestStoreProvider({ children }: { children: ReactNode }) {
       clearCart,
       toggleFavoriteStore,
       toggleFavoriteProduct,
-      checkoutGuest,
+      addGuestOrder,
+      updateGuestOrder,
     };
   }, [
     data,
@@ -240,7 +237,8 @@ export function GuestStoreProvider({ children }: { children: ReactNode }) {
     clearCart,
     toggleFavoriteStore,
     toggleFavoriteProduct,
-    checkoutGuest,
+    addGuestOrder,
+    updateGuestOrder,
   ]);
 
   return (

@@ -43,6 +43,8 @@ import type {
   FavoriteInput,
   FavoriteResult,
   Favorites,
+  GuestCheckoutInput,
+  GuestCheckoutResult,
   HealthStatus,
   LatestChatConversation,
   LatestExitVerification,
@@ -54,7 +56,8 @@ import type {
   ProductUpdate,
   ShoppingSession,
   ShoppingSummary,
-  Store
+  Store,
+  StripeCheckoutStart
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -1764,7 +1767,7 @@ export const getCheckoutUrl = () => {
 }
 
 /**
- * @summary Create an order with payment pending
+ * @summary Create an order and a Stripe test checkout session
  */
 export const checkout = async ( options?: Parameters<typeof customFetch>[1]): Promise<Order> => {
 
@@ -1815,7 +1818,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CheckoutMutationError = ErrorType<unknown>
 
 
-    /** @summary Create an order with payment pending */
+    /** @summary Create an order and a Stripe test checkout session */
 export const useCheckout = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkout>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1825,6 +1828,323 @@ export const useCheckout = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getCheckoutMutationOptions(options), queryClient);
+    }
+
+export const getCheckoutGuestUrl = () => {
+
+
+
+
+  return `/api/orders/guest/checkout`
+}
+
+/**
+ * @summary Create a guest order and Stripe test checkout
+ */
+export const checkoutGuest = async (guestCheckoutInput: GuestCheckoutInput, options?: Parameters<typeof customFetch>[1]): Promise<GuestCheckoutResult> => {
+
+  return customFetch<GuestCheckoutResult>(getCheckoutGuestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(guestCheckoutInput)
+  }
+);}
+
+
+
+
+
+export const getCheckoutGuestMutationKey = () => ['checkoutGuest'] as const;
+
+export const getCheckoutGuestMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkoutGuest>>, TError,CheckoutGuestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkoutGuest>>, TError,CheckoutGuestMutationVariables, TContext> => {
+
+const mutationKey = getCheckoutGuestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkoutGuest>>, CheckoutGuestMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  checkoutGuest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckoutGuestMutationResult = NonNullable<Awaited<ReturnType<typeof checkoutGuest>>>
+    export type CheckoutGuestMutationBody = BodyType<GuestCheckoutInput>
+    export type CheckoutGuestMutationError = ErrorType<void>
+    export type CheckoutGuestMutationVariables = {data: BodyType<GuestCheckoutInput>}
+
+    /** @summary Create a guest order and Stripe test checkout */
+export const useCheckoutGuest = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkoutGuest>>, TError,CheckoutGuestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkoutGuest>>,
+        TError,
+        CheckoutGuestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckoutGuestMutationOptions(options), queryClient);
+    }
+
+export const getGetGuestOrderUrl = (orderId: string,) => {
+
+
+
+
+  return `/api/orders/guest/${orderId}`
+}
+
+/**
+ * @summary Get a guest receipt using its access token
+ */
+export const getGuestOrder = async (orderId: string, options?: Parameters<typeof customFetch>[1]): Promise<Order> => {
+
+  return customFetch<Order>(getGetGuestOrderUrl(orderId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGuestOrderQueryKey = (orderId: string,) => {
+    return [
+    `/api/orders/guest/${orderId}`
+    ] as const;
+    }
+
+
+export const getGetGuestOrderQueryOptions = <TData = Awaited<ReturnType<typeof getGuestOrder>>, TError = ErrorType<void>>(orderId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuestOrder>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGuestOrderQueryKey(orderId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGuestOrder>>> = ({ signal }) => getGuestOrder(orderId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: orderId !== null && orderId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGuestOrder>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetGuestOrderQueryResult = NonNullable<Awaited<ReturnType<typeof getGuestOrder>>>
+export type GetGuestOrderQueryError = ErrorType<void>
+
+
+/** @summary Get a guest receipt using its access token */
+export function useGetGuestOrder<TData = Awaited<ReturnType<typeof getGuestOrder>>, TError = ErrorType<void>>(
+ orderId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuestOrder>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGuestOrder>>,
+          TError,
+          Awaited<ReturnType<typeof getGuestOrder>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a guest receipt using its access token */
+export function useGetGuestOrder<TData = Awaited<ReturnType<typeof getGuestOrder>>, TError = ErrorType<void>>(
+ orderId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuestOrder>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGuestOrder>>,
+          TError,
+          Awaited<ReturnType<typeof getGuestOrder>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a guest receipt using its access token */
+export function useGetGuestOrder<TData = Awaited<ReturnType<typeof getGuestOrder>>, TError = ErrorType<void>>(
+ orderId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuestOrder>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a guest receipt using its access token */
+export function useGetGuestOrder<TData = Awaited<ReturnType<typeof getGuestOrder>>, TError = ErrorType<void>>(
+ orderId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuestOrder>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetGuestOrderQueryOptions(orderId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateGuestCheckoutSessionUrl = (orderId: string,) => {
+
+
+
+
+  return `/api/orders/guest/${orderId}/checkout-session`
+}
+
+/**
+ * @summary Retry guest Stripe test checkout
+ */
+export const createGuestCheckoutSession = async (orderId: string, options?: Parameters<typeof customFetch>[1]): Promise<StripeCheckoutStart> => {
+
+  return customFetch<StripeCheckoutStart>(getCreateGuestCheckoutSessionUrl(orderId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateGuestCheckoutSessionMutationKey = () => ['createGuestCheckoutSession'] as const;
+
+export const getCreateGuestCheckoutSessionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGuestCheckoutSession>>, TError,CreateGuestCheckoutSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createGuestCheckoutSession>>, TError,CreateGuestCheckoutSessionMutationVariables, TContext> => {
+
+const mutationKey = getCreateGuestCheckoutSessionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createGuestCheckoutSession>>, CreateGuestCheckoutSessionMutationVariables> = (props) => {
+          const {orderId} = props ?? {};
+
+          return  createGuestCheckoutSession(orderId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateGuestCheckoutSessionMutationResult = NonNullable<Awaited<ReturnType<typeof createGuestCheckoutSession>>>
+
+    export type CreateGuestCheckoutSessionMutationError = ErrorType<void>
+    export type CreateGuestCheckoutSessionMutationVariables = {orderId: string}
+
+    /** @summary Retry guest Stripe test checkout */
+export const useCreateGuestCheckoutSession = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGuestCheckoutSession>>, TError,CreateGuestCheckoutSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createGuestCheckoutSession>>,
+        TError,
+        CreateGuestCheckoutSessionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateGuestCheckoutSessionMutationOptions(options), queryClient);
+    }
+
+export const getCreateCheckoutSessionUrl = (orderId: string,) => {
+
+
+
+
+  return `/api/orders/${orderId}/checkout-session`
+}
+
+/**
+ * @summary Retry Stripe test checkout for an owned order
+ */
+export const createCheckoutSession = async (orderId: string, options?: Parameters<typeof customFetch>[1]): Promise<StripeCheckoutStart> => {
+
+  return customFetch<StripeCheckoutStart>(getCreateCheckoutSessionUrl(orderId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateCheckoutSessionMutationKey = () => ['createCheckoutSession'] as const;
+
+export const getCreateCheckoutSessionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCheckoutSession>>, TError,CreateCheckoutSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCheckoutSession>>, TError,CreateCheckoutSessionMutationVariables, TContext> => {
+
+const mutationKey = getCreateCheckoutSessionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCheckoutSession>>, CreateCheckoutSessionMutationVariables> = (props) => {
+          const {orderId} = props ?? {};
+
+          return  createCheckoutSession(orderId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCheckoutSessionMutationResult = NonNullable<Awaited<ReturnType<typeof createCheckoutSession>>>
+
+    export type CreateCheckoutSessionMutationError = ErrorType<void>
+    export type CreateCheckoutSessionMutationVariables = {orderId: string}
+
+    /** @summary Retry Stripe test checkout for an owned order */
+export const useCreateCheckoutSession = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCheckoutSession>>, TError,CreateCheckoutSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createCheckoutSession>>,
+        TError,
+        CreateCheckoutSessionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateCheckoutSessionMutationOptions(options), queryClient);
     }
 
 export const getGetOrderUrl = (orderId: string,) => {

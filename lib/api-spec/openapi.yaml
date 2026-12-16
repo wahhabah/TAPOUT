@@ -355,13 +355,95 @@ paths:
     post:
       operationId: checkout
       tags: [orders]
-      summary: Create an order with payment pending
+      summary: Create an order and a Stripe test checkout session
       responses:
         "201":
-          description: Order created
+          description: Order created; checkoutUrl is null if Stripe setup needs attention
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Order" }
+  /orders/guest/checkout:
+    post:
+      operationId: checkoutGuest
+      tags: [orders]
+      summary: Create a guest order and Stripe test checkout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GuestCheckoutInput" }
+      responses:
+        "201":
+          description: Guest order and one-time guest receipt token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GuestCheckoutResult" }
+        "400":
+          description: Invalid cart
+        "429":
+          description: Guest checkout rate limit reached
+  /orders/guest/{orderId}:
+    get:
+      operationId: getGuestOrder
+      tags: [orders]
+      summary: Get a guest receipt using its access token
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: header
+          name: x-guest-access-token
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Guest order and digital invoice
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "404":
+          description: Guest receipt not found
+  /orders/guest/{orderId}/checkout-session:
+    post:
+      operationId: createGuestCheckoutSession
+      tags: [orders]
+      summary: Retry guest Stripe test checkout
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: header
+          name: x-guest-access-token
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Checkout URL
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StripeCheckoutStart" }
+        "404":
+          description: Guest receipt not found
+  /orders/{orderId}/checkout-session:
+    post:
+      operationId: createCheckoutSession
+      tags: [orders]
+      summary: Retry Stripe test checkout for an owned order
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Checkout URL
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StripeCheckoutStart" }
+        "404":
+          description: Order not found
   /orders/{orderId}:
     get:
       operationId: getOrder
@@ -763,6 +845,38 @@ components:
         status: { type: string, enum: [received, preparing, ready, completed] }
         paymentStatus: { type: string, enum: [pending, paid] }
         createdAt: { type: string, format: date-time }
+        checkoutUrl: { type: ["string", "null"], format: uri }
+        checkoutMessage: { type: string }
+    GuestCheckoutInput:
+      type: object
+      required: [storeId, items]
+      properties:
+        storeId: { type: string, minLength: 1, maxLength: 120 }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [productId, size, color, quantity]
+            properties:
+              productId: { type: string, minLength: 1, maxLength: 160 }
+              size: { type: string, minLength: 1, maxLength: 24 }
+              color: { type: string, minLength: 1, maxLength: 80 }
+              quantity: { type: integer, minimum: 1, maximum: 20 }
+    GuestCheckoutResult:
+      type: object
+      required: [order, guestAccessToken, checkoutUrl]
+      properties:
+        order: { $ref: "#/components/schemas/Order" }
+        guestAccessToken: { type: string, minLength: 40, maxLength: 60 }
+        checkoutUrl: { type: ["string", "null"], format: uri }
+        checkoutMessage: { type: string }
+    StripeCheckoutStart:
+      type: object
+      required: [checkoutUrl]
+      properties:
+        checkoutUrl: { type: string, format: uri }
     OrderItem:
       type: object
       required: [id, name, imageUrl, unit, size, color, price, quantity, lineTotal, verifiedAt]

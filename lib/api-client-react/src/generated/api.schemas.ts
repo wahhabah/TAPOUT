@@ -216,6 +216,61 @@ export interface Order {
   status: OrderStatus;
   paymentStatus: OrderPaymentStatus;
   createdAt: string;
+  /** @nullable */
+  checkoutUrl?: string | null;
+  checkoutMessage?: string;
+}
+
+export type GuestCheckoutInputItemsItem = {
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  productId: string;
+  /**
+     * @minLength 1
+     * @maxLength 24
+     */
+  size: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  color: string;
+  /**
+     * @minimum 1
+     * @maximum 20
+     */
+  quantity: number;
+};
+
+export interface GuestCheckoutInput {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  storeId: string;
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  items: GuestCheckoutInputItemsItem[];
+}
+
+export interface GuestCheckoutResult {
+  order: Order;
+  /**
+     * @minLength 40
+     * @maxLength 60
+     */
+  guestAccessToken: string;
+  /** @nullable */
+  checkoutUrl: string | null;
+  checkoutMessage?: string;
+}
+
+export interface StripeCheckoutStart {
+  checkoutUrl: string;
 }
 
 export type ProductInputGender = typeof ProductInputGender[keyof typeof ProductInputGender];

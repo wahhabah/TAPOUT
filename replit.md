@@ -9,6 +9,7 @@ A fashion-first cashierless shopping platform where customers discover clothing 
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - Required API env: `SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY`
+- Stripe demo checkout secrets: `STRIPE_SECRET_KEY` (`sk_test_...`), `STRIPE_PUBLISHABLE_KEY` (`pk_test_...`), and `STRIPE_WEBHOOK_SECRET` (`whsec_...`). Never use live keys.
 - `DATABASE_URL` is used only by the one-time source catalog migration script; it is not used by the running application
 - Optional business-admin bootstrap: `TAPOUT_BUSINESS_ADMIN_USER_IDS` — comma-separated Supabase Auth user UUIDs allowed to assign store memberships
 
@@ -35,7 +36,7 @@ A fashion-first cashierless shopping platform where customers discover clothing 
 - Supabase is TAPOUT's only application database and authentication provider. Do not introduce another database or memory provider.
 - Customer-owned records use Supabase Auth UUIDs and row-level security. Never store passwords in TAPOUT tables.
 - Signed-in chatbot conversations and account preferences persist in owner-only Supabase rows; guest chat is not retained.
-- Checkout creates a pending-payment order and invoice; no payment gateway is active.
+- Checkout uses Stripe test mode only; no live payments are enabled. The server marks an order paid only after a verified Stripe webhook.
 - A cart is scoped to one store. The API validates that boundary and serializes add-to-cart updates.
 - Store business access is server-side membership-based (`owner` or `staff`); only configured platform admins can assign or remove membership.
 - Each active store basket has a persisted shopping session; checkout links that session to its order.
@@ -47,14 +48,14 @@ A fashion-first cashierless shopping platform where customers discover clothing 
 - Fashion and sneaker store discovery, search, and category filters
 - Store-specific catalogs, product details, and favorites
 - QR store check-in with manual store selection as an alternative
-- Authenticated store-specific shopping bags, in-app order submission, purchase history, and digital invoices
+- Authenticated and guest store-specific shopping bags, Stripe test checkout, purchase history, and digital invoices
 - Customer account details, shopping activity, and order/payment status checks
 - Role-protected store catalog and order management, per-item verification, and admin-assigned business membership
 - Light/dark theme, responsive navigation, and a store partner inquiry link
 
 ## User preferences
 
-- Do not claim that card, wallet, or other online payments are active; checkout must stay clearly pending payment until a gateway is added.
+- Clearly label Stripe checkout as test mode with no real charge; do not enable or claim live payments.
 - Exit verification records a simulated check of TAPOUT order, payment, and product-verification status; do not claim that physical store exit, POS, payment, or security checks are active.
 
 ## Gotchas
