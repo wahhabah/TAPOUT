@@ -1,4 +1,4 @@
-const paymentLinkStoragePrefix = "tapout_payment_link_v1:";
+const paymentLinkStoragePrefix = "tapout_payment_link_v2:";
 const paymentLinkMaxAgeMs = 20 * 60 * 60 * 1000;
 
 export function savePaymentLink(orderId: string, checkoutUrl: string): void {

@@ -14,11 +14,9 @@ import {
 import { requireAuth } from "../middlewares/requireAuth";
 import { adminSupabase, type SupabaseDatabaseClient } from "../lib/supabase";
 import {
-  createCheckoutSessionForOrder,
   createGuestAccessToken,
   guestOrderForToken,
   hashGuestAccessToken,
-  StripeTestSetupError,
 } from "../lib/stripe-checkout";
 
 const router: IRouter = Router();
@@ -53,40 +51,22 @@ function publicStore(store: any) {
   };
 }
 
-function checkoutMessage(_error: unknown): string {
-  return "The payment link could not be created. Please try again.";
-}
+function createDemoCheckoutUrl(orderId: string): string {
+  const configuredDomain =
+    process.env.REPLIT_DEV_DOMAIN ??
+    process.env.REPLIT_DOMAINS?.split(",").map((part) => part.trim()).find(Boolean);
+  if (!configuredDomain) {
+    throw new Error("The TAPOUT demo checkout domain is unavailable.");
+  }
 
-function checkoutStatus(error: unknown): number {
-  const details = error as { statusCode?: unknown; type?: unknown };
-  return error instanceof StripeTestSetupError ||
-    details.type === "StripeAuthenticationError" ||
-    details.statusCode === 401
-    ? 503
-    : 409;
-}
-
-function reportCheckoutError(req: import("express").Request, error: unknown): void {
-  const details = error as {
-    code?: unknown;
-    statusCode?: unknown;
-    type?: unknown;
-    raw?: { code?: unknown; type?: unknown };
-  };
-  const safeCode = (value: unknown): string | undefined =>
-    typeof value === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(value)
-      ? value
-      : undefined;
-  req.log.warn(
-    {
-      errorName: error instanceof Error ? error.name : "unknown",
-      stripeErrorType: safeCode(details.type ?? details.raw?.type),
-      stripeErrorCode: safeCode(details.code ?? details.raw?.code),
-      stripeStatusCode:
-        typeof details.statusCode === "number" ? details.statusCode : undefined,
-    },
-    "Stripe test checkout could not start",
-  );
+  const candidate = /^https?:\/\//i.test(configuredDomain)
+    ? configuredDomain
+    : `https://${configuredDomain}`;
+  const origin = new URL(candidate);
+  if (origin.protocol !== "https:" || origin.username || origin.password || origin.pathname !== "/") {
+    throw new Error("The configured TAPOUT demo checkout domain is invalid.");
+  }
+  return new URL(`/demo-checkout/${encodeURIComponent(orderId)}`, origin.origin).toString();
 }
 
 async function orderPayload(client: Client, order: any) {
@@ -166,18 +146,10 @@ protectedRouter.post("/orders", async (req, res): Promise<void> => {
     res.status(500).json({ error: "The order was created but its receipt could not be loaded." });
     return;
   }
-  let checkoutUrl: string | null = null;
-  let message: string | undefined;
-  try {
-    checkoutUrl = await createCheckoutSessionForOrder(order.id, paymentEmail);
-  } catch (checkoutError) {
-    reportCheckoutError(req, checkoutError);
-    message = checkoutMessage(checkoutError);
-  }
+  const checkoutUrl = createDemoCheckoutUrl(order.id);
   res.status(201).json(CheckoutResponse.parse({
     ...payload,
     checkoutUrl,
-    ...(message ? { checkoutMessage: message } : {}),
   }));
 });
 
@@ -219,24 +191,15 @@ router.post("/orders/guest/checkout", guestCheckoutRateLimit, async (req, res): 
     return;
   }
 
-  let checkoutUrl: string | null = null;
-  let message: string | undefined;
-  try {
-    checkoutUrl = await createCheckoutSessionForOrder(order.id, parsed.data.paymentEmail);
-  } catch (checkoutError) {
-    reportCheckoutError(req, checkoutError);
-    message = checkoutMessage(checkoutError);
-  }
+  const checkoutUrl = createDemoCheckoutUrl(order.id);
 
   res.status(201).json(CheckoutGuestResponse.parse({
     order: {
       ...payload,
       checkoutUrl,
-      ...(message ? { checkoutMessage: message } : {}),
     },
     guestAccessToken,
     checkoutUrl,
-    ...(message ? { checkoutMessage: message } : {}),
   }));
 });
 
@@ -292,15 +255,8 @@ router.post("/orders/guest/:orderId/checkout-session", guestCheckoutRateLimit, a
       .is("payment_email", null);
     if (saveEmailError) throw saveEmailError;
   }
-  try {
-    const checkoutUrl = await createCheckoutSessionForOrder(order.id, paymentEmail);
-    res.json(CreateGuestCheckoutSessionResponse.parse({ checkoutUrl }));
-  } catch (error) {
-    reportCheckoutError(req, error);
-    res.status(checkoutStatus(error)).json({
-      error: checkoutMessage(error),
-    });
-  }
+  const checkoutUrl = createDemoCheckoutUrl(order.id);
+  res.json(CreateGuestCheckoutSessionResponse.parse({ checkoutUrl }));
 });
 
 protectedRouter.get("/orders/:orderId/exit-verifications", async (req, res): Promise<void> => {
@@ -390,16 +346,8 @@ protectedRouter.post("/orders/:orderId/checkout-session", async (req, res): Prom
     res.status(404).json({ error: "Order not found." });
     return;
   }
-  try {
-    const user = res.locals.user as { email?: string } | undefined;
-    const checkoutUrl = await createCheckoutSessionForOrder(order.id, user?.email);
-    res.json(CreateCheckoutSessionResponse.parse({ checkoutUrl }));
-  } catch (error) {
-    reportCheckoutError(req, error);
-    res.status(checkoutStatus(error)).json({
-      error: checkoutMessage(error),
-    });
-  }
+  const checkoutUrl = createDemoCheckoutUrl(order.id);
+  res.json(CreateCheckoutSessionResponse.parse({ checkoutUrl }));
 });
 
 router.use((req, res, next) => {

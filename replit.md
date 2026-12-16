@@ -9,7 +9,7 @@ A local-shopping platform where customers discover fashion, mug, book, and groce
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - Required API env: `SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY`
-- Stripe demo checkout secrets: `STRIPE_SECRET_KEY` (`sk_test_...`) and `STRIPE_WEBHOOK_SECRET` (`whsec_...`). Hosted Checkout does not use a Stripe publishable key. Never use live keys.
+- New checkout uses an internal demo page and does not require Stripe secrets. The Stripe webhook remains for legacy test sessions only; never use live keys.
 - `DATABASE_URL` is used only by the one-time source catalog migration script; it is not used by the running application
 - Optional business-admin bootstrap: `TAPOUT_BUSINESS_ADMIN_USER_IDS` — comma-separated Supabase Auth user UUIDs allowed to assign store memberships
 
@@ -32,11 +32,11 @@ A local-shopping platform where customers discover fashion, mug, book, and groce
 
 ## Architecture decisions
 
-- Run TAPOUT on Replit, keep Supabase as its only application database and authentication provider, and use Stripe only as the payment processor. Do not configure Vercel.
+- Run TAPOUT on Replit, keep Supabase as its only application database and authentication provider, and use an internal simulated checkout for the university demo. Do not configure Vercel.
 - Supabase is TAPOUT's only application database and authentication provider. Do not introduce another database or memory provider.
 - Customer-owned records use Supabase Auth UUIDs and row-level security. Never store passwords in TAPOUT tables.
 - Signed-in chatbot conversations and account preferences persist in owner-only Supabase rows; guest chat is not retained.
-- Checkout uses Stripe test mode only; no live payments are enabled. The server marks an order paid only after a verified Stripe webhook.
+- New checkout links open an internal demo page. It never processes a payment or marks an order paid; do not enable real payments without the user's explicit request.
 - A cart is scoped to one store. The API validates that boundary and serializes add-to-cart updates.
 - Store business access is server-side membership-based (`owner` or `staff`); only configured platform admins can assign or remove membership.
 - Each active store basket has a persisted shopping session; checkout links that session to its order.
@@ -48,14 +48,14 @@ A local-shopping platform where customers discover fashion, mug, book, and groce
 - Fashion, sneaker, mug, book, and grocery store discovery, search, and category filters
 - Store-specific catalogs, product details, and favorites
 - QR store check-in with manual store selection as an alternative
-- Authenticated and guest store-specific shopping bags, Stripe test checkout, purchase history, and digital invoices
+- Authenticated and guest store-specific shopping bags, simulated checkout, purchase history, and digital invoices
 - Customer account details, shopping activity, and order/payment status checks
 - Role-protected store catalog and order management, per-item verification, and admin-assigned business membership
 - Light/dark theme, responsive navigation, and a store partner inquiry link
 
 ## User preferences
 
-- Clearly label Stripe checkout as test mode with no real charge; do not enable or claim live payments.
+- Clearly label in-app checkout as simulated; no real payments or emails are processed.
 - Exit verification records a simulated check of TAPOUT order, payment, and product-verification status; do not claim that physical store exit, POS, payment, or security checks are active.
 
 ## Gotchas

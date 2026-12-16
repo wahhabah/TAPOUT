@@ -419,7 +419,7 @@ function HomePage() {
     {stores.isLoading?<LoadingGrid/>:stores.isError?<ErrorState retry={()=>void stores.refetch()}/>:best.length?<div className="grid gap-5 md:grid-cols-3">{best.map(s=><StoreCard key={s.id} store={s} featured/>)}</div>:<EmptyState title={t("Your neighborhood is next")} text={t("Participating shops will appear here as they join TAPOUT.")} action={t("Browse directory")}/>}
     {storeCategories.length>0&&<section className="my-14"><div className="mb-4 font-mono text-[11px] uppercase tracking-[.18em] text-muted-foreground">{t("Explore by category")}</div><div className="flex flex-wrap gap-3">{storeCategories.map(category=><Link key={category} href={`/stores?category=${encodeURIComponent(category)}`} className="rounded-[4px] border border-border bg-card px-5 py-3 text-sm font-semibold text-foreground transition hover:border-primary/60 hover:text-primary" data-testid={`link-store-category-${category.toLowerCase().replaceAll(' ','-')}`}>{t(category)}<ArrowUpRight className="ms-2 inline" size={14}/></Link>)}</div></section>}
     <section id="how-it-works" className="my-16 scroll-mt-28 md:my-24"><div className="mb-7"><div className="mb-2 font-mono text-[11px] uppercase tracking-[.18em] text-muted-foreground">{t("How it works")}</div><h2 className="text-3xl font-extrabold tracking-[-.045em] md:text-4xl">{t("Three steps. No queue.")}</h2></div><div className="grid gap-4 md:grid-cols-3">{[['01','Choose a local store','Browse a store and open its catalog directly in TAPOUT.'],['02','Build your basket','Add products from one store at a time and review the total.'],['03','Keep your digital receipt','Submit your order in-app and find its digital invoice in Purchases.']].map(([number,title,copy])=><article key={number} className="rounded-xl border border-border bg-card p-6"><span className="font-mono text-xs font-bold text-primary">{number}</span><h3 className="mt-5 text-lg font-extrabold">{t(title)}</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">{t(copy)}</p></article>)}</div></section>
-    <section id="businesses" className="my-16 scroll-mt-28 grid gap-5 md:my-24 md:grid-cols-[1.1fr_.9fr]"><div className="rounded-xl bg-[#102b4a] p-7 text-white md:p-10"><div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-cyan-300"><ShieldCheck size={15}/>{t("Why choose TAPOUT")}</div><h2 className="mt-5 max-w-md text-3xl font-extrabold leading-tight tracking-[-.045em] md:text-4xl">{t("Know what’s happening at every step.")}</h2><p className="mt-4 max-w-md text-sm leading-6 text-blue-100/75">{t("One store per basket, clear totals before checkout, and order history with a digital invoice. Stripe test mode is for demos only; no real charges are made.")}</p><Link href="/stores" className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-cyan-300" data-testid="link-why-stores">{t("See participating shops")}<ArrowUpRight size={15}/></Link></div><div className="flex flex-col justify-between rounded-xl border border-border bg-card p-7 md:p-9"><Sparkles className="text-primary" size={22}/><div><div className="font-mono text-[10px] tracking-[.16em] text-muted-foreground">TAPOUT / 001</div><h3 className="mt-3 text-2xl font-extrabold tracking-tight">{t("For stores ready")}<br/>{t("to move forward.")}</h3><p className="mt-3 text-sm leading-6 text-muted-foreground">{t("Bring your shop into a faster, more connected customer experience.")}</p><a href="mailto:partners@tapout.app?subject=Join%20TAPOUT" className="mt-5 inline-flex items-center gap-2 rounded-[4px] bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90" data-testid="link-join-tapout">{t("Join TAPOUT")}<ArrowUpRight size={15}/></a></div></div></section>
+    <section id="businesses" className="my-16 scroll-mt-28 grid gap-5 md:my-24 md:grid-cols-[1.1fr_.9fr]"><div className="rounded-xl bg-[#102b4a] p-7 text-white md:p-10"><div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-cyan-300"><ShieldCheck size={15}/>{t("Why choose TAPOUT")}</div><h2 className="mt-5 max-w-md text-3xl font-extrabold leading-tight tracking-[-.045em] md:text-4xl">{t("Know what’s happening at every step.")}</h2><p className="mt-4 max-w-md text-sm leading-6 text-blue-100/75">{t("One store per basket, clear totals before checkout, and order history with a digital invoice. Checkout is simulated for this demo; no payment is processed.")}</p><Link href="/stores" className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-cyan-300" data-testid="link-why-stores">{t("See participating shops")}<ArrowUpRight size={15}/></Link></div><div className="flex flex-col justify-between rounded-xl border border-border bg-card p-7 md:p-9"><Sparkles className="text-primary" size={22}/><div><div className="font-mono text-[10px] tracking-[.16em] text-muted-foreground">TAPOUT / 001</div><h3 className="mt-3 text-2xl font-extrabold tracking-tight">{t("For stores ready")}<br/>{t("to move forward.")}</h3><p className="mt-3 text-sm leading-6 text-muted-foreground">{t("Bring your shop into a faster, more connected customer experience.")}</p><a href="mailto:partners@tapout.app?subject=Join%20TAPOUT" className="mt-5 inline-flex items-center gap-2 rounded-[4px] bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90" data-testid="link-join-tapout">{t("Join TAPOUT")}<ArrowUpRight size={15}/></a></div></div></section>
   </PageFrame>;
 }
 
@@ -846,7 +846,7 @@ function GuestCartContents({bagMode=false}: {bagMode?:boolean}) {
         <div className="mt-3 flex items-center justify-between text-sm"><span className="text-muted-foreground">{t("Subtotal")}</span><span className="font-bold">{formatMoney(c.subtotal)}</span></div>
         <div className="my-5 border-t border-border"/>
         <div className="flex items-end justify-between"><span className="text-sm font-bold">{t("Order total")}</span><span className="text-2xl font-extrabold">{formatMoney(c.subtotal)}</span></div>
-        <p className="mt-4 rounded-xl bg-secondary/60 p-3 text-[11px] leading-5 text-secondary-foreground">{t("Stripe is in test mode. No real charge will be made.")}</p>
+        <p className="mt-4 rounded-xl bg-secondary/60 p-3 text-[11px] leading-5 text-secondary-foreground">{t("This checkout is simulated. No payment will be processed.")}</p>
         <div className="mt-3 rounded-xl border border-border p-3 text-[11px] leading-5 text-muted-foreground">
           {t("Want an account for future orders?")}
           {" "}
@@ -905,7 +905,7 @@ function CartContents({bagMode=false}: {bagMode?:boolean}) {
   }
   const c=cart.data;
   return <>
-    <PageTitle eyebrow={t(bagMode?"Shopping bags":"Your basket")} title={t(bagMode?"Your active store bag.":"Ready when you are.")} body={t("Each bag stays with one store. Stripe test mode is active; no real charge will be made.")}/>
+    <PageTitle eyebrow={t(bagMode?"Shopping bags":"Your basket")} title={t(bagMode?"Your active store bag.":"Ready when you are.")} body={t("Each bag stays with one store. Checkout is simulated; no payment will be processed.")}/>
     {cartActionError&&<p role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-700 dark:text-red-300" data-testid="status-cart-update-error">{t("We couldn’t update your cart. Please try again.")}</p>}
     <div className="grid gap-7 lg:grid-cols-[1fr_340px]">
       <section className="overflow-hidden rounded-[26px] border border-border bg-card">
@@ -929,7 +929,7 @@ function CartContents({bagMode=false}: {bagMode?:boolean}) {
         <div className="mt-3 flex items-center justify-between text-sm"><span className="text-muted-foreground">{t("Subtotal")}</span><span className="font-bold">{formatMoney(c.subtotal)}</span></div>
         <div className="my-5 border-t border-border"/>
         <div className="flex items-end justify-between"><span className="text-sm font-bold">{t("Order total")}</span><span className="text-2xl font-extrabold">{formatMoney(c.subtotal)}</span></div>
-        <p className="mt-4 rounded-xl bg-secondary/60 p-3 text-[11px] leading-5 text-secondary-foreground">{t("Stripe is in test mode. No real charge will be made.")}</p>
+        <p className="mt-4 rounded-xl bg-secondary/60 p-3 text-[11px] leading-5 text-secondary-foreground">{t("This checkout is simulated. No payment will be processed.")}</p>
         {user?.isAnonymous&&<div className="mt-3 rounded-xl border border-primary/20 bg-primary/[.04] p-3 text-[11px] leading-5 text-muted-foreground">
           {t("Want to keep this basket in your account?")}
           <Link href="/sign-up" className="ms-1 font-bold text-primary underline-offset-4 hover:underline" data-testid="link-guest-checkout-create-account">{t("Create an account")}</Link>
@@ -998,8 +998,21 @@ function SimulatedPaymentEmailPreview({email,orderNumber,paymentLink}: {email:st
     <div className="mt-2 text-sm font-bold">{t("Payment link for order {number}",{number:orderNumber})}</div>
     <div className="mt-1 text-xs text-muted-foreground">{t("To: {email}",{email})}</div>
     <p className="mt-3 text-xs leading-5 text-muted-foreground">{t("This is a demo. No email was sent.")}</p>
-    <a href={paymentLink} className="mt-4 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white" data-testid="link-open-test-payment">{t("Open test payment link")}<ArrowRight size={15}/></a>
+    <a href={paymentLink} className="mt-4 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white" data-testid="link-open-test-payment">{t("Open demo checkout")}<ArrowRight size={15}/></a>
   </div>;
+}
+
+function DemoCheckoutPage() {
+  const {t}=useLanguage();
+  const {orderId=""}=useParams();
+  return <PageFrame>
+    <PageTitle eyebrow={t("Demo checkout")} title={t("Payment link preview")} body={t("This is a university-project demo. No payment is being processed.")}/>
+    <section className="max-w-2xl rounded-[26px] border border-border bg-card p-6 md:p-8" data-testid="card-demo-checkout">
+      <div className="text-[10px] font-bold uppercase tracking-[.15em] text-primary">{t("Simulated checkout")}</div>
+      <p className="mt-3 text-sm leading-6 text-muted-foreground">{t("This link does not charge anyone. The order remains pending.")}</p>
+      <Link href={`/purchases/${encodeURIComponent(orderId)}`} className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white" data-testid="link-demo-checkout-receipt">{t("Back to order receipt")}<ArrowRight size={15}/></Link>
+    </section>
+  </PageFrame>;
 }
 
 function PurchaseDetailPage() {
@@ -1068,8 +1081,8 @@ function PurchaseDetailPage() {
           </label>}
           {paymentLink&&guestPaymentEmail
             ? <SimulatedPaymentEmailPreview email={guestPaymentEmail} orderNumber={guestOrder.orderNumber} paymentLink={paymentLink}/>
-            : <><button type="submit" disabled={guestRetry.isPending||!guestPaymentEmail.trim()} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-retry-payment">{guestRetry.isPending?t("Creating test payment link"):t("Create test payment link")}<ArrowRight size={15}/></button>
-              <p className="mt-3 max-w-lg text-xs leading-5 text-muted-foreground">{t("No email will be sent. The test link will appear here.")}</p></>}
+            : <><button type="submit" disabled={guestRetry.isPending||!guestPaymentEmail.trim()} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-retry-payment">{guestRetry.isPending?t("Creating demo payment link"):t("Create demo payment link")}<ArrowRight size={15}/></button>
+               <p className="mt-3 max-w-lg text-xs leading-5 text-muted-foreground">{t("No email will be sent. The demo link will appear here.")}</p></>}
         </form>}
         {guestRetry.isError&&<p className="mt-3 text-xs text-red-500">{t("The payment link could not be created. Please try again.")}</p>}
       </div>
@@ -1090,7 +1103,7 @@ function PurchaseDetailPage() {
       {order.data.paymentStatus!=="paid"&&signedPaymentEmail&&<div className="mt-5">
         {paymentLink
           ? <SimulatedPaymentEmailPreview email={signedPaymentEmail} orderNumber={order.data.orderNumber} paymentLink={paymentLink}/>
-          : <><button onClick={retrySignedCheckout} disabled={signedRetry.isPending} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-retry-payment">{signedRetry.isPending?t("Creating test payment link"):t("Create test payment link")}<ArrowRight size={15}/></button>
+          : <><button onClick={retrySignedCheckout} disabled={signedRetry.isPending} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-retry-payment">{signedRetry.isPending?t("Creating demo payment link"):t("Create demo payment link")}<ArrowRight size={15}/></button>
             <p className="mt-3 max-w-lg text-xs leading-5 text-muted-foreground">{t("A simulated email preview for {email} will appear on the receipt. No email will be sent.",{email:signedPaymentEmail})}</p></>}
       </div>}
       {order.data.paymentStatus!=="paid"&&!signedPaymentEmail&&<p className="mt-5 text-xs text-red-500">{t("Add an email address to your account before creating a payment link.")}</p>}
@@ -1423,7 +1436,7 @@ function SupabaseRoutes() {
          <Route path="/" component={HomeRoute}/><Route path="/stores" component={StoresPage}/><Route path="/stores/:storeId" component={StorePage}/><Route path="/products/:productId" component={ProductPage}/>
          <Route path="/scan" component={QRScannerPage}/><Route path="/bags" component={ShoppingBagsPage}/><Route path="/cart" component={CartPage}/>
          <Route path="/business/admin" component={BusinessAdminRoute}/><Route path="/business" component={BusinessDashboardRoute}/>
-         <Route path="/verification/:orderId" component={ExitVerificationPage}/><Route path="/purchases/:orderId" component={PurchaseDetailPage}/><Route path="/purchases" component={PurchasesPage}/><Route path="/favorites" component={FavoritesPage}/><Route path="/profile" component={ProfilePage}/>
+         <Route path="/verification/:orderId" component={ExitVerificationPage}/><Route path="/demo-checkout/:orderId" component={DemoCheckoutPage}/><Route path="/purchases/:orderId" component={PurchaseDetailPage}/><Route path="/purchases" component={PurchasesPage}/><Route path="/favorites" component={FavoritesPage}/><Route path="/profile" component={ProfilePage}/>
          <Route path="/sign-in/*?" component={SignInPage}/><Route path="/sign-up/*?" component={SignUpPage}/><Route component={NotFound}/>
        </Switch>
        </div><ChatbotWidget/>
