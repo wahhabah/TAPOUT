@@ -30,15 +30,3 @@ export function loadPaymentLink(orderId: string): string | null {
   }
 }
 
-export function buildPaymentDraftUrl(email: string, checkoutUrl: string, orderNumber: string): string {
-  const subject = `TAPOUT payment link for order ${orderNumber}`;
-  const [localPart, domain] = email.split("@");
-  const recipient = `${encodeURIComponent(localPart)}@${encodeURIComponent(domain)}`;
-  const body = [
-    `Here is the Stripe test payment link for TAPOUT order ${orderNumber}:`,
-    checkoutUrl,
-    "",
-    "Stripe is in test mode. No real charge will be made.",
-  ].join("\n");
-  return `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-}
