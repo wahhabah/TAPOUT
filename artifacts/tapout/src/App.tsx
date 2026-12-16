@@ -16,7 +16,7 @@ import {
   useUpdateCartItem, getGetCartQueryKey, getGetShoppingSummaryQueryKey, getListFavoritesQueryKey,
   getListOrdersQueryKey, getGetOrderQueryKey, getGetLatestExitVerificationQueryKey, getGetStoreQueryKey, getGetProductQueryKey,
 } from '@workspace/api-client-react';
-import type { Product, ProductColorOption, Store } from '@workspace/api-client-react';
+import type { Cart, Product, ProductColorOption, ShoppingSummary, Store } from '@workspace/api-client-react';
 import { LanguageProvider, useLanguage } from '@/lib/i18n';
 import { GuestStoreProvider, useGuestStore } from '@/lib/guest-store';
 import { hasSavedVariantDetails, isWearableProductCategory, isWearableStoreCategory } from '@/lib/catalog-display';
@@ -31,6 +31,41 @@ const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 const stripBase = (path: string) => basePath && path.startsWith(basePath) ? path.slice(basePath.length) || '/' : path;
 const QrCamera = lazy(() => import('@/components/qr-camera'));
+
+function cartWithItems(cart: Cart, items: Cart["items"]): Cart {
+  const subtotal = Math.round(items.reduce((sum, item) => sum + item.lineTotal, 0) * 100) / 100;
+  return { ...cart, items, subtotal, itemCount: items.reduce((sum, item) => sum + item.quantity, 0) };
+}
+
+function addCartItemOptimistically(cart: Cart | undefined, product: Product, size: string, color: string, storeName?: string): Cart {
+  const sameStore = cart?.storeId === product.storeId;
+  const items = sameStore ? [...cart.items] : [];
+  const existingIndex = items.findIndex((item) => item.product.id === product.id && item.size === size && item.color === color);
+  if (existingIndex >= 0) {
+    const existing = items[existingIndex];
+    const quantity = existing.quantity + 1;
+    items[existingIndex] = { ...existing, quantity, lineTotal: Math.round(product.price * quantity * 100) / 100 };
+  } else {
+    items.push({ product, size, color, quantity: 1, lineTotal: Math.round(product.price * 100) / 100 });
+  }
+  const nextCart: Cart = {
+    storeId: product.storeId,
+    storeName: sameStore ? cart?.storeName ?? storeName ?? null : storeName ?? null,
+    sessionId: sameStore ? cart?.sessionId ?? null : null,
+    sessionNumber: sameStore ? cart?.sessionNumber ?? null : null,
+    items: [],
+    subtotal: 0,
+    itemCount: 0,
+  };
+  return cartWithItems(nextCart, items);
+}
+
+function writeCartCache(client: QueryClient, cart: Cart) {
+  client.setQueryData<Cart>(getGetCartQueryKey(), cart);
+  client.setQueryData<ShoppingSummary>(getGetShoppingSummaryQueryKey(), (current) =>
+    current ? { ...current, cartCount: cart.itemCount, activeStoreId: cart.storeId } : current,
+  );
+}
 
 function ThemeToggle() {
   const {t,dark,setDark}=useLanguage();
@@ -264,7 +299,7 @@ function ProductQrDialog({product, value, open, onOpenChange}: {product:Product;
 }
 
 function AddButton({product, size, color, storeName}: {product:Product;size:string;color:string;storeName?:string}) {
-  return <><Show when="signed-in"><CartAddAction product={product} size={size} color={color}/></Show><Show when="signed-out"><GuestCartAddAction product={product} size={size} color={color} storeName={storeName}/></Show></>;
+  return <><Show when="signed-in"><CartAddAction product={product} size={size} color={color} storeName={storeName}/></Show><Show when="signed-out"><GuestCartAddAction product={product} size={size} color={color} storeName={storeName}/></Show></>;
 }
 function GuestCartAddAction({product,size,color,storeName}: {product:Product;size:string;color:string;storeName?:string}) {
   const {t}=useLanguage();
@@ -280,22 +315,45 @@ function GuestCartAddAction({product,size,color,storeName}: {product:Product;siz
   };
   return <button onClick={addItem} disabled={product.inStock===false||!size} className="grid size-9 place-items-center rounded-full bg-primary text-white transition hover:bg-blue-700 disabled:opacity-50" aria-label={t(added?"Added to cart":"Add to cart")} data-testid={`button-add-product-${product.id}`}>{added?<Check size={16}/>:<Plus size={17}/>}</button>;
 }
-function CartAddAction({product,size,color}: {product:Product;size:string;color:string}) {
+function CartAddAction({product,size,color,storeName}: {product:Product;size:string;color:string;storeName?:string}) {
   const {t}=useLanguage();
-  const add = useAddCartItem(); const select = useSelectCartStore(); const clear = useClearCart();
+  const add = useAddCartItem(); const clear = useClearCart();
   const cart = useGetCart(); const client=useQueryClient();
   const [added,setAdded]=useState(false);
   const addItem=async()=>{
-    if(cart.data?.storeId && cart.data.storeId!==product.storeId && (cart.data.items?.length??0)>0) {
+    const currentCart=client.getQueryData<Cart>(getGetCartQueryKey())??cart.data;
+    const replaceOtherStore=!!currentCart?.storeId&&currentCart.storeId!==product.storeId&&(currentCart.items?.length??0)>0;
+    if(replaceOtherStore) {
       if(!window.confirm(t('Your cart contains items from another shop. Replace that cart with this shop?'))) return;
-      await clear.mutateAsync();
-      await select.mutateAsync({data:{storeId:product.storeId}});
-    } else if(cart.data?.storeId!==product.storeId) await select.mutateAsync({data:{storeId:product.storeId}});
-    await add.mutateAsync({data:{productId:product.id,quantity:1,size,color}});
-    setAdded(true);window.setTimeout(()=>setAdded(false),1300);
-    void Promise.all([client.invalidateQueries({queryKey:getGetCartQueryKey()}),client.invalidateQueries({queryKey:getGetShoppingSummaryQueryKey()})]);
+    }
+    const cartKey=getGetCartQueryKey();
+    const summaryKey=getGetShoppingSummaryQueryKey();
+    const previousCart=client.getQueryData<Cart>(cartKey);
+    let rollbackCart=previousCart;
+    const previousSummary=client.getQueryData<ShoppingSummary>(summaryKey);
+    let rollbackSummary=previousSummary;
+    const optimisticCart=addCartItemOptimistically(previousCart,product,size,color,storeName);
+    if(previousCart) writeCartCache(client,optimisticCart);
+    if(previousSummary) {
+      const baseCount=previousSummary.activeStoreId===product.storeId?previousSummary.cartCount:0;
+      client.setQueryData<ShoppingSummary>(summaryKey,{...previousSummary,cartCount:baseCount+1,activeStoreId:product.storeId});
+    }
+    try {
+      if(replaceOtherStore) {
+        const clearedCart=await clear.mutateAsync();
+        rollbackCart=clearedCart;
+        if(previousSummary) rollbackSummary={...previousSummary,cartCount:clearedCart.itemCount,activeStoreId:clearedCart.storeId};
+      }
+      const updatedCart=await add.mutateAsync({data:{productId:product.id,quantity:1,size,color}});
+      writeCartCache(client,updatedCart);
+      setAdded(true);window.setTimeout(()=>setAdded(false),1300);
+    } catch {
+      if(rollbackCart) writeCartCache(client,rollbackCart);
+      if(rollbackSummary) client.setQueryData<ShoppingSummary>(summaryKey,rollbackSummary);
+      void Promise.all([client.invalidateQueries({queryKey:cartKey}),client.invalidateQueries({queryKey:summaryKey})]);
+    }
   };
-  const adding = add.isPending || select.isPending || clear.isPending;
+  const adding = add.isPending || clear.isPending;
   return <button onClick={()=>void addItem()} disabled={!size||adding||product.inStock===false} className="grid size-9 place-items-center rounded-full bg-primary text-white transition hover:bg-blue-700 disabled:opacity-50" aria-label={t(adding?"Adding to cart":added?"Added to cart":"Add to cart")} data-testid={`button-add-product-${product.id}`}>{adding?<Loader2 size={16} className="animate-spin"/>:added?<Check size={16}/>:<Plus size={17}/>}</button>;
 }
 
@@ -794,8 +852,19 @@ function CartContents({bagMode=false}: {bagMode?:boolean}) {
   const {t,formatMoney}=useLanguage();
   const {user}=useUser();
   const cart=useGetCart();const update=useUpdateCartItem();const remove=useRemoveCartItem();const clear=useClearCart();const checkout=useCheckout();const client=useQueryClient();const [,setLocation]=useLocation();
+  const [cartActionError,setCartActionError]=useState(false);
   const refresh=()=>Promise.all([client.invalidateQueries({queryKey:getGetCartQueryKey()}),client.invalidateQueries({queryKey:getGetShoppingSummaryQueryKey()})]);
-  const mutate=(fn:()=>Promise<unknown>)=>void fn().then(()=>refresh());
+  const mutateCart=(change:(current:Cart)=>Cart,request:()=>Promise<Cart>)=>{
+    setCartActionError(false);
+    const previous=client.getQueryData<Cart>(getGetCartQueryKey());
+    if(previous) writeCartCache(client,change(previous));
+    void request().then(writeCartCache.bind(null,client)).catch(()=>{
+      if(previous) writeCartCache(client,previous);
+      setCartActionError(true);
+      void refresh();
+    });
+  };
+  const cartMutationPending=update.isPending||remove.isPending||clear.isPending;
   const onCheckout=()=>checkout.mutate(undefined,{onSuccess:order=>{void refresh();void client.invalidateQueries({queryKey:getListOrdersQueryKey()});if(order.checkoutUrl)window.location.assign(order.checkoutUrl);else setLocation(`/purchases/${order.id}?checkout=setup`);}});
   if(cart.isLoading) return <><PageTitle eyebrow={t(bagMode?"Shopping bags":"Your basket")} title={t(bagMode?"Loading your active bag":"Loading your basket")}/><div className="h-64 animate-pulse rounded-3xl bg-muted"/></>;
   if(cart.isError) return <><PageTitle eyebrow={t(bagMode?"Shopping bags":"Your basket")} title={t(bagMode?"Your active bag":"Your basket")}/><ErrorState retry={()=>void cart.refetch()}/></>;
@@ -806,18 +875,19 @@ function CartContents({bagMode=false}: {bagMode?:boolean}) {
   const c=cart.data;
   return <>
     <PageTitle eyebrow={t(bagMode?"Shopping bags":"Your basket")} title={t(bagMode?"Your active store bag.":"Ready when you are.")} body={t("Each bag stays with one store. Stripe test mode is active; no real charge will be made.")}/>
+    {cartActionError&&<p role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-700 dark:text-red-300" data-testid="status-cart-update-error">{t("We couldn’t update your cart. Please try again.")}</p>}
     <div className="grid gap-7 lg:grid-cols-[1fr_340px]">
       <section className="overflow-hidden rounded-[26px] border border-border bg-card">
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div><div className="text-[10px] font-bold uppercase tracking-[.15em] text-primary">{t("Active store bag")}</div><div className="mt-1 font-extrabold">{t(c.storeName ?? "Selected store")}</div></div>
-          <button onClick={()=>window.confirm(t("Remove every item from this bag?"))&&clear.mutate(undefined,{onSuccess:()=>void refresh()})} className="text-xs font-bold text-muted-foreground hover:text-red-500" data-testid="button-clear-cart">{t("Clear bag")}</button>
+          <button onClick={()=>window.confirm(t("Remove every item from this bag?"))&&mutateCart(current=>cartWithItems(current,[]),()=>clear.mutateAsync())} disabled={cartMutationPending} className="text-xs font-bold text-muted-foreground hover:text-red-500 disabled:opacity-50" data-testid="button-clear-cart">{t("Clear bag")}</button>
         </div>
         {c.items.map(({product,quantity,size,color,lineTotal})=>{
           const option=getProductColorOptions(product).find(item=>item.value===color)??getProductColorOptions(product)[0];
           return <div key={`${product.id}:${size}:${color}`} className="flex items-center gap-4 border-b border-border px-4 py-4 last:border-0 sm:px-5" data-testid={`row-cart-item-${product.id}-${size}-${color}`}>
             <div className="product-image size-[68px] shrink-0 overflow-hidden rounded-2xl"><img src={option.imageUrl} alt={`${t(product.name)} · ${t(option.name)}`} className="h-full w-full object-cover"/></div>
             <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{t(product.name)}</div><div className="mt-1 text-xs text-muted-foreground">{formatMoney(product.price)} / {t(product.unit)}{isWearableProductCategory(product.category)&&<> · {t("Size {size}",{size})} · {t("Color")}: {t(option.name)}</>}</div>
-              <div className="mt-3 flex items-center gap-2"><button onClick={()=>mutate(()=>update.mutateAsync({productId:product.id,size,color,data:{quantity:Math.max(0,quantity-1)}}))} className="grid size-7 place-items-center rounded-full border border-border" aria-label={t("Decrease quantity")} data-testid={`button-decrease-${product.id}-${size}-${color}`}><Minus size={13}/></button><span className="w-5 text-center text-xs font-bold">{quantity}</span><button onClick={()=>mutate(()=>update.mutateAsync({productId:product.id,size,color,data:{quantity:quantity+1}}))} className="grid size-7 place-items-center rounded-full border border-border" aria-label={t("Increase quantity")} data-testid={`button-increase-${product.id}-${size}-${color}`}><Plus size={13}/></button><button onClick={()=>mutate(()=>remove.mutateAsync({productId:product.id,size,color}))} className="ms-2 text-[10px] font-bold text-muted-foreground hover:text-red-500" data-testid={`button-remove-${product.id}-${size}-${color}`}>{t("Remove")}</button></div>
+              <div className="mt-3 flex items-center gap-2"><button onClick={()=>mutateCart(current=>cartWithItems(current,current.items.map(item=>item.product.id===product.id&&item.size===size&&item.color===color?{...item,quantity:Math.max(0,quantity-1),lineTotal:Math.round(product.price*Math.max(0,quantity-1)*100)/100}:item).filter(item=>item.quantity>0)),()=>update.mutateAsync({productId:product.id,size,color,data:{quantity:Math.max(0,quantity-1)}}))} disabled={cartMutationPending} className="grid size-7 place-items-center rounded-full border border-border disabled:opacity-50" aria-label={t("Decrease quantity")} data-testid={`button-decrease-${product.id}-${size}-${color}`}><Minus size={13}/></button><span className="w-5 text-center text-xs font-bold">{quantity}</span><button onClick={()=>mutateCart(current=>cartWithItems(current,current.items.map(item=>item.product.id===product.id&&item.size===size&&item.color===color?{...item,quantity:quantity+1,lineTotal:Math.round(product.price*(quantity+1)*100)/100}:item)),()=>update.mutateAsync({productId:product.id,size,color,data:{quantity:quantity+1}}))} disabled={cartMutationPending} className="grid size-7 place-items-center rounded-full border border-border disabled:opacity-50" aria-label={t("Increase quantity")} data-testid={`button-increase-${product.id}-${size}-${color}`}><Plus size={13}/></button><button onClick={()=>mutateCart(current=>cartWithItems(current,current.items.filter(item=>item.product.id!==product.id||item.size!==size||item.color!==color)),()=>remove.mutateAsync({productId:product.id,size,color}))} disabled={cartMutationPending} className="ms-2 text-[10px] font-bold text-muted-foreground hover:text-red-500 disabled:opacity-50" data-testid={`button-remove-${product.id}-${size}-${color}`}>{t("Remove")}</button></div>
             </div>
             <div className="font-bold">{formatMoney(lineTotal)}</div>
           </div>;

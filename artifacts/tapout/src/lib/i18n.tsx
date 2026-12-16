@@ -140,6 +140,7 @@ const arabic: Record<string, string> = {
   "Adding to cart": "جارٍ الإضافة إلى السلة",
   "Added to cart": "أُضيف إلى السلة",
   "Updating photo": "جارٍ تحديث الصورة",
+  "We couldn’t update your cart. Please try again.": "تعذّر تحديث سلتك. حاول مرة أخرى.",
   "Sign in to add to cart": "سجّل الدخول لإضافة المنتج",
   "Your cart contains items from another shop. Replace that cart with this shop?": "تحتوي سلتك على منتجات من متجر آخر. هل تريد إفراغها والبدء بمتجر جديد؟",
   "Store check-in": "تسجيل الدخول إلى المتجر",
