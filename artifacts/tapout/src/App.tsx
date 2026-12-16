@@ -68,6 +68,9 @@ function GuestCartBadge() {
 
 function Header() {
   const {t}=useLanguage();
+  const {user}=useUser();
+  const accountEmail=user?.primaryEmailAddress?.emailAddress??"";
+  const accountLabel=user?.fullName||accountEmail||t("Profile");
   const [menuOpen, setMenuOpen] = useState(false);
   const [location] = useLocation();
   useEffect(()=>setMenuOpen(false),[location]);
@@ -98,7 +101,7 @@ function Header() {
         <nav className="hidden items-center gap-7 lg:flex" aria-label={t('Main navigation')}>
           {primaryNav.map(([name,path])=><Link key={path} href={path} aria-current={isActive(path)?'page':undefined} className={linkClass(path)} data-testid={`link-nav-${name.toLowerCase().replaceAll(' ','-')}`}>{t(name)}</Link>)}
           <Show when="signed-out"><Link href="/sign-in" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground transition hover:text-foreground" data-testid="link-sign-in"><UserRound size={15}/>{t('Sign in')}</Link></Show>
-          <Show when="signed-in"><Link href="/profile" aria-current={isActive('/profile')?'page':undefined} className={`inline-flex items-center gap-1.5 ${linkClass('/profile')}`} data-testid="link-profile-header"><UserRound size={15}/>{t('Profile')}</Link></Show>
+          <Show when="signed-in"><Link href="/profile" aria-current={isActive('/profile')?'page':undefined} title={accountEmail||accountLabel} className={`inline-flex max-w-[180px] items-center gap-1.5 ${linkClass('/profile')}`} data-testid="link-profile-header"><UserRound size={15}/><span className="truncate">{accountLabel}</span></Link></Show>
         </nav>
         <div className="flex items-center gap-1.5 sm:gap-2">
           <LanguageToggle/>
@@ -109,6 +112,7 @@ function Header() {
         </div>
       </div>
       {menuOpen&&<nav className="shell grid grid-cols-2 gap-2 border-t border-border py-3 lg:hidden" aria-label={t('Main navigation')}>
+        <Show when="signed-in"><Link href="/profile" onClick={()=>setMenuOpen(false)} className="col-span-2 flex min-w-0 items-center gap-3 rounded-lg border border-primary/15 bg-secondary/50 px-3 py-3" data-testid="link-mobile-account-identity"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><UserRound size={17}/></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-foreground">{accountLabel}</span>{accountEmail&&accountEmail!==accountLabel&&<span className="block truncate text-xs text-muted-foreground">{accountEmail}</span>}</span></Link></Show>
         {allNavItems.map(([name,path])=><Link key={path} href={path} aria-current={isActive(path)?'page':undefined} onClick={()=>setMenuOpen(false)} className={`rounded-lg border px-3 py-3 text-sm font-semibold transition ${isActive(path)?'border-primary/30 bg-primary/[.07] text-primary':'border-border bg-card text-foreground hover:border-primary/30'}`} data-testid={`link-mobile-${name.toLowerCase().replaceAll(' ','-')}`}>{t(name)}</Link>)}
         <Show when="signed-out"><Link href="/sign-in" onClick={()=>setMenuOpen(false)} className="rounded-lg border border-border px-3 py-3 text-sm font-semibold text-foreground" data-testid="link-mobile-sign-in">{t('Sign in')}</Link><Link href="/sign-up" onClick={()=>setMenuOpen(false)} className="rounded-lg bg-primary px-3 py-3 text-sm font-semibold text-primary-foreground" data-testid="link-mobile-sign-up">{t('Create account')}</Link></Show>
       </nav>}
