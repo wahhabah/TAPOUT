@@ -58,8 +58,24 @@ function checkoutMessage(error: unknown): string {
 }
 
 function reportCheckoutError(req: import("express").Request, error: unknown): void {
+  const details = error as {
+    code?: unknown;
+    statusCode?: unknown;
+    type?: unknown;
+    raw?: { code?: unknown; type?: unknown };
+  };
+  const safeCode = (value: unknown): string | undefined =>
+    typeof value === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(value)
+      ? value
+      : undefined;
   req.log.warn(
-    { errorName: error instanceof Error ? error.name : "unknown" },
+    {
+      errorName: error instanceof Error ? error.name : "unknown",
+      stripeErrorType: safeCode(details.type ?? details.raw?.type),
+      stripeErrorCode: safeCode(details.code ?? details.raw?.code),
+      stripeStatusCode:
+        typeof details.statusCode === "number" ? details.statusCode : undefined,
+    },
     "Stripe test checkout could not start",
   );
 }
