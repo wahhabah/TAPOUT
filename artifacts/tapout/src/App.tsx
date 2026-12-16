@@ -277,7 +277,7 @@ function CartAddAction({product,size,color}: {product:Product;size:string;color:
 
 function HomePage() {
   const {t,language}=useLanguage();
-  const stores=useListStores();
+  const stores=useListStores(undefined,{query:{refetchInterval:30_000,refetchOnWindowFocus:true}});
   const supported=(stores.data??[]).filter(s=>s.status==='supported');
   const clothingStores=supported.filter(s=>s.category.toLowerCase()!=='sneakers');
   const sneakerStores=supported.filter(s=>s.category.toLowerCase()==='sneakers');
@@ -334,7 +334,7 @@ function StoresPage() {
   const {t}=useLanguage();
   const [search,setSearch]=useState('');const [category,setCategory]=useState(()=>new URLSearchParams(window.location.search).get('category')??'');
   const params=useMemo(()=>({search:search||undefined,category:category||undefined}),[search,category]);
-  const stores=useListStores(params);
+  const stores=useListStores(params,{query:{refetchInterval:30_000,refetchOnWindowFocus:true}});
   const categories=[...new Set((stores.data??[]).map(s=>s.category))];
   return <PageFrame><PageTitle eyebrow={t("Store directory")} title={t("Your next stop starts here.")} body={t("Browse clothing boutiques and sneaker stores across the neighborhood.")}/>
     <div className="mb-7 flex flex-col gap-3 sm:flex-row"><label className="flex flex-1 items-center gap-3 rounded-2xl border border-border bg-card px-4"><Search size={17} className="text-muted-foreground"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder={t("Search shops or neighborhoods")} className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground" data-testid="input-store-search"/></label><div className="flex items-center gap-2 overflow-x-auto scrollbar-none"><button onClick={()=>setCategory('')} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-bold ${!category?'bg-primary text-white':'border border-border bg-card text-muted-foreground'}`} data-testid="button-category-all">{t("All shops")}</button>{categories.map(c=><button key={c} onClick={()=>setCategory(c)} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-bold ${category===c?'bg-primary text-white':'border border-border bg-card text-muted-foreground'}`} data-testid={`button-category-${c.toLowerCase().replaceAll(' ','-')}`}>{t(c)}</button>)}</div></div>
@@ -601,17 +601,28 @@ function SelectStoreAction({ store }: { store: Store }) {
 function StorePage() {
   const {t}=useLanguage();
   const [,setLocation]=useLocation();
-  const {storeId=''}=useParams(); const store=useGetStore(storeId,{query:{queryKey:getGetStoreQueryKey(storeId),enabled:!!storeId}});const [search,setSearch]=useState('');const [gender,setGender]=useState<''|'men'|'women'>('');const [category,setCategory]=useState('');const [sort,setSort]=useState<'featured'|'price-asc'|'price-desc'|'name'>('featured');
+  const {storeId=''}=useParams();
+  const store=useGetStore(storeId,{query:{queryKey:getGetStoreQueryKey(storeId),enabled:!!storeId,refetchInterval:30_000,refetchOnWindowFocus:true}});
+  const [search,setSearch]=useState('');
+  const [gender,setGender]=useState<''|'men'|'women'>('');
+  const [category,setCategory]=useState('');
+  const [sort,setSort]=useState<'featured'|'price-asc'|'price-desc'|'name'>('featured');
   const goBack=()=>{if(window.history.length>1)window.history.back();else setLocation('/stores');};
-  const catalog=useListProducts({storeId});
+  const catalog=useListProducts({storeId},{query:{refetchInterval:30_000,refetchOnWindowFocus:true}});
   const allProducts=catalog.data??[];
   const menCount=allProducts.filter(p=>p.gender!=='women').length;
   const womenCount=allProducts.filter(p=>p.gender==='women'||p.gender==='unisex').length;
   const sectionProducts=gender?allProducts.filter(p=>p.gender===gender||p.gender==='unisex'):allProducts;
   const categories=[...new Set(sectionProducts.map(product=>product.category))];
   const activeCategory=categories.includes(category)?category:'';
-  const params=useMemo(()=>({storeId,search:search||undefined,category:activeCategory||undefined,gender:gender||undefined,sort}),[storeId,search,activeCategory,gender,sort]);
-  const products=useListProducts(params);
+  const products=useMemo(()=>sectionProducts
+    .filter(product=>!activeCategory||product.category===activeCategory)
+    .filter(product=>!search||`${product.name} ${product.category} ${product.description}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()))
+    .sort((a,b)=>sort==='price-asc'?a.price-b.price
+      :sort==='price-desc'?b.price-a.price
+        :sort==='name'?a.name.localeCompare(b.name)
+          :Number(b.featured)-Number(a.featured)||a.name.localeCompare(b.name)),
+  [sectionProducts,activeCategory,search,sort]);
   return <PageFrame>{store.isLoading?<div className="h-72 animate-pulse rounded-3xl bg-muted"/>:store.isError||!store.data?<ErrorState retry={()=>void store.refetch()}/>:<>
        <div className="relative mb-10 overflow-hidden rounded-[30px] border border-border bg-card p-7 md:p-10">
          <div className="absolute inset-0 opacity-10" style={{backgroundImage:`url("${store.data.imageUrl}")`,backgroundPosition:'center',backgroundSize:'cover'}}/>
@@ -635,12 +646,12 @@ function StorePage() {
         <button role="tab" aria-selected={gender==='women'} onClick={()=>{setGender('women');setCategory('');}} className={`inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-bold transition ${gender==='women'?'bg-primary text-white shadow-sm':'border border-border bg-card text-muted-foreground hover:text-foreground'}`} data-testid="button-section-women">{t("Women")}<span className="text-xs opacity-80">{womenCount}</span></button>
       </div>
       {categories.length>0&&<div className="mb-5 flex flex-wrap gap-2"><button onClick={()=>setCategory('')} className={`rounded-full px-4 py-2 text-xs font-bold ${!activeCategory?'bg-primary text-white':'border border-border bg-card text-muted-foreground'}`} data-testid="button-product-category-all">{t("All products")}</button>{categories.map(item=><button key={item} onClick={()=>setCategory(item)} className={`rounded-full px-4 py-2 text-xs font-bold ${activeCategory===item?'bg-primary text-white':'border border-border bg-card text-muted-foreground'}`} data-testid={`button-product-category-${item.toLowerCase().replaceAll(' ','-')}`}>{t(item)}</button>)}</div>}
-     {products.isLoading?<LoadingGrid/>:products.isError?<ErrorState retry={()=>void products.refetch()}/>:products.data?.length?<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{products.data.map(p=><ProductCard key={p.id} product={p} storeName={store.data.name}/>)}</div>:<EmptyState title={t("Nothing on the shelf yet")} text={t("This shop’s catalog is being refreshed. Check back soon.")} action={t("Explore other shops")}/>}
+      {catalog.isLoading?<LoadingGrid/>:catalog.isError?<ErrorState retry={()=>void catalog.refetch()}/>:products.length?<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{products.map(p=><ProductCard key={p.id} product={p} storeName={store.data.name}/>)}</div>:activeCategory||search||gender?<div className="rounded-3xl border border-dashed border-border bg-card px-6 py-12 text-center"><h3 className="font-bold">{t("No products match these filters")}</h3><p className="mt-2 text-sm text-muted-foreground">{t("Try changing your search or category.")}</p><button onClick={()=>{setSearch('');setCategory('');setGender('');}} className="mt-4 rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-white" data-testid="button-clear-product-filters">{t("Clear filters")}</button></div>:<EmptyState title={t("Nothing on the shelf yet")} text={t("This shop’s catalog is being refreshed. Check back soon.")} action={t("Explore other shops")}/>}
   </>}</PageFrame>;
 }
 
 function ProductPage() {
-  const {productId=''}=useParams();const product=useGetProduct(productId,{query:{queryKey:getGetProductQueryKey(productId),enabled:!!productId}});
+  const {productId=''}=useParams();const product=useGetProduct(productId,{query:{queryKey:getGetProductQueryKey(productId),enabled:!!productId,refetchInterval:30_000,refetchOnWindowFocus:true}});
   return <PageFrame>{product.isLoading?<div className="grid gap-8 md:grid-cols-2"><div className="h-[430px] animate-pulse rounded-3xl bg-muted"/><div className="h-72 animate-pulse rounded-3xl bg-muted"/></div>:product.isError||!product.data?<ErrorState retry={()=>void product.refetch()}/>:<ProductDetail product={product.data}/>}</PageFrame>;
 }
 function ProductDetail({product}: {product:Product}) {

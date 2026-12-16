@@ -13,6 +13,7 @@ import { publicSupabase } from "../lib/supabase";
 
 const router: IRouter = Router();
 const apparelCategories = new Set(["menswear", "fashion", "clothing", "apparel", "sneakers"]);
+const catalogPageSize = 500;
 type StoreRow = {
   id: string;
   name: string;
@@ -77,13 +78,39 @@ const toProduct = (row: ProductRow) => ({
 async function loadStores(): Promise<StoreRow[]> {
   const { data, error } = await publicSupabase.from("stores").select("*");
   if (error) throw error;
-  return ((data ?? []) as StoreRow[]).filter((store) => isApparel(store.category));
+  const stores = ((data ?? []) as StoreRow[]).filter((store) => isApparel(store.category));
+  const productCounts = new Map<string, number>();
+  for (let offset = 0; ; offset += catalogPageSize) {
+    const { data: products, error: productsError } = await publicSupabase
+      .from("products")
+      .select("id,store_id")
+      .order("id")
+      .range(offset, offset + catalogPageSize - 1);
+    if (productsError) throw productsError;
+    for (const product of products ?? []) {
+      productCounts.set(product.store_id, (productCounts.get(product.store_id) ?? 0) + 1);
+    }
+    if ((products?.length ?? 0) < catalogPageSize) break;
+  }
+  return stores.map((store) => ({
+    ...store,
+    product_count: productCounts.get(store.id) ?? 0,
+  }));
 }
 
 async function loadProducts(): Promise<ProductRow[]> {
-  const { data, error } = await publicSupabase.from("products").select("*");
-  if (error) throw error;
-  return ((data ?? []) as ProductRow[]);
+  const products: ProductRow[] = [];
+  for (let offset = 0; ; offset += catalogPageSize) {
+    const { data, error } = await publicSupabase
+      .from("products")
+      .select("*")
+      .order("id")
+      .range(offset, offset + catalogPageSize - 1);
+    if (error) throw error;
+    products.push(...((data ?? []) as ProductRow[]));
+    if ((data?.length ?? 0) < catalogPageSize) break;
+  }
+  return products;
 }
 
 router.get("/stores", async (req, res): Promise<void> => {

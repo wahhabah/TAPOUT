@@ -173,6 +173,8 @@ const arabic: Record<string, string> = {
   "Name": "الاسم",
   "All products": "كل المنتجات",
   "Nothing on the shelf yet": "لا توجد منتجات حاليًا",
+  "No products match these filters": "لا توجد منتجات تطابق هذه الفلاتر",
+  "Try changing your search or category.": "جرّب تغيير البحث أو الفئة.",
   "This shop’s catalog is being refreshed. Check back soon.": "يجري تحديث كتالوج المتجر. تفقّد الصفحة لاحقًا.",
   "Explore other shops": "استكشف متاجر أخرى",
   "Back to shop": "العودة إلى المتجر",
