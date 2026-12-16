@@ -9,7 +9,7 @@ A fashion-first cashierless shopping platform where customers discover clothing 
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - Required API env: `SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY`
-- Stripe demo checkout secrets: `STRIPE_SECRET_KEY` (`sk_test_...`), `STRIPE_PUBLISHABLE_KEY` (`pk_test_...`), and `STRIPE_WEBHOOK_SECRET` (`whsec_...`). Never use live keys.
+- Stripe demo checkout secrets: `STRIPE_SECRET_KEY` (`sk_test_...`) and `STRIPE_WEBHOOK_SECRET` (`whsec_...`). Hosted Checkout does not use a Stripe publishable key. Never use live keys.
 - `DATABASE_URL` is used only by the one-time source catalog migration script; it is not used by the running application
 - Optional business-admin bootstrap: `TAPOUT_BUSINESS_ADMIN_USER_IDS` — comma-separated Supabase Auth user UUIDs allowed to assign store memberships
 

@@ -8,16 +8,10 @@ export class StripeTestSetupError extends Error {
 
 function stripeTestKey(): string {
   const secretKey = process.env.STRIPE_SECRET_KEY;
-  const publishableKey = process.env.STRIPE_PUBLISHABLE_KEY;
 
   if (!secretKey?.startsWith("sk_test_")) {
     throw new StripeTestSetupError(
       "Add a Stripe test secret key (sk_test_...) to Replit Secrets.",
-    );
-  }
-  if (publishableKey && !publishableKey.startsWith("pk_test_")) {
-    throw new StripeTestSetupError(
-      "Use a Stripe test publishable key (pk_test_...) in Replit Secrets.",
     );
   }
   return secretKey;
