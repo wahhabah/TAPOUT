@@ -27,3 +27,6 @@ channel = "stable-25_05"
 [userenv.shared]
 VITE_SUPABASE_URL = "https://kehokrnqdvdcentsebmz.supabase.co"
 SUPABASE_URL = "https://kehokrnqdvdcentsebmz.supabase.co"
+
+[userenv.production]
+TAPOUT_BUSINESS_ADMIN_USER_IDS = "d51209ac-bf85-4976-814a-74567ec02ee1"
