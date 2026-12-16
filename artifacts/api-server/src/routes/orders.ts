@@ -53,16 +53,8 @@ function publicStore(store: any) {
   };
 }
 
-function checkoutMessage(error: unknown): string {
-  if (error instanceof StripeTestSetupError) return error.message;
-  const details = error as { statusCode?: unknown; type?: unknown };
-  if (
-    details.type === "StripeAuthenticationError" ||
-    details.statusCode === 401
-  ) {
-    return "Stripe rejected the test secret key. Replace STRIPE_SECRET_KEY with a current test secret key from the same Stripe account.";
-  }
-  return "Your order is saved, but Stripe test checkout could not start. Retry from the receipt.";
+function checkoutMessage(_error: unknown): string {
+  return "The payment link could not be created. Please try again.";
 }
 
 function checkoutStatus(error: unknown): number {

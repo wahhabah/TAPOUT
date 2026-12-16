@@ -1060,8 +1060,8 @@ function PurchaseDetailPage() {
         <div className="mt-5 flex items-center gap-2 rounded-xl bg-secondary/70 p-3 text-xs font-semibold text-secondary-foreground"><Clock3 size={15}/>{t("Payment status:")} {t(guestOrder.paymentStatus==="paid"?"Paid":"Pending payment")}</div>
         {confirmPayment&&guestOrder.paymentStatus!=="paid"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe received the test payment. TAPOUT is checking for confirmation. Refresh if it does not update soon.")}</p>}
         {checkoutReturn==="cancelled"&&<p className="mt-3 text-xs text-muted-foreground">{t("Checkout was cancelled. No payment was completed.")}</p>}
-        {checkoutReturn==="setup"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe test checkout setup is incomplete. Check the Stripe test keys and webhook secret in Replit Secrets, then retry.")}</p>}
-        {guestOrder.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t(guestOrder.checkoutMessage)}</p>}
+        {checkoutReturn==="setup"&&!guestOrder.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t("The payment link could not be created. Please try again.")}</p>}
+        {guestOrder.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t("The payment link could not be created. Please try again.")}</p>}
         {guestOrder.paymentStatus!=="paid"&&<form onSubmit={retryGuestCheckout} className="mt-5">
           {!guestOrder.paymentEmail&&<label className="block max-w-sm text-xs font-semibold">{t("Email for the payment link")}
             <input type="email" autoComplete="email" required maxLength={320} value={guestPaymentEmail} onChange={event=>setGuestPaymentEmail(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-normal outline-none focus:border-primary" data-testid="input-guest-payment-email-retry"/>
@@ -1071,7 +1071,7 @@ function PurchaseDetailPage() {
             : <><button type="submit" disabled={guestRetry.isPending||!guestPaymentEmail.trim()} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-retry-payment">{guestRetry.isPending?t("Creating test payment link"):t("Create test payment link")}<ArrowRight size={15}/></button>
               <p className="mt-3 max-w-lg text-xs leading-5 text-muted-foreground">{t("No email will be sent. The test link will appear here.")}</p></>}
         </form>}
-        {guestRetry.isError&&<p className="mt-3 text-xs text-red-500">{guestRetry.error.message}</p>}
+        {guestRetry.isError&&<p className="mt-3 text-xs text-red-500">{t("The payment link could not be created. Please try again.")}</p>}
       </div>
     </PageFrame>;
   }
@@ -1085,8 +1085,8 @@ function PurchaseDetailPage() {
       <div className="mt-5 flex items-center gap-2 rounded-xl bg-secondary/70 p-3 text-xs font-semibold text-secondary-foreground"><Clock3 size={15}/>{t("Payment status:")} {t(order.data.paymentStatus==='paid'?'Paid':'Pending payment')}</div>
       {confirmPayment&&order.data.paymentStatus!=="paid"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe received the test payment. TAPOUT is checking for confirmation. Refresh if it does not update soon.")}</p>}
       {checkoutReturn==="cancelled"&&<p className="mt-3 text-xs text-muted-foreground">{t("Checkout was cancelled. No payment was completed.")}</p>}
-      {checkoutReturn==="setup"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe test checkout setup is incomplete. Check the Stripe test keys and webhook secret in Replit Secrets, then retry.")}</p>}
-      {order.data.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t(order.data.checkoutMessage)}</p>}
+      {checkoutReturn==="setup"&&!order.data.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t("The payment link could not be created. Please try again.")}</p>}
+      {order.data.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t("The payment link could not be created. Please try again.")}</p>}
       {order.data.paymentStatus!=="paid"&&signedPaymentEmail&&<div className="mt-5">
         {paymentLink
           ? <SimulatedPaymentEmailPreview email={signedPaymentEmail} orderNumber={order.data.orderNumber} paymentLink={paymentLink}/>
@@ -1094,7 +1094,7 @@ function PurchaseDetailPage() {
             <p className="mt-3 max-w-lg text-xs leading-5 text-muted-foreground">{t("A simulated email preview for {email} will appear on the receipt. No email will be sent.",{email:signedPaymentEmail})}</p></>}
       </div>}
       {order.data.paymentStatus!=="paid"&&!signedPaymentEmail&&<p className="mt-5 text-xs text-red-500">{t("Add an email address to your account before creating a payment link.")}</p>}
-      {signedRetry.isError&&<p className="mt-3 text-xs text-red-500">{signedRetry.error.message}</p>}
+      {signedRetry.isError&&<p className="mt-3 text-xs text-red-500">{t("The payment link could not be created. Please try again.")}</p>}
       <Link href={`/verification/${order.data.id}`} className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white" data-testid="link-exit-verification"><ShieldCheck size={15}/>{t("Check exit status")}<ArrowRight size={15}/></Link>
     </div>
   </>}</AuthGate></PageFrame>;

@@ -281,7 +281,7 @@ const arabic: Record<string, string> = {
   "Add an email address to your account before creating a payment link.": "أضف بريدًا إلكترونيًا إلى حسابك قبل إنشاء رابط الدفع.",
   "Stripe received the test payment. TAPOUT is checking for confirmation. Refresh if it does not update soon.": "استلم Stripe الدفعة التجريبية. يتحقق TAPOUT من تأكيدها. حدّث الصفحة إذا لم تتغير قريبًا.",
   "Checkout was cancelled. No payment was completed.": "تم إلغاء الدفع ولم تكتمل أي عملية دفع.",
-  "Stripe test checkout setup is incomplete. Check the Stripe test keys and webhook secret in Replit Secrets, then retry.": "إعداد الدفع التجريبي في Stripe غير مكتمل. تحقّق من مفاتيح Stripe التجريبية ومفتاح توقيع Webhook في أسرار Replit ثم أعد المحاولة.",
+  "The payment link could not be created. Please try again.": "تعذّر إنشاء رابط الدفع. يرجى المحاولة مرة أخرى.",
   "Your order is saved, but Stripe test checkout could not start. Retry from the receipt.": "تم حفظ طلبك، لكن تعذّر بدء الدفع التجريبي عبر Stripe. أعد المحاولة من الإيصال.",
   "Stripe rejected the test secret key. Replace STRIPE_SECRET_KEY with a current test secret key from the same Stripe account.": "رفض Stripe مفتاح السر التجريبي. استبدل STRIPE_SECRET_KEY بمفتاح تجريبي حالي من حساب Stripe نفسه.",
   "Create the Stripe test webhook and add its signing secret as STRIPE_WEBHOOK_SECRET.": "أنشئ Webhook تجريبيًا في Stripe، ثم أضف مفتاح التوقيع في أسرار Replit باسم STRIPE_WEBHOOK_SECRET.",
