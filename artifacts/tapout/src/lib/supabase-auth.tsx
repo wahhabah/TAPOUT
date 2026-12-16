@@ -22,6 +22,7 @@ type AuthContextValue = {
   session: Session | null;
   user: SupabaseUser | null;
   isLoaded: boolean;
+  isGuestMode: boolean;
   signOut: () => Promise<void>;
   continueAsGuest: () => Promise<void>;
 };
@@ -30,6 +31,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [isGuestMode, setIsGuestMode] = useState(false);
 
   useEffect(() => {
     setAuthTokenGetter(async () => (await supabase.auth.getSession()).data.session?.access_token ?? null);
@@ -40,6 +42,7 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
     });
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
+      if (nextSession?.user) setIsGuestMode(false);
       setIsLoaded(true);
     });
     return () => {
@@ -51,20 +54,29 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
+    setIsGuestMode(false);
   }, []);
   const continueAsGuest = useCallback(async () => {
     if (session?.user) return;
     const { error } = await supabase.auth.signInAnonymously({ options: { data: { full_name: "Guest shopper" } } });
-    if (error) throw error;
+    if (error) {
+      if (/anonymous sign-ins are disabled/i.test(error.message)) {
+        setIsGuestMode(true);
+        return;
+      }
+      throw error;
+    }
+    setIsGuestMode(false);
   }, [session?.user]);
 
   const value = useMemo(() => ({
     session,
     user: session?.user ?? null,
     isLoaded,
+    isGuestMode,
     signOut,
     continueAsGuest,
-  }), [session, isLoaded, signOut, continueAsGuest]);
+  }), [session, isLoaded, isGuestMode, signOut, continueAsGuest]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

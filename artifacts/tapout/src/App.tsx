@@ -1133,7 +1133,7 @@ function WelcomeEntryPage({ onContinueGuest, guestError }: { onContinueGuest: ()
 
 function HomeRoute() {
   const { isLoaded, isSignedIn } = useUser();
-  const { continueAsGuest } = useSupabaseAuth();
+  const { continueAsGuest, isGuestMode } = useSupabaseAuth();
   const [guestError, setGuestError] = useState("");
   const handleContinueGuest = useCallback(async () => {
     setGuestError("");
@@ -1152,7 +1152,7 @@ function HomeRoute() {
     );
   }
 
-  if (!isSignedIn) {
+  if (!isSignedIn && !isGuestMode) {
     return <WelcomeEntryPage onContinueGuest={handleContinueGuest} guestError={guestError} />;
   }
 
