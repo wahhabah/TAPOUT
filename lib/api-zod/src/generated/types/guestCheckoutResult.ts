@@ -5,6 +5,7 @@
  * TAPOUT shopping API
  * OpenAPI spec version: 0.1.0
  */
+import type { GuestCheckoutResultEmailDelivery } from './guestCheckoutResultEmailDelivery';
 import type { Order } from './order';
 
 export interface GuestCheckoutResult {
@@ -17,4 +18,5 @@ export interface GuestCheckoutResult {
   /** @nullable */
   checkoutUrl: string | null;
   checkoutMessage?: string;
+  emailDelivery?: GuestCheckoutResultEmailDelivery;
 }

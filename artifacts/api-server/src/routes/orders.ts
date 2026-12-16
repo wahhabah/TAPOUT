@@ -18,6 +18,7 @@ import {
   guestOrderForToken,
   hashGuestAccessToken,
 } from "../lib/stripe-checkout";
+import { sendDemoPaymentLinkEmail } from "../lib/payment-email";
 
 const router: IRouter = Router();
 const protectedRouter: IRouter = Router();
@@ -147,9 +148,20 @@ protectedRouter.post("/orders", async (req, res): Promise<void> => {
     return;
   }
   const checkoutUrl = createDemoCheckoutUrl(order.id);
+  const emailDelivery = await sendDemoPaymentLinkEmail(
+    {
+      to: paymentEmail,
+      orderNumber: payload.orderNumber,
+      storeName: payload.store.name,
+      total: payload.total,
+      checkoutUrl,
+    },
+    req.log,
+  );
   res.status(201).json(CheckoutResponse.parse({
     ...payload,
     checkoutUrl,
+    emailDelivery,
   }));
 });
 
@@ -192,14 +204,26 @@ router.post("/orders/guest/checkout", guestCheckoutRateLimit, async (req, res): 
   }
 
   const checkoutUrl = createDemoCheckoutUrl(order.id);
+  const emailDelivery = await sendDemoPaymentLinkEmail(
+    {
+      to: parsed.data.paymentEmail.trim(),
+      orderNumber: payload.orderNumber,
+      storeName: payload.store.name,
+      total: payload.total,
+      checkoutUrl,
+    },
+    req.log,
+  );
 
   res.status(201).json(CheckoutGuestResponse.parse({
     order: {
       ...payload,
       checkoutUrl,
+      emailDelivery,
     },
     guestAccessToken,
     checkoutUrl,
+    emailDelivery,
   }));
 });
 
@@ -256,7 +280,18 @@ router.post("/orders/guest/:orderId/checkout-session", guestCheckoutRateLimit, a
     if (saveEmailError) throw saveEmailError;
   }
   const checkoutUrl = createDemoCheckoutUrl(order.id);
-  res.json(CreateGuestCheckoutSessionResponse.parse({ checkoutUrl }));
+  const payload = await orderPayload(adminSupabase, order);
+  const emailDelivery = await sendDemoPaymentLinkEmail(
+    {
+      to: paymentEmail,
+      orderNumber: payload?.orderNumber ?? order.order_number ?? order.id,
+      storeName: payload?.store.name ?? "TAPOUT Store",
+      total: payload?.total ?? Number(order.total_amount ?? 0),
+      checkoutUrl,
+    },
+    req.log,
+  );
+  res.json(CreateGuestCheckoutSessionResponse.parse({ checkoutUrl, emailDelivery }));
 });
 
 protectedRouter.get("/orders/:orderId/exit-verifications", async (req, res): Promise<void> => {
@@ -337,7 +372,7 @@ protectedRouter.post("/orders/:orderId/checkout-session", async (req, res): Prom
   const client = clientFor(res);
   const { data: order, error: orderError } = await client
     .from("orders")
-    .select("id")
+    .select("*")
     .eq("id", params.data.orderId)
     .eq("user_id", userFor(res))
     .maybeSingle();
@@ -347,7 +382,25 @@ protectedRouter.post("/orders/:orderId/checkout-session", async (req, res): Prom
     return;
   }
   const checkoutUrl = createDemoCheckoutUrl(order.id);
-  res.json(CreateCheckoutSessionResponse.parse({ checkoutUrl }));
+  const user = res.locals.user as { email?: string } | undefined;
+  const recipientEmail =
+    (typeof order.payment_email === "string" && order.payment_email.trim()) ||
+    user?.email?.trim() ||
+    "";
+  const payload = await orderPayload(client, order);
+  const emailDelivery = recipientEmail
+    ? await sendDemoPaymentLinkEmail(
+        {
+          to: recipientEmail,
+          orderNumber: payload?.orderNumber ?? order.order_number ?? order.id,
+          storeName: payload?.store.name ?? "TAPOUT Store",
+          total: payload?.total ?? Number(order.total_amount ?? 0),
+          checkoutUrl,
+        },
+        req.log,
+      )
+    : "failed";
+  res.json(CreateCheckoutSessionResponse.parse({ checkoutUrl, emailDelivery }));
 });
 
 router.use((req, res, next) => {

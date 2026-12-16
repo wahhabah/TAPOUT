@@ -858,6 +858,7 @@ components:
         paymentEmail: { type: ["string", "null"], format: email }
         checkoutUrl: { type: ["string", "null"], format: uri }
         checkoutMessage: { type: string }
+        emailDelivery: { type: string, enum: [sent, test_recipient_restricted, failed] }
     CheckoutInput:
       type: object
       properties:
@@ -893,11 +894,13 @@ components:
         guestAccessToken: { type: string, minLength: 40, maxLength: 60 }
         checkoutUrl: { type: ["string", "null"], format: uri }
         checkoutMessage: { type: string }
+        emailDelivery: { type: string, enum: [sent, test_recipient_restricted, failed] }
     StripeCheckoutStart:
       type: object
       required: [checkoutUrl]
       properties:
         checkoutUrl: { type: string, format: uri }
+        emailDelivery: { type: string, enum: [sent, test_recipient_restricted, failed] }
     OrderItem:
       type: object
       required: [id, name, imageUrl, unit, size, color, price, quantity, lineTotal, verifiedAt]

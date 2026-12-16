@@ -5,6 +5,7 @@
  * TAPOUT shopping API
  * OpenAPI spec version: 0.1.0
  */
+import type { OrderEmailDelivery } from './orderEmailDelivery';
 import type { OrderItem } from './orderItem';
 import type { OrderPaymentStatus } from './orderPaymentStatus';
 import type { OrderStatus } from './orderStatus';
@@ -29,4 +30,5 @@ export interface Order {
   /** @nullable */
   checkoutUrl?: string | null;
   checkoutMessage?: string;
+  emailDelivery?: OrderEmailDelivery;
 }

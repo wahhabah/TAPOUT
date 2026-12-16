@@ -1,1 +1,1 @@
-- [TAPOUT demo email behavior](tapout-demo-email.md) — payment emails stay simulated in-app unless the user explicitly enables real delivery.
+- [TAPOUT demo email behavior](tapout-demo-email.md) — checkout links open an internal demo page (no real payment) and are emailed via Resend with receipt fallback.

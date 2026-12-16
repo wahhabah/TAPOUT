@@ -813,7 +813,7 @@ function GuestCartContents({bagMode=false}: {bagMode?:boolean}) {
       },
     },{
       onSuccess:result=>{
-        if(result.checkoutUrl) savePaymentLink(result.order.id,result.checkoutUrl);
+        if(result.checkoutUrl) savePaymentLink(result.order.id,result.checkoutUrl,result.emailDelivery);
         guest.addGuestOrder(result.order,result.guestAccessToken);
         setLocation(`/purchases/${result.order.id}${result.checkoutUrl?"":"?checkout=setup"}`);
       },
@@ -859,7 +859,7 @@ function GuestCartContents({bagMode=false}: {bagMode?:boolean}) {
           <label className="block text-xs font-semibold">{t("Email for the payment link")}
             <input type="email" autoComplete="email" required maxLength={320} value={paymentEmail} onChange={event=>setPaymentEmail(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-normal outline-none focus:border-primary" data-testid="input-guest-payment-email"/>
           </label>
-          <p className="mt-2 text-[11px] leading-5 text-muted-foreground">{t("We’ll show a simulated email preview on the receipt. No email will be sent.")}</p>
+          <p className="mt-2 text-[11px] leading-5 text-muted-foreground">{t("We’ll email the demo payment link to this address and show it on your receipt.")}</p>
           <button type="submit" disabled={checkout.isPending} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-50" data-testid="button-checkout">{checkout.isPending?t("Creating order and payment link"):t("Create order and payment link")}<ArrowRight size={15}/></button>
           {checkout.isError&&<p className="mt-3 text-xs text-red-500" data-testid="status-checkout-error">{t("We couldn’t submit the order. Please try again.")}</p>}
         </form>
@@ -893,7 +893,7 @@ function CartContents({bagMode=false}: {bagMode?:boolean}) {
     checkout.mutate({data:paymentEmail?{paymentEmail}:{}},{onSuccess:order=>{
       void refresh();
       void client.invalidateQueries({queryKey:getListOrdersQueryKey()});
-      if(order.checkoutUrl) savePaymentLink(order.id,order.checkoutUrl);
+      if(order.checkoutUrl) savePaymentLink(order.id,order.checkoutUrl,order.emailDelivery);
       setLocation(`/purchases/${order.id}${order.checkoutUrl?"":"?checkout=setup"}`);
     }});
   };
@@ -940,12 +940,12 @@ function CartContents({bagMode=false}: {bagMode?:boolean}) {
               <label className="block text-xs font-semibold">{t("Email for the payment link")}
                 <input type="email" autoComplete="email" required maxLength={320} value={anonymousPaymentEmail} onChange={event=>setAnonymousPaymentEmail(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-normal outline-none focus:border-primary" data-testid="input-guest-payment-email"/>
               </label>
-              <p className="mt-2 text-[11px] leading-5 text-muted-foreground">{t("We’ll show a simulated email preview on the receipt. No email will be sent.")}</p>
+              <p className="mt-2 text-[11px] leading-5 text-muted-foreground">{t("We’ll email the demo payment link to this address and show it on your receipt.")}</p>
               <button type="submit" disabled={checkout.isPending} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-50" data-testid="button-checkout">{checkout.isPending?t("Creating order and payment link"):t("Create order and payment link")}<ArrowRight size={15}/></button>
               {checkout.isError&&<p className="mt-3 text-xs text-red-500" data-testid="status-checkout-error">{t("We couldn’t submit the order. Please try again.")}</p>}
             </form>
           : <>
-              <p className="mt-3 rounded-xl border border-border p-3 text-[11px] leading-5 text-muted-foreground">{t("A simulated email preview for {email} will appear on the receipt. No email will be sent.",{email:user?.primaryEmailAddress?.emailAddress??""})}</p>
+              <p className="mt-3 rounded-xl border border-border p-3 text-[11px] leading-5 text-muted-foreground">{t("We’ll email the demo payment link to {email} and show it on your receipt.",{email:user?.primaryEmailAddress?.emailAddress??""})}</p>
               <button onClick={()=>onCheckout()} disabled={checkout.isPending} className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-50" data-testid="button-checkout">{checkout.isPending?t("Creating order and payment link"):t("Create order and payment link")}<ArrowRight size={15}/></button>
               {checkout.isError&&<p className="mt-3 text-xs text-red-500" data-testid="status-checkout-error">{t("We couldn’t submit the order. Please try again.")}</p>}
             </>}
@@ -991,14 +991,25 @@ function PurchasesContents() {
   </>;
 }
 
-function SimulatedPaymentEmailPreview({email,orderNumber,paymentLink}: {email:string;orderNumber:string;paymentLink:string}) {
+function SimulatedPaymentEmailPreview({email,orderNumber,paymentLink,emailDelivery,onResend,resending}: {email:string;orderNumber:string;paymentLink:string;emailDelivery?:string;onResend?:()=>void;resending?:boolean}) {
   const {t}=useLanguage();
+  const isSent=emailDelivery==="sent";
+  const isRestricted=emailDelivery==="test_recipient_restricted";
   return <div className="mt-5 rounded-2xl border border-primary/20 bg-primary/[.04] p-4" data-testid="card-simulated-email-preview">
-    <div className="text-[10px] font-bold uppercase tracking-[.15em] text-primary">{t("Simulated email preview")}</div>
+    <div className="text-[10px] font-bold uppercase tracking-[.15em] text-primary">{t(isSent?"Payment link sent":"Demo payment link ready")}</div>
     <div className="mt-2 text-sm font-bold">{t("Payment link for order {number}",{number:orderNumber})}</div>
     <div className="mt-1 text-xs text-muted-foreground">{t("To: {email}",{email})}</div>
-    <p className="mt-3 text-xs leading-5 text-muted-foreground">{t("This is a demo. No email was sent.")}</p>
-    <a href={paymentLink} className="mt-4 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white" data-testid="link-open-test-payment">{t("Open demo checkout")}<ArrowRight size={15}/></a>
+    <p className="mt-3 text-xs leading-5 text-muted-foreground">
+      {isSent
+        ? t("We sent the demo payment link to {email}. Check your inbox or spam folder, or open it below.",{email})
+        : isRestricted
+          ? t("Resend test mode only delivers to the Resend account email until a sending domain is verified. You can still open the demo link below.")
+          : t("We couldn’t send the email to {email} right now, but your demo link is ready below.",{email})}
+    </p>
+    <div className="mt-4 flex flex-wrap items-center gap-3">
+      <a href={paymentLink} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white" data-testid="link-open-test-payment">{t("Open demo checkout")}<ArrowRight size={15}/></a>
+      {onResend&&<button type="button" onClick={onResend} disabled={resending} className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-3 text-xs font-bold text-foreground disabled:opacity-50" data-testid="button-resend-payment-email">{resending?t("Sending email..."):t("Resend email")}</button>}
+    </div>
   </div>;
 }
 
@@ -1049,17 +1060,20 @@ function PurchaseDetailPage() {
     }
   },[guestOrderQuery.data,guest.updateGuestOrder]);
   const retrySignedCheckout=()=>signedRetry.mutate({orderId},{onSuccess:result=>{
-    savePaymentLink(orderId,result.checkoutUrl);
-    setPaymentLink(result.checkoutUrl);
+    savePaymentLink(orderId,result.checkoutUrl,result.emailDelivery);
+    setPaymentLink({checkoutUrl:result.checkoutUrl,emailDelivery:result.emailDelivery});
   }});
-  const retryGuestCheckout=(event:FormEvent<HTMLFormElement>)=>{
-    event.preventDefault();
+  const sendGuestPaymentEmail=()=>{
     if(!guestPaymentEmail.trim()) return;
     guestRetry.mutate({orderId,data:{paymentEmail:guestPaymentEmail.trim()}},{onSuccess:result=>{
-      savePaymentLink(orderId,result.checkoutUrl);
-      setPaymentLink(result.checkoutUrl);
-      if(guestOrder) guest.updateGuestOrder({...guestOrder,paymentEmail:guestPaymentEmail.trim()});
+      savePaymentLink(orderId,result.checkoutUrl,result.emailDelivery);
+      setPaymentLink({checkoutUrl:result.checkoutUrl,emailDelivery:result.emailDelivery});
+      if(guestOrder) guest.updateGuestOrder({...guestOrder,paymentEmail:guestPaymentEmail.trim(),checkoutMessage:undefined});
     }});
+  };
+  const retryGuestCheckout=(event:FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();
+    sendGuestPaymentEmail();
   };
   const signedPaymentEmail=order.data?.paymentEmail??user?.primaryEmailAddress?.emailAddress??"";
   if(guestOrder) {
@@ -1073,16 +1087,16 @@ function PurchaseDetailPage() {
         <div className="mt-5 flex items-center gap-2 rounded-xl bg-secondary/70 p-3 text-xs font-semibold text-secondary-foreground"><Clock3 size={15}/>{t("Payment status:")} {t(guestOrder.paymentStatus==="paid"?"Paid":"Pending payment")}</div>
         {confirmPayment&&guestOrder.paymentStatus!=="paid"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe received the test payment. TAPOUT is checking for confirmation. Refresh if it does not update soon.")}</p>}
         {checkoutReturn==="cancelled"&&<p className="mt-3 text-xs text-muted-foreground">{t("Checkout was cancelled. No payment was completed.")}</p>}
-        {checkoutReturn==="setup"&&!guestOrder.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t("The payment link could not be created. Please try again.")}</p>}
-        {guestOrder.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t("The payment link could not be created. Please try again.")}</p>}
+        {!paymentLink&&checkoutReturn==="setup"&&!guestOrder.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t("The payment link could not be created. Please try again.")}</p>}
+        {!paymentLink&&guestOrder.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t("The payment link could not be created. Please try again.")}</p>}
         {guestOrder.paymentStatus!=="paid"&&<form onSubmit={retryGuestCheckout} className="mt-5">
           {!guestOrder.paymentEmail&&<label className="block max-w-sm text-xs font-semibold">{t("Email for the payment link")}
             <input type="email" autoComplete="email" required maxLength={320} value={guestPaymentEmail} onChange={event=>setGuestPaymentEmail(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-normal outline-none focus:border-primary" data-testid="input-guest-payment-email-retry"/>
           </label>}
           {paymentLink&&guestPaymentEmail
-            ? <SimulatedPaymentEmailPreview email={guestPaymentEmail} orderNumber={guestOrder.orderNumber} paymentLink={paymentLink}/>
-            : <><button type="submit" disabled={guestRetry.isPending||!guestPaymentEmail.trim()} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-retry-payment">{guestRetry.isPending?t("Creating demo payment link"):t("Create demo payment link")}<ArrowRight size={15}/></button>
-               <p className="mt-3 max-w-lg text-xs leading-5 text-muted-foreground">{t("No email will be sent. The demo link will appear here.")}</p></>}
+            ? <SimulatedPaymentEmailPreview email={guestPaymentEmail} orderNumber={guestOrder.orderNumber} paymentLink={paymentLink.checkoutUrl} emailDelivery={paymentLink.emailDelivery} onResend={sendGuestPaymentEmail} resending={guestRetry.isPending}/>
+            : <><button type="submit" disabled={guestRetry.isPending||!guestPaymentEmail.trim()} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-retry-payment">{guestRetry.isPending?t("Sending demo payment link"):t("Send demo payment link")}<ArrowRight size={15}/></button>
+               <p className="mt-3 max-w-lg text-xs leading-5 text-muted-foreground">{t("We’ll email the demo payment link and show it here.")}</p></>}
         </form>}
         {guestRetry.isError&&<p className="mt-3 text-xs text-red-500">{t("The payment link could not be created. Please try again.")}</p>}
       </div>
@@ -1098,13 +1112,13 @@ function PurchaseDetailPage() {
       <div className="mt-5 flex items-center gap-2 rounded-xl bg-secondary/70 p-3 text-xs font-semibold text-secondary-foreground"><Clock3 size={15}/>{t("Payment status:")} {t(order.data.paymentStatus==='paid'?'Paid':'Pending payment')}</div>
       {confirmPayment&&order.data.paymentStatus!=="paid"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe received the test payment. TAPOUT is checking for confirmation. Refresh if it does not update soon.")}</p>}
       {checkoutReturn==="cancelled"&&<p className="mt-3 text-xs text-muted-foreground">{t("Checkout was cancelled. No payment was completed.")}</p>}
-      {checkoutReturn==="setup"&&!order.data.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t("The payment link could not be created. Please try again.")}</p>}
-      {order.data.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t("The payment link could not be created. Please try again.")}</p>}
+      {!paymentLink&&checkoutReturn==="setup"&&!order.data.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t("The payment link could not be created. Please try again.")}</p>}
+      {!paymentLink&&order.data.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t("The payment link could not be created. Please try again.")}</p>}
       {order.data.paymentStatus!=="paid"&&signedPaymentEmail&&<div className="mt-5">
         {paymentLink
-          ? <SimulatedPaymentEmailPreview email={signedPaymentEmail} orderNumber={order.data.orderNumber} paymentLink={paymentLink}/>
-          : <><button onClick={retrySignedCheckout} disabled={signedRetry.isPending} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-retry-payment">{signedRetry.isPending?t("Creating demo payment link"):t("Create demo payment link")}<ArrowRight size={15}/></button>
-            <p className="mt-3 max-w-lg text-xs leading-5 text-muted-foreground">{t("A simulated email preview for {email} will appear on the receipt. No email will be sent.",{email:signedPaymentEmail})}</p></>}
+          ? <SimulatedPaymentEmailPreview email={signedPaymentEmail} orderNumber={order.data.orderNumber} paymentLink={paymentLink.checkoutUrl} emailDelivery={paymentLink.emailDelivery} onResend={retrySignedCheckout} resending={signedRetry.isPending}/>
+          : <><button onClick={retrySignedCheckout} disabled={signedRetry.isPending} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-retry-payment">{signedRetry.isPending?t("Sending demo payment link"):t("Send demo payment link")}<ArrowRight size={15}/></button>
+            <p className="mt-3 max-w-lg text-xs leading-5 text-muted-foreground">{t("We’ll email the demo payment link to {email} and show it on your receipt.",{email:signedPaymentEmail})}</p></>}
       </div>}
       {order.data.paymentStatus!=="paid"&&!signedPaymentEmail&&<p className="mt-5 text-xs text-red-500">{t("Add an email address to your account before creating a payment link.")}</p>}
       {signedRetry.isError&&<p className="mt-3 text-xs text-red-500">{t("The payment link could not be created. Please try again.")}</p>}

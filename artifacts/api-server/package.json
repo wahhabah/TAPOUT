@@ -12,6 +12,7 @@
   "dependencies": {
     "@google-cloud/storage": "^7.22.0",
     "@google/genai": "^3.9.0",
+    "@replit/connectors-sdk": "^0.7.0",
     "@supabase/supabase-js": "^2.120.0",
     "@workspace/api-zod": "workspace:*",
     "cookie-parser": "^1.4.7",

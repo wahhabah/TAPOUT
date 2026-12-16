@@ -186,6 +186,15 @@ export const OrderPaymentStatus = {
   paid: 'paid',
 } as const;
 
+export type OrderEmailDelivery = typeof OrderEmailDelivery[keyof typeof OrderEmailDelivery];
+
+
+export const OrderEmailDelivery = {
+  sent: 'sent',
+  test_recipient_restricted: 'test_recipient_restricted',
+  failed: 'failed',
+} as const;
+
 export interface OrderItem {
   id: string;
   name: string;
@@ -221,6 +230,7 @@ export interface Order {
   /** @nullable */
   checkoutUrl?: string | null;
   checkoutMessage?: string;
+  emailDelivery?: OrderEmailDelivery;
 }
 
 export interface CheckoutInput {
@@ -280,6 +290,15 @@ export interface GuestPaymentEmailInput {
   paymentEmail: string;
 }
 
+export type GuestCheckoutResultEmailDelivery = typeof GuestCheckoutResultEmailDelivery[keyof typeof GuestCheckoutResultEmailDelivery];
+
+
+export const GuestCheckoutResultEmailDelivery = {
+  sent: 'sent',
+  test_recipient_restricted: 'test_recipient_restricted',
+  failed: 'failed',
+} as const;
+
 export interface GuestCheckoutResult {
   order: Order;
   /**
@@ -290,10 +309,21 @@ export interface GuestCheckoutResult {
   /** @nullable */
   checkoutUrl: string | null;
   checkoutMessage?: string;
+  emailDelivery?: GuestCheckoutResultEmailDelivery;
 }
+
+export type StripeCheckoutStartEmailDelivery = typeof StripeCheckoutStartEmailDelivery[keyof typeof StripeCheckoutStartEmailDelivery];
+
+
+export const StripeCheckoutStartEmailDelivery = {
+  sent: 'sent',
+  test_recipient_restricted: 'test_recipient_restricted',
+  failed: 'failed',
+} as const;
 
 export interface StripeCheckoutStart {
   checkoutUrl: string;
+  emailDelivery?: StripeCheckoutStartEmailDelivery;
 }
 
 export type ProductInputGender = typeof ProductInputGender[keyof typeof ProductInputGender];

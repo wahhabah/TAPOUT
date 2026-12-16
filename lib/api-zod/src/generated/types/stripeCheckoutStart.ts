@@ -5,7 +5,9 @@
  * TAPOUT shopping API
  * OpenAPI spec version: 0.1.0
  */
+import type { StripeCheckoutStartEmailDelivery } from './stripeCheckoutStartEmailDelivery';
 
 export interface StripeCheckoutStart {
   checkoutUrl: string;
+  emailDelivery?: StripeCheckoutStartEmailDelivery;
 }

@@ -55,7 +55,7 @@ A local-shopping platform where customers discover fashion, mug, book, and groce
 
 ## User preferences
 
-- Clearly label in-app checkout as simulated; no real payments or emails are processed.
+- Clearly label in-app checkout as simulated with no real payments; demo payment links are emailed via the connected Resend integration and also shown on the receipt.
 - Exit verification records a simulated check of TAPOUT order, payment, and product-verification status; do not claim that physical store exit, POS, payment, or security checks are active.
 
 ## Gotchas

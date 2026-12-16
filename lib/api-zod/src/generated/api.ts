@@ -764,7 +764,8 @@ export const ListOrdersResponseItem = zod.object({
   "createdAt": zod.coerce.date(),
   "paymentEmail": zod.email().nullable(),
   "checkoutUrl": zod.url().nullish(),
-  "checkoutMessage": zod.string().optional()
+  "checkoutMessage": zod.string().optional(),
+  "emailDelivery": zod.enum(['sent', 'test_recipient_restricted', 'failed']).optional()
 })
 export const ListOrdersResponse = zod.array(ListOrdersResponseItem)
 
@@ -817,7 +818,8 @@ export const CheckoutResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "paymentEmail": zod.email().nullable(),
   "checkoutUrl": zod.url().nullish(),
-  "checkoutMessage": zod.string().optional()
+  "checkoutMessage": zod.string().optional(),
+  "emailDelivery": zod.enum(['sent', 'test_recipient_restricted', 'failed']).optional()
 })
 
 
@@ -900,11 +902,13 @@ export const CheckoutGuestResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "paymentEmail": zod.email().nullable(),
   "checkoutUrl": zod.url().nullish(),
-  "checkoutMessage": zod.string().optional()
+  "checkoutMessage": zod.string().optional(),
+  "emailDelivery": zod.enum(['sent', 'test_recipient_restricted', 'failed']).optional()
 }),
   "guestAccessToken": zod.string().min(checkoutGuestResponseGuestAccessTokenMin).max(checkoutGuestResponseGuestAccessTokenMax),
   "checkoutUrl": zod.url().nullable(),
-  "checkoutMessage": zod.string().optional()
+  "checkoutMessage": zod.string().optional(),
+  "emailDelivery": zod.enum(['sent', 'test_recipient_restricted', 'failed']).optional()
 })
 
 
@@ -955,7 +959,8 @@ export const GetGuestOrderResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "paymentEmail": zod.email().nullable(),
   "checkoutUrl": zod.url().nullish(),
-  "checkoutMessage": zod.string().optional()
+  "checkoutMessage": zod.string().optional(),
+  "emailDelivery": zod.enum(['sent', 'test_recipient_restricted', 'failed']).optional()
 })
 
 
@@ -980,7 +985,8 @@ export const CreateGuestCheckoutSessionBody = zod.object({
 })
 
 export const CreateGuestCheckoutSessionResponse = zod.object({
-  "checkoutUrl": zod.url()
+  "checkoutUrl": zod.url(),
+  "emailDelivery": zod.enum(['sent', 'test_recipient_restricted', 'failed']).optional()
 })
 
 
@@ -992,7 +998,8 @@ export const CreateCheckoutSessionParams = zod.object({
 })
 
 export const CreateCheckoutSessionResponse = zod.object({
-  "checkoutUrl": zod.url()
+  "checkoutUrl": zod.url(),
+  "emailDelivery": zod.enum(['sent', 'test_recipient_restricted', 'failed']).optional()
 })
 
 
@@ -1039,7 +1046,8 @@ export const GetOrderResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "paymentEmail": zod.email().nullable(),
   "checkoutUrl": zod.url().nullish(),
-  "checkoutMessage": zod.string().optional()
+  "checkoutMessage": zod.string().optional(),
+  "emailDelivery": zod.enum(['sent', 'test_recipient_restricted', 'failed']).optional()
 })
 
 
