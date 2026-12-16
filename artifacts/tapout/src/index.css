@@ -94,6 +94,14 @@ html[dir="rtl"] .auth-orbit-small { right:auto; left:4rem; }
 .product-image { background: linear-gradient(145deg, #eaf3ff, #dff8fb); }
 .dark .product-image { background: linear-gradient(145deg, #1a2d46, #173b4a); }
 .scrollbar-none::-webkit-scrollbar { display:none; } .scrollbar-none { scrollbar-width:none; }
+.chatbot-arrive { animation: chatbot-arrive .22s cubic-bezier(.2,.8,.2,1) both; transform-origin: bottom right; }
+.chatbot-welcome { animation: chatbot-copy-arrive .28s .04s ease both; }
+.chatbot-dot { width:5px; height:5px; border-radius:9999px; background:#3b82a0; animation: chatbot-bob 1.05s ease-in-out infinite; }
+.chatbot-dot-delay { animation-delay:.14s; }
+.chatbot-dot-last { animation-delay:.28s; }
+@keyframes chatbot-arrive { from { opacity:0; transform:translateY(8px) scale(.98); } to { opacity:1; transform:translateY(0) scale(1); } }
+@keyframes chatbot-copy-arrive { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
+@keyframes chatbot-bob { 0%,60%,100% { opacity:.42; transform:translateY(0); } 30% { opacity:1; transform:translateY(-3px); } }
 @media (max-width: 767px) {
   .shell { width: min(100% - 32px, 620px); }
   .mobile-safe-bottom { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }

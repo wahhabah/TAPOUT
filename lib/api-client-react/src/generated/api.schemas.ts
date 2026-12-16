@@ -507,6 +507,36 @@ export interface BusinessOrderItemUpdate {
   verified: boolean;
 }
 
+export type ChatMessageRole = typeof ChatMessageRole[keyof typeof ChatMessageRole];
+
+
+export const ChatMessageRole = {
+  user: 'user',
+  assistant: 'assistant',
+} as const;
+
+export interface ChatMessage {
+  role: ChatMessageRole;
+  /**
+     * @minLength 1
+     * @maxLength 1200
+     */
+  content: string;
+}
+
+export interface ChatRequest {
+  /**
+     * @minItems 1
+     * @maxItems 16
+     */
+  messages: ChatMessage[];
+}
+
+export interface ChatResponse {
+  /** @minLength 1 */
+  reply: string;
+}
+
 export type ListStoresParams = {
   search?: string;
   category?: string;

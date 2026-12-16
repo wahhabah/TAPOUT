@@ -22,6 +22,7 @@ import type { Product, ProductColorOption, Store } from '@workspace/api-client-r
 import { LanguageProvider, useLanguage } from '@/lib/i18n';
 import { GuestStoreProvider, useGuestStore } from '@/lib/guest-store';
 import { BusinessAdminPage, BusinessDashboardPage } from '@/components/business-dashboard';
+import { ChatbotWidget } from '@/components/chatbot-widget';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import NotFound from '@/pages/not-found';
 import './index.css';
@@ -1193,7 +1194,7 @@ function ClerkRoutes() {
          <Route path="/verification/:orderId" component={ExitVerificationPage}/><Route path="/purchases/:orderId" component={PurchaseDetailPage}/><Route path="/purchases" component={PurchasesPage}/><Route path="/favorites" component={FavoritesPage}/><Route path="/profile" component={ProfilePage}/>
          <Route path="/sign-in/*?" component={SignInPage}/><Route path="/sign-up/*?" component={SignUpPage}/><Route component={NotFound}/>
        </Switch>
-     </div></QueryClientProvider>
+     </div><ChatbotWidget/></QueryClientProvider>
   </ClerkProvider>;
 }
 function App() { if(!clerkPubKey) throw new Error('Missing VITE_CLERK_PUBLISHABLE_KEY in .env file'); return <LanguageProvider><GuestStoreProvider><WouterRouter base={basePath}><ClerkRoutes/></WouterRouter></GuestStoreProvider></LanguageProvider>; }

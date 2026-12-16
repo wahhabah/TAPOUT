@@ -36,6 +36,8 @@ import type {
   CartItemInput,
   CartQuantityInput,
   CartStoreInput,
+  ChatRequest,
+  ChatResponse,
   ErrorEnvelope,
   ExitVerification,
   FavoriteInput,
@@ -214,6 +216,78 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
 
 
+
+export const getSendChatbotMessageUrl = () => {
+
+
+
+
+  return `/api/chatbot/message`
+}
+
+/**
+ * @summary Send a message to the TAPOUT shopping assistant
+ */
+export const sendChatbotMessage = async (chatRequest: ChatRequest, options?: Parameters<typeof customFetch>[1]): Promise<ChatResponse> => {
+
+  return customFetch<ChatResponse>(getSendChatbotMessageUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(chatRequest)
+  }
+);}
+
+
+
+
+
+export const getSendChatbotMessageMutationKey = () => ['sendChatbotMessage'] as const;
+
+export const getSendChatbotMessageMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendChatbotMessage>>, TError,SendChatbotMessageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendChatbotMessage>>, TError,SendChatbotMessageMutationVariables, TContext> => {
+
+const mutationKey = getSendChatbotMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendChatbotMessage>>, SendChatbotMessageMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  sendChatbotMessage(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendChatbotMessageMutationResult = NonNullable<Awaited<ReturnType<typeof sendChatbotMessage>>>
+    export type SendChatbotMessageMutationBody = BodyType<ChatRequest>
+    export type SendChatbotMessageMutationError = ErrorType<ErrorEnvelope>
+    export type SendChatbotMessageMutationVariables = {data: BodyType<ChatRequest>}
+
+    /** @summary Send a message to the TAPOUT shopping assistant */
+export const useSendChatbotMessage = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendChatbotMessage>>, TError,SendChatbotMessageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendChatbotMessage>>,
+        TError,
+        SendChatbotMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendChatbotMessageMutationOptions(options), queryClient);
+    }
 
 export const getGetPublicObjectUrl = (filePath: string,) => {
 

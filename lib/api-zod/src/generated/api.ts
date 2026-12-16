@@ -18,6 +18,33 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
+ * @summary Send a message to the TAPOUT shopping assistant
+ */
+export const sendChatbotMessageBodyMessagesItemContentMin = 1;
+export const sendChatbotMessageBodyMessagesItemContentMax = 1200;
+
+export const sendChatbotMessageBodyMessagesMin = 1;
+export const sendChatbotMessageBodyMessagesMax = 16;
+
+
+
+export const SendChatbotMessageBody = zod.object({
+  "messages": zod.array(zod.object({
+  "role": zod.enum(['user', 'assistant']),
+  "content": zod.string().min(sendChatbotMessageBodyMessagesItemContentMin).max(sendChatbotMessageBodyMessagesItemContentMax)
+})).min(sendChatbotMessageBodyMessagesMin).max(sendChatbotMessageBodyMessagesMax)
+})
+
+export const sendChatbotMessageResponseReplyMin = 1;
+
+
+
+export const SendChatbotMessageResponse = zod.object({
+  "reply": zod.string().min(sendChatbotMessageResponseReplyMin)
+})
+
+
+/**
  * @summary Serve a public app asset
  */
 export const GetPublicObjectParams = zod.object({
