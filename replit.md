@@ -31,6 +31,7 @@ A fashion-first cashierless shopping platform where customers discover clothing 
 
 ## Architecture decisions
 
+- Supabase is TAPOUT's only approved application database and persistent memory backend. Do not introduce another database or memory provider; retain the current PostgreSQL data only until the approved Supabase migration is complete.
 - Clerk owns customer authentication; customer-owned records use Clerk's user ID.
 - Checkout creates a pending-payment order and invoice; no payment gateway is active.
 - A cart is scoped to one store. The API validates that boundary and serializes add-to-cart updates.

@@ -8,6 +8,22 @@ import { db, productsTable, storesTable } from "@workspace/db";
 const router: IRouter = Router();
 const model = "gemini-4-neon";
 const apparelStoreFilter = sql`lower(${storesTable.category}) IN ('menswear', 'fashion', 'clothing', 'apparel', 'sneakers')`;
+let geminiQuotaBlockedUntil = 0;
+
+type CatalogSnapshot = {
+  stores: Array<{ name: string; category: string; location: string }>;
+  products: Array<{
+    name: string;
+    category: string;
+    description: string;
+    priceCents: number;
+    sizes: string[];
+    colorOptions: Array<{ name: string }>;
+    inStock: boolean;
+    featured: boolean;
+    storeName: string;
+  }>;
+};
 
 const chatRateLimit = rateLimit({
   windowMs: 10 * 60 * 1000,
@@ -17,7 +33,7 @@ const chatRateLimit = rateLimit({
   message: { error: "Please wait a few minutes before sending more messages." },
 });
 
-async function getCatalogContext(): Promise<string> {
+async function getCatalogSnapshot(): Promise<CatalogSnapshot> {
   const stores = await db
     .select({
       name: storesTable.name,
@@ -49,6 +65,13 @@ async function getCatalogContext(): Promise<string> {
   const storeLines = stores.map(
     (store) => `- ${store.name} (${store.category}; ${store.location})`,
   );
+  return { stores, products };
+}
+
+function getCatalogContext({ stores, products }: CatalogSnapshot): string {
+  const storeLines = stores.map(
+    (store) => `- ${store.name} (${store.category}; ${store.location})`,
+  );
   const productLines = products.map((product) => {
     const colors = product.colorOptions.map((color) => color.name).join(", ");
     const sizes = product.sizes.join(", ");
@@ -64,12 +87,155 @@ async function getCatalogContext(): Promise<string> {
   ].join("\n");
 }
 
+function buildFallbackReply(message: string, catalog: CatalogSnapshot): string {
+  const question = message.toLocaleLowerCase();
+  const isArabic = /[\u0600-\u06ff]/.test(message);
+  const has = (...terms: string[]) => terms.some((term) => question.includes(term));
+
+  if (
+    has("how does tapout work", "how tapout works", "how do i shop", "how can i shop") ||
+    has(
+      "كيف يعمل tapout",
+      "كيف أستخدم tapout",
+      "كيف استخدم tapout",
+      "كيف أتسوق",
+      "كيف اتسوق",
+      "كيف أشتري",
+      "كيف اشتري",
+    ) ||
+    (has("tapout") && has("work", "shop"))
+  ) {
+    return isArabic
+      ? "تصفّح متاجر TAPOUT، افتح المنتج، اختر اللون والمقاس المتاحين، ثم أضفه إلى السلة. ينشئ إتمام الطلب طلبك وإيصالاً رقمياً، لكن الدفع يبقى معلّقاً لأن الدفع الإلكتروني غير مفعّل حالياً. يمكن للزوار التصفح أيضاً؛ سجّل الدخول لمزامنة بيانات حسابك بين الأجهزة."
+      : "Browse TAPOUT stores, open a product, choose an available color and size, and add it to your basket. Checkout creates an order and digital receipt, but payment stays pending because online payments are not enabled. Guests can browse too; sign in to sync account data across devices.";
+  }
+
+  if (
+    has(
+      "payment", "pay", "checkout", "billing",
+      "الدفع", "ادفع", "الدفع الإلكتروني", "الدفع الالكتروني", "إتمام الطلب", "اتمام الطلب",
+    )
+  ) {
+    return isArabic
+      ? "يمكنك إرسال طلب تسوّق والحصول على إيصال رقمي، لكن الدفع الإلكتروني غير مفعّل حالياً. لذلك تبقى حالة الدفع معلّقة."
+      : "You can submit a shopping order and receive a digital receipt, but online payment is not enabled yet. New orders remain pending payment.";
+  }
+
+  if (has("guest", "without an account", "without account", "زائر", "بدون حساب")) {
+    return isArabic
+      ? "يمكنك تصفّح المتاجر والمنتجات كزائر. تبقى السلة والإيصالات المحفوظة محلياً على هذا الجهاز؛ سجّل الدخول لمزامنة بيانات حسابك بين الأجهزة."
+      : "You can browse stores and products as a guest. Guest basket and receipt data stays on this device; sign in to sync account data across devices.";
+  }
+
+  if (has("store", "stores", "shop", "shops", "متجر", "متاجر", "المتاجر")) {
+    const stores = catalog.stores.slice(0, 5);
+    if (!stores.length) {
+      return isArabic
+        ? "لا أستطيع تحميل قائمة المتاجر حالياً. جرّب فتح صفحة المتاجر في TAPOUT."
+        : "I can’t load the store list right now. Please open the Stores page in TAPOUT.";
+    }
+    const list = stores
+      .map((store) => `${store.name} — ${store.category}, ${store.location}`)
+      .join("\n");
+    return isArabic
+      ? `إليك بعض المتاجر المتاحة في TAPOUT:\n${list}\n\nافتح صفحة المتاجر لاستعراض القائمة كاملة.`
+      : `Here are some stores in TAPOUT:\n${list}\n\nOpen the Stores page to browse the full directory.`;
+  }
+
+  if (has("exit verification", "exit check", "security check", "التحقق عند الخروج")) {
+    return isArabic
+      ? "فحص الخروج في TAPOUT تجريبي ويعتمد على حالة الطلب والتحقق من المنتجات. لا يتصل حالياً بنظام دفع أو نقطة بيع أو مستشعر خروج فعلي."
+      : "TAPOUT’s exit check is a demo based on order and item-verification records. It is not connected to a payment gateway, store POS, or physical exit sensor.";
+  }
+
+  const stopWords = new Set([
+    "about", "available", "best", "can", "could", "do", "does", "find", "for",
+    "from", "have", "help", "i", "in", "is", "it", "looking", "me", "my",
+    "of", "on", "please", "recommend", "show", "some", "the", "there", "want",
+    "what", "with", "you", "your", "under", "below", "less", "than", "price",
+    "size", "sizes", "color", "colors", "shop", "shops", "product", "products",
+    "أريد", "اريد", "ابحث", "أبحث", "عن", "في", "هل", "لديكم", "مقاس", "مقاسات",
+    "لون", "ألوان", "الوان", "ما", "ماذا", "من", "مع", "لو", "سمحت",
+  ]);
+  const translatedColors = [
+    { alias: "أبيض", value: "white" },
+    { alias: "ابيض", value: "white" },
+    { alias: "أزرق", value: "blue" },
+    { alias: "ازرق", value: "blue" },
+    { alias: "أسود", value: "black" },
+    { alias: "اسود", value: "black" },
+    { alias: "أخضر", value: "green" },
+    { alias: "اخضر", value: "green" },
+    { alias: "بيج", value: "beige" },
+    { alias: "كحلي", value: "navy" },
+  ]
+    .filter(({ alias }) => question.includes(alias))
+    .map(({ value }) => value);
+  const queryTerms = question
+    .replace(/[^\p{L}\p{N}\s.-]/gu, " ")
+    .split(/\s+/)
+    .filter((term) => term.length > 2 && !stopWords.has(term));
+  const terms = [...queryTerms, ...translatedColors];
+  const budget = question.match(/(?:under|below|less than)\s*\$?\s*(\d+(?:\.\d+)?)/);
+  const budgetValue = budget ? Number(budget[1]) : null;
+  const productIntent = has(
+    "product", "products", "shirt", "shirts", "shoe", "shoes", "sneaker",
+    "sneakers", "dress", "dresses", "pants", "trousers", "jacket", "coat",
+    "clothing", "apparel", "size", "sizes", "color", "colors", "price",
+    "find", "looking for", "recommend", "show me", "كم سعر", "مقاس", "لون",
+    "قميص", "قمصان", "تيشيرت", "حذاء", "أحذية", "احذية", "ملابس",
+    "بنطال", "بنطلون", "جاكيت", "فستان", "فساتين", "معطف",
+    "ابحث", "أبحث", "أريد", "اريد", "اعرض",
+  );
+  const categoryHint = [
+    { aliases: ["shirt", "shirts", "قميص", "قمصان", "تيشيرت"], pattern: /shirt|polo|overshirt|tee/i },
+    { aliases: ["shoe", "shoes", "sneaker", "sneakers", "حذاء", "أحذية", "احذية"], pattern: /shoe|sneaker|trainer/i },
+    { aliases: ["dress", "dresses", "فستان", "فساتين"], pattern: /dress/i },
+    { aliases: ["pants", "trousers", "بنطال", "بنطلون"], pattern: /pant|trouser|chino/i },
+    { aliases: ["jacket", "coat", "جاكيت", "معطف"], pattern: /jacket|coat|outerwear/i },
+  ].find(({ aliases }) => aliases.some((alias) => question.includes(alias)));
+  const matches = catalog.products
+    .map((product) => {
+      const searchable = [
+        product.name,
+        product.category,
+        product.description,
+        product.storeName,
+        ...product.sizes,
+        ...product.colorOptions.map((color) => color.name),
+      ].join(" ").toLocaleLowerCase();
+      const score = terms.reduce(
+        (total, term) => total + (searchable.includes(term) ? 1 : 0),
+        0,
+      ) + (categoryHint && categoryHint.pattern.test(`${product.name} ${product.category}`) ? 3 : 0);
+      return { product, score };
+    })
+    .filter(({ product, score }) => {
+      const withinBudget = budgetValue === null || product.priceCents / 100 <= budgetValue;
+      return withinBudget && (score > 0 || (productIntent && terms.length === 0));
+    })
+    .sort((a, b) => b.score - a.score || Number(b.product.featured) - Number(a.product.featured))
+    .slice(0, 3)
+    .map(({ product }) => {
+      const sizes = product.sizes.length ? product.sizes.join(", ") : "not listed";
+      const colors = product.colorOptions.map((color) => color.name).join(", ") || "not listed";
+      return `- ${product.name} at ${product.storeName} — $${(product.priceCents / 100).toFixed(2)} USD; sizes: ${sizes}; colors: ${colors}`;
+    });
+
+  if (productIntent && matches.length) {
+    const itemList = matches.join("\n");
+    return isArabic
+      ? `وجدت هذه الخيارات المتوفرة في الكتالوج الحالي:\n${itemList.replaceAll("; sizes:", "؛ المقاسات:").replaceAll("; colors:", "؛ الألوان:")}\n\nيمكنك فتح المنتج في TAPOUT لرؤية تفاصيله.`
+      : `Here are matching in-stock items from the current catalog:\n${itemList}\n\nOpen a product in TAPOUT to see its details.`;
+  }
+
+  return isArabic
+    ? "أستطيع مساعدتك في العثور على متاجر الملابس والأحذية الرياضية، ومقارنة المنتجات والألوان والمقاسات والأسعار. اذكر اسم المنتج أو المتجر الذي تبحث عنه."
+    : "I can help you find clothing and sneaker stores, products, sizes, colors, and prices. Tell me the item, store, or category you’re looking for.";
+}
+
 router.post("/chatbot/message", chatRateLimit, async (req, res): Promise<void> => {
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    res.status(503).json({ error: "The shopping assistant is not configured." });
-    return;
-  }
 
   const parsed = SendChatbotMessageBody.safeParse(req.body);
   if (!parsed.success) {
@@ -91,8 +257,34 @@ router.post("/chatbot/message", chatRateLimit, async (req, res): Promise<void> =
     return;
   }
 
+  let catalog: CatalogSnapshot = { stores: [], products: [] };
   try {
-    const catalogContext = await getCatalogContext();
+    catalog = await getCatalogSnapshot();
+  } catch (error) {
+    req.log.warn(
+      { errorType: error instanceof Error ? error.name : "UnknownError" },
+      "Could not load catalog for chatbot",
+    );
+  }
+
+  const fallbackQuery = [
+    ...messages.slice(0, -1).filter((message) => message.role === "user").slice(-1),
+    latestMessage,
+  ]
+    .map((message) => message.content)
+    .join(" ");
+  const useCatalogFallback = () => {
+    const reply = buildFallbackReply(fallbackQuery, catalog);
+    res.json(SendChatbotMessageResponse.parse({ reply }));
+  };
+
+  if (!apiKey || Date.now() < geminiQuotaBlockedUntil) {
+    useCatalogFallback();
+    return;
+  }
+
+  try {
+    const catalogContext = getCatalogContext(catalog);
     const ai = new GoogleGenAI({ apiKey });
     const result = await ai.models.generateContent({
       model,
@@ -146,13 +338,9 @@ router.post("/chatbot/message", chatRateLimit, async (req, res): Promise<void> =
       "Gemini chatbot request failed",
     );
     if (providerError.status === 429 || providerError.status === "429") {
-      res.status(429).json({
-        error:
-          "Gemini's current usage quota is exhausted. Check the API key's usage or billing settings before trying again.",
-      });
-      return;
+      geminiQuotaBlockedUntil = Date.now() + 5 * 60 * 1000;
     }
-    res.status(502).json({ error: "The assistant could not respond right now." });
+    useCatalogFallback();
   }
 });
 
