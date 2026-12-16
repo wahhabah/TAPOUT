@@ -34,15 +34,17 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
   const [isGuestMode, setIsGuestMode] = useState(false);
 
   useEffect(() => {
+    let receivedAuthEvent = false;
     setAuthTokenGetter(async () => (await supabase.auth.getSession()).data.session?.access_token ?? null);
-    void supabase.auth.getSession().then(({ data, error }) => {
-      if (error) console.error("Could not load Supabase session", error.message);
-      setSession(data.session);
-      setIsLoaded(true);
-    });
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      receivedAuthEvent = true;
       setSession(nextSession);
       if (nextSession?.user) setIsGuestMode(false);
+      setIsLoaded(true);
+    });
+    void supabase.auth.getSession().then(({ data: sessionData, error }) => {
+      if (error) console.error("Could not load Supabase session", error.message);
+      if (!receivedAuthEvent) setSession(sessionData.session);
       setIsLoaded(true);
     });
     return () => {
@@ -120,6 +122,7 @@ export function Show({ when, children }: { when: "signed-in" | "signed-out"; chi
 type AuthFormProps = { signInUrl?: string; signUpUrl?: string; routing?: string; path?: string };
 function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const [, setLocation] = useLocation();
+  const { isLoaded, isSignedIn, user } = useUser();
   const isSignUp = mode === "sign-up";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -127,6 +130,10 @@ function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    if (isLoaded && isSignedIn && !user?.isAnonymous) setLocation("/");
+  }, [isLoaded, isSignedIn, user?.isAnonymous, setLocation]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
