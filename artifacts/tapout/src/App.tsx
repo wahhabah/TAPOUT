@@ -891,7 +891,7 @@ function PurchaseDetailPage() {
         <div className="mt-5 flex items-center gap-2 rounded-xl bg-secondary/70 p-3 text-xs font-semibold text-secondary-foreground"><Clock3 size={15}/>{t("Payment status:")} {t(guestOrder.paymentStatus==="paid"?"Paid":"Pending payment")}</div>
         {confirmPayment&&guestOrder.paymentStatus!=="paid"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe received the test payment. TAPOUT is checking for confirmation. Refresh if it does not update soon.")}</p>}
         {checkoutReturn==="cancelled"&&<p className="mt-3 text-xs text-muted-foreground">{t("Checkout was cancelled. No payment was completed.")}</p>}
-        {checkoutReturn==="setup"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe test checkout setup is incomplete. Add STRIPE_WEBHOOK_SECRET in Replit Secrets, then retry.")}</p>}
+        {checkoutReturn==="setup"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe test checkout setup is incomplete. Check the Stripe test keys and webhook secret in Replit Secrets, then retry.")}</p>}
         {guestOrder.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t(guestOrder.checkoutMessage)}</p>}
         {guestOrder.paymentStatus!=="paid"&&<button onClick={retryGuestCheckout} disabled={guestRetry.isPending} className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-retry-payment">{guestRetry.isPending?t("Starting secure checkout"):t("Pay in Stripe test mode")}<ArrowRight size={15}/></button>}
         {guestRetry.isError&&<p className="mt-3 text-xs text-red-500">{guestRetry.error.message}</p>}
@@ -908,7 +908,7 @@ function PurchaseDetailPage() {
       <div className="mt-5 flex items-center gap-2 rounded-xl bg-secondary/70 p-3 text-xs font-semibold text-secondary-foreground"><Clock3 size={15}/>{t("Payment status:")} {t(order.data.paymentStatus==='paid'?'Paid':'Pending payment')}</div>
       {confirmPayment&&order.data.paymentStatus!=="paid"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe received the test payment. TAPOUT is checking for confirmation. Refresh if it does not update soon.")}</p>}
       {checkoutReturn==="cancelled"&&<p className="mt-3 text-xs text-muted-foreground">{t("Checkout was cancelled. No payment was completed.")}</p>}
-      {checkoutReturn==="setup"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe test checkout setup is incomplete. Add STRIPE_WEBHOOK_SECRET in Replit Secrets, then retry.")}</p>}
+      {checkoutReturn==="setup"&&<p className="mt-3 text-xs text-muted-foreground">{t("Stripe test checkout setup is incomplete. Check the Stripe test keys and webhook secret in Replit Secrets, then retry.")}</p>}
       {order.data.checkoutMessage&&<p className="mt-3 text-xs text-muted-foreground">{t(order.data.checkoutMessage)}</p>}
       {order.data.paymentStatus!=="paid"&&<button onClick={retrySignedCheckout} disabled={signedRetry.isPending} className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50" data-testid="button-retry-payment">{signedRetry.isPending?t("Starting secure checkout"):t("Pay in Stripe test mode")}<ArrowRight size={15}/></button>}
       {signedRetry.isError&&<p className="mt-3 text-xs text-red-500">{signedRetry.error.message}</p>}
