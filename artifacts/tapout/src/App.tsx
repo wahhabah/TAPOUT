@@ -363,16 +363,17 @@ function HomePage() {
   const {t,language}=useLanguage();
   const stores=useListStores(undefined,{query:{refetchInterval:30_000,refetchOnWindowFocus:true}});
   const supported=(stores.data??[]).filter(s=>s.status==='supported');
-  const newStoreCategories = new Set(["mugs", "books", "groceries"]);
   const apparelCategories = new Set(["fashion", "menswear", "clothing", "apparel"]);
   const apparelStore = supported.find(s => s.category.toLowerCase() === "fashion")
     ?? supported.find(s => apparelCategories.has(s.category.toLowerCase()));
-  const remainingStores = supported.filter(s => s.id !== apparelStore?.id);
-  const best = [
-    ...(apparelStore ? [apparelStore] : []),
-    ...remainingStores.filter(s => newStoreCategories.has(s.category.toLowerCase())),
-    ...remainingStores.filter(s => !newStoreCategories.has(s.category.toLowerCase())),
-  ].slice(0, 3);
+  const categoryPicks = [
+    supported.find(s => s.category.toLowerCase() === "mugs"),
+    apparelStore,
+    supported.find(s => ["groceries", "grocery"].includes(s.category.toLowerCase())),
+  ]
+    .filter((store): store is Store => Boolean(store));
+  const featuredIds = new Set(categoryPicks.map(store => store.id));
+  const best = [...categoryPicks, ...supported.filter(store => !featuredIds.has(store.id))].slice(0, 3);
   const storeCategories=[...new Set((stores.data??[]).filter(s=>s.status==='supported').map(s=>s.category))];
   return <PageFrame>
     <section className="mb-20 grid items-center gap-12 pt-4 md:mb-28 md:grid-cols-[1.08fr_.92fr] lg:gap-16">
